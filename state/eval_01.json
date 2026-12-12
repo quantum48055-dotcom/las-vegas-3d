@@ -1,0 +1,222 @@
+{
+  "loop": 1,
+  "gates": {
+    "G1": {
+      "pass": true,
+      "note": "geo build (1 tile, 0.42 s) + pip-bpy 5.3.1 preview of 3 cameras at 640x360, rc=0, no tracebacks. Reproduced in two fresh clones."
+    },
+    "G2": {
+      "pass": true,
+      "note": "PROVISIONAL: static mode only (no Chromium). Tiles exist and parse, the glTF validator is clean, main.js syntax is OK, and the import map pin matches three 0.187.0. Runtime console/streaming not verified. Viewer would render the ground black (COLOR_0), which a static check cannot see."
+    },
+    "G3": {
+      "pass": true,
+      "note": "initial 2.30 MB (2.29 MB of it three.js), max tile 1.5 kB, 1 draw call, 2 tris. Estimated from GLB primitives, not a probe."
+    },
+    "G4": {
+      "pass": true,
+      "note": "automated scan: 0 findings. Visual check of day_aerial/night_street/night_high_aerial: only a flat quad and sky gradient. No logos, signage, text, display content or vehicles. Data sources are OSM/USGS only, credit in viewer + ASSETS.md."
+    }
+  },
+  "acceptance": [
+    {
+      "check": "1. bootstrap < 5 min, writes state/versions.json (Blender, geo stack, gltf-transform)",
+      "pass": true,
+      "evidence": "Cold run with an empty tools dir took 10.2 s and wrote versions.json: blender 5.3.1 pip-bpy, numpy/shapely/pyproj/rasterio, gltf_transform 4.5.1. Caveats: pip packages/bpy were already installed, and Playwright Chromium is null (blocked, logged)."
+    },
+    {
+      "check": "2. geo.build_tiles builds fixture tile + manifest; second run rebuilds 0",
+      "pass": true,
+      "evidence": "Run 1 rebuilt 1 tile, run 2 rebuilt 0. Touch keeps 0, and a content edit to geo/project.py rebuilds 1: the hash is content-based."
+    },
+    {
+      "check": "3. blender/preview.py renders 3 cameras at 640x360, no traceback",
+      "pass": true,
+      "evidence": "rc=0, 0 tracebacks; 3 PNGs at (640,360); ~1.3-1.8 s each."
+    },
+    {
+      "check": "4. run_eval.py --loop 1 exits 0, writes state/metrics.json with G1-G4, parity, determinism, auto sub-scores",
+      "pass": true,
+      "evidence": "rc=0. Keys: G1-G4, parity, determinism, functions_only, geo, auto_subscores. Parity's GLSL half is string-only (see penalties)."
+    },
+    {
+      "check": "5. fresh clone of main passes 1-4",
+      "pass": true,
+      "evidence": "Two fresh clones of commit 2019255: bootstrap -> build -> preview -> eval all green (one with the cold tools dir)."
+    }
+  ],
+  "scores": {
+    "geo": 0,
+    "day": 0,
+    "night": 0,
+    "web": 0,
+    "code": 11,
+    "total": 11,
+    "reasons": {
+      "geo": "0/25: no OSM, DEM, buildings, roads or landmarks built. Coverage/landmark error null. Projection helper exists but nothing is placed with it (auto 0.0 agreed).",
+      "day": "0/15: day_aerial.png shows a single untextured quad. Centre is neutral grey (171,169,168), not desert tan, because COLOR_0 black albedo leaves specular only. Sky top is dark navy (80,105,134), with no haze and no scale cues. Blender sun at az 20 deg is physically wrong for Las Vegas.",
+      "night": "0/20: night_street.png lower half is uniform black and night_high_aerial.png has a black quad on navy. No windows, neon, LED, trails or bloom.",
+      "web": "0/25: loads all tiles at once (no streaming/LOD). The tour is in the manifest but unused, and there is no time-of-day slider, no hotspots and no panos. Runtime is unverified (no Chromium), and the ground would render black via vertexColors.",
+      "code": "11/15 (auto 14, -3). functions-only 3/3. data-driven 2/3: hardcoded lighting in main.js and rig_day, and the sun azimuth convention conflicts between renderers. deterministic 3/3. facade parity 1/3: Blender numeric passes, but the GLSL check is string-only (a 2-bug mutation passed) and facade.glsl is not used by the viewer. README+ASSETS 2/3: README references missing loops.csv/PENALTIES.md, and eval dirties tracked files."
+    }
+  },
+  "key_findings": [
+    "COLOR_0=(0,0,0,1) is multiplied into base colour by both Blender's glTF importer (Mix MULTIPLY) and three.js GLTFLoader (vertexColors=true).",
+    "Blender sun az 20 deg vs three.js 160 deg for the same 'day' preset.",
+    "GLSL parity passes with semantically broken facade.glsl (mutation test)."
+  ],
+  "penalties": [
+    {
+      "rank": 1,
+      "item": "Viewer has no tour playback or time-of-day control: manifest.tour (splines.json) is shipped but unused, and the lighting.json presets are applied only per fixed camera",
+      "points_lost": 8,
+      "effort": "M",
+      "ratio": 4.0,
+      "fix": "In main.js, add a CatmullRomCurve3 flyover driven by manifest.tour with play/pause, plus a time-of-day slider that blends the day, golden and night presets (sun dir/colour/intensity, background, exposure). Expose __setTime for the probe."
+    },
+    {
+      "rank": 2,
+      "item": "Landmark heights not modelled or measured (landmark_err_pct = null, 7 geo pts)",
+      "points_lost": 7,
+      "effort": "M",
+      "ratio": 3.5,
+      "fix": "Emit massing primitives from data/landmarks.json (tower shaft+pod, sphere, wheel ring, canopy vault) into their tiles, write measured top-Y per landmark into the manifest, and compute landmark_err_pct in run_eval (target <= 3%). Verify heights first (Loop 2)."
+    },
+    {
+      "rank": 3,
+      "item": "No night content: night_street.png bottom half and night_high_aerial.png centre quad are pure black. No windows, neon, LED, trails or bloom",
+      "points_lost": 14,
+      "effort": "L",
+      "ratio": 3.5,
+      "fix": "P4 work: start with occupancy-driven window emission through the existing LV_Facade group (see next item). Then add original neon/LED generative content, OSM-road light trails, and bloom/glare that does not blow out."
+    },
+    {
+      "rank": 4,
+      "item": "Window occupancy lighting not wired: LV_Facade exists but no material uses it, in Blender or in three.js (facade.glsl is never loaded by main.js)",
+      "points_lost": 6,
+      "effort": "M",
+      "ratio": 3.0,
+      "fix": "Build a facade material: Blender reads UVMap + COLOR_0.r and feeds LV_Facade into emission. In three.js, inject facade.glsl via onBeforeCompile with manifest.facade uniforms. Add an extruded test block to the fixture so both previews show windows."
+    },
+    {
+      "rank": 5,
+      "item": "No geodata: 0 OSM files, 0 DEM files, no terrain or mountain skyline (geo auto score 0/25)",
+      "points_lost": 5,
+      "effort": "M",
+      "ratio": 2.5,
+      "fix": "Loop 2 per plan: cache gzip OSM per tile and USGS 3DEP DEMs (10 m hero, 30 m ring) in data/ (<= 60 MB). Log NEEDS-YOU with exact files if blocked. Add a DEM terrain tile so dem_files > 0 and the skyline is visible from day_aerial."
+    },
+    {
+      "rank": 6,
+      "item": "Day look absent: day_aerial.png sky is dark navy (top pixel ~ (80,105,134)), with no desert light, no haze toward mountains and no scale cues",
+      "points_lost": 5,
+      "effort": "M",
+      "ratio": 2.5,
+      "fix": "Tune the sky (sky_type, turbidity and air/dust from lighting.json, strength ~1), add volumetric or mist-pass haze using preset.haze, and match three.js exposure/AgX to the Blender preview."
+    },
+    {
+      "rank": 7,
+      "item": "No OSM buildings: hero coverage is null (10 geo pts)",
+      "points_lost": 10,
+      "effort": "L",
+      "ratio": 2.5,
+      "fix": "P1: extrude OSM footprints per 500 m hero tile with the height cascade (height -> levels x 3.5 -> heuristic). Write buildings and coverage_pct (area-weighted vs OSM) to the manifest."
+    },
+    {
+      "rank": 8,
+      "item": "No hotspots or panos (config.panos empty)",
+      "points_lost": 9,
+      "effort": "L",
+      "ratio": 2.25,
+      "fix": "P5/P6: hotspot cards from landmarks.json plain-text labels, plus the equirect pano swap from config.panos."
+    },
+    {
+      "rank": 9,
+      "item": "COLOR_0 seed convention blackens base colour in BOTH renderers. The ground's COLOR_0 = (0,0,0,1) is multiplied in: Blender importer Mix MULTIPLY node, and three.js GLTFLoader sets vertexColors = true. desert_ground (0.62,0.52,0.40) renders neutral grey (171,169,168) at day_aerial.png centre (specular only) and would be black in the viewer",
+      "points_lost": 2,
+      "effort": "S",
+      "ratio": 2.0,
+      "fix": "Keep the seed in COLOR_0 (spec) but stop treating it as albedo. In main.js, after load, set material.vertexColors = false (the facade shader reads the attribute itself). In blender/assemble.py, after import, relink Base Color to the material's base colour, bypassing the Mix/Attribute nodes. Or write COLOR_0 = (1,1,1,1) on non-facade primitives. Add an eval check that the day ground pixel's hue matches the material."
+    },
+    {
+      "rank": 10,
+      "item": "Sun azimuth convention differs between renderers for the same preset: Blender rig_day puts the sun at az 20 deg (NNE, impossible at 36 N), three.js at 160 deg (SSE)",
+      "points_lost": 2,
+      "effort": "S",
+      "ratio": 2.0,
+      "fix": "In rig_day, set the sun's rotation_euler Z to radians(180 - azimuth). Check Sky texture sun_rotation against the same convention. Add an eval unit check that the Blender sun's to-sun vector equals main.js sunVector() for every preset."
+    },
+    {
+      "rank": 11,
+      "item": "No streaming/LOD: viewer loads every tile with Promise.all at start",
+      "points_lost": 8,
+      "effort": "L",
+      "ratio": 2.0,
+      "fix": "P5: distance/frustum-ordered loading from manifest centres with LRU unload, and LOD0-2 crossfade. Have probe.js record hitch frames (>50 ms) along the tour."
+    },
+    {
+      "rank": 12,
+      "item": "Road alignment not built (3 geo pts)",
+      "points_lost": 3,
+      "effort": "M",
+      "ratio": 1.5,
+      "fix": "P1: OSM roads with widths by class and bridges by layer. Add an eval metric for mean centreline offset vs OSM."
+    },
+    {
+      "rank": 13,
+      "item": "Data-driven gaps: main.js hardcodes the day background (0.55,0.68,0.85), sun x0.75, night sun 0.05 and hemisphere light. rig_day hardcodes bg strength 0.6 and ignores sky_turbidity, haze and exposure. 'golden' is unused",
+      "points_lost": 1,
+      "effort": "S",
+      "ratio": 1.0,
+      "fix": "Move these into lighting.json (sky colour/strength, ambient, exposure) and read them in both renderers."
+    },
+    {
+      "rank": 14,
+      "item": "README/state drift: README cites state/loops.csv and PENALTIES.md, which are missing. Tracked previews and state/versions.json (absolute tools_dir) are rewritten by every eval run, which leaves clean clones dirty",
+      "points_lost": 1,
+      "effort": "S",
+      "ratio": 1.0,
+      "fix": "Create loops.csv with a header and PENALTIES.md. Write eval/preview outputs to an untracked dir and copy them into state/previews/latest only at LOG. Store tools_dir relative or omit it."
+    },
+    {
+      "rank": 15,
+      "item": "HARNESS: GLSL parity is a string match only. A mutation test (window top = uWinH instead of uSill+uWinH, and inverted occupancy step) still passed parity",
+      "points_lost": 1,
+      "effort": "M",
+      "ratio": 0.5,
+      "fix": "Execute the GLSL off-browser, e.g. the npm 'gl' (headless-gl) package or a tiny GLSL->numpy port generated from one expression spec. Render the facade quad and compare per pixel with eval/facade_ref.py, like the Blender side."
+    },
+    {
+      "rank": 16,
+      "item": "HARNESS: no preview content/regression check. Black or empty frames pass G1, and 'compare with previews/best' (EVERY LOOP step 4) is not implemented",
+      "points_lost": 0,
+      "effort": "S",
+      "ratio": 0.0,
+      "fix": "Per camera: record mean luminance, non-sky pixel fraction and hue of known materials. Fail on all-black or unchanged frames. Compute SSIM/delta vs previews/best and put it in metrics.json."
+    },
+    {
+      "rank": 17,
+      "item": "HARNESS: Blender parity feeds Geometry Position, not the glTF TEXCOORD_0/COLOR_0 path, so it cannot catch attribute plumbing bugs (it missed the COLOR_0 albedo issue)",
+      "points_lost": 0,
+      "effort": "S",
+      "ratio": 0.0,
+      "fix": "Run the parity on an imported fixture GLB facade quad, using UVMap + Color attributes, instead of a hand-built plane."
+    },
+    {
+      "rank": 18,
+      "item": "HARNESS: G2/G3 are static estimates. With no Chromium there is no runtime console check, no renderer.info counts, no tour streaming and no GLSL compile, so G2 would pass a viewer that renders black",
+      "points_lost": 0,
+      "effort": "S",
+      "ratio": 0.0,
+      "fix": "NEEDS-YOU: allow the Playwright browser download host. Meanwhile, at minimum, compile facade.glsl with glslangValidator if available, and run main.js under jsdom + headless-gl."
+    },
+    {
+      "rank": 19,
+      "item": "HARNESS: Blender API differences guarded by try/except rather than bpy.app.version. bootstrap pins a Blender 5.0.0 URL while targets are 5.2/5.3",
+      "points_lost": 0,
+      "effort": "S",
+      "ratio": 0.0,
+      "fix": "Add explicit bpy.app.version branches (sky_type names, view_transform) and point bootstrap at a 5.3 build URL."
+    }
+  ]
+}

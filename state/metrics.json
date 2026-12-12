@@ -7,31 +7,31 @@
       "rebuilt": 1,
       "build_s": 0.33
     },
-    "build_s": 0.53,
+    "build_s": 0.52,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 1,
-          "render_s": 1.79,
+          "render_s": 1.83,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 1,
-          "render_s": 1.64,
+          "render_s": 1.62,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 1,
-          "render_s": 1.37,
+          "render_s": 1.33,
           "path": "state/previews/latest/night_high_aerial.png"
         }
       ]
     },
-    "preview_s": 5.55,
+    "preview_s": 5.57,
     "errors": []
   },
   "G2": {
@@ -75,7 +75,7 @@
     "glsl_missing_uniforms": [],
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.66
+    "secs": 0.76
   },
   "determinism": {
     "pass": true,
@@ -99,5 +99,5 @@
   },
   "gates_automated_pass": true,
   "tiles": 1,
-  "eval_s": 7.9
+  "eval_s": 8.0
 }
