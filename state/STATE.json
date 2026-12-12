@@ -4,7 +4,7 @@
   "last_kept": 11,
   "best": 11,
   "kept_commits": {
-    "loop-01": "e28b936"
+    "loop-01": "2019255"
   },
   "next_hint": "Loop 2 P0: research -> ref/brief.md, verified landmarks.json with sources, aoi.json tile grid (hero corridor + context ring), cache OSM + DEM in data/ (NEEDS-YOU with exact files if blocked). Cheap S fixes from PENALTIES: COLOR_0 seed blackens base colour (#9), sun azimuth mismatch between renderers (#10).",
   "best_loop": 1,
