@@ -1,0 +1,41 @@
+# Las Vegas 3D — Blender × WebGL
+
+The Strip + Downtown as a detailed hero corridor inside a streamed valley ringed by real mountains,
+built by a 50-loop Teacher → Student → Evaluator run. The run spec is `state/SPEC.md`; run state is
+`state/STATE.json` + `state/loops.csv`.
+
+Geodata: © OpenStreetMap contributors (ODbL) · USGS 3DEP (public domain). See `ASSETS.md`.
+
+## Quick start (Linux / Colab)
+
+```bash
+bash scripts/bootstrap.sh           # geo stack, Blender (binary or pip bpy), gltf-transform, Playwright
+python3 -m geo.build_tiles          # data/ -> web/tiles/*.glb + manifest.json (content-hash cache)
+python3 blender/preview.py          # 3 fixed preview cameras -> state/previews/latest (pip bpy)
+python3 eval/run_eval.py --loop N   # gates G1-G4, parity, determinism -> state/metrics.json
+python3 -m http.server -d web 8000  # open http://localhost:8000
+```
+
+With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/preview.py -- <outdir>`.
+
+## Conventions
+
+- 1 unit = 1 m. Local frame = UTM 11N (EPSG:32611) minus the origin in `data/aoi.json`.
+- glTF / three.js axes: x = east, y = up, z = −north. Blender's glTF importer maps these to x east, y north, z up.
+- Scene y = elevation − `datum_m` (620 m valley floor).
+- Python is functions only (no classes); content is plain JSON in `data/`; fixed seeds.
+- Facade: `TEXCOORD_0` = facade UV in metres, `COLOR_0.r` = seed. The window function lives in
+  `web/facade.glsl` and `blender/facade_nodes.py`, both parameterised by `data/facade.json`;
+  `eval/parity_blender.py` checks the Blender node group pixel-for-pixel against `eval/facade_ref.py`.
+
+## Layout
+
+| dir | contents |
+|---|---|
+| `data/` | aoi, landmarks, splines, lighting, cameras, facade JSON; cached `osm/`, `dem/` inputs |
+| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer); terrain/roads/buildings/... arrive in P1 |
+| `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`; panos/cinematic in P6 |
+| `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
+| `web/` | three.js viewer (import map pins three 0.187.0), `facade.glsl`, `config.json`, `tiles/` (build output) |
+| `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |
+| `state/` | spec, STATE, loops.csv, PENALTIES, BLOCKERS, per-loop notes, previews |

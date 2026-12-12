@@ -1,0 +1,6 @@
+{
+  "three_version": "0.187.0",
+  "manifest": "tiles/manifest.json",
+  "panos": {},
+  "start_camera": "day_aerial"
+}

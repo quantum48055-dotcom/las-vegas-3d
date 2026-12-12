@@ -1,0 +1,58 @@
+{
+  "_note": "Seeded from the run spec's reference anchors; status 'spec' = not yet independently verified (Loop 2 verifies, adds sources).",
+  "landmarks": [
+    {
+      "id": "strat_tower",
+      "label": "The STRAT",
+      "lat": 36.147386,
+      "lon": -115.155389,
+      "height_m": 350.2,
+      "kind": "observation_tower",
+      "status": "spec"
+    },
+    {
+      "id": "sphere",
+      "label": "Sphere",
+      "lat": 36.12056,
+      "lon": -115.16139,
+      "height_m": 112.0,
+      "width_m": 157.0,
+      "kind": "led_sphere",
+      "status": "spec"
+    },
+    {
+      "id": "high_roller",
+      "label": "High Roller",
+      "lat": 36.117402,
+      "lon": -115.168127,
+      "height_m": 167.6,
+      "diameter_m": 158.5,
+      "cabins": 28,
+      "kind": "wheel",
+      "status": "spec"
+    },
+    {
+      "id": "welcome_sign",
+      "label": "Welcome to Fabulous Las Vegas sign (1959)",
+      "lat": 36.082056,
+      "lon": -115.17278,
+      "kind": "sign",
+      "status": "spec"
+    },
+    {
+      "id": "fremont_canopy",
+      "label": "Fremont Street canopy",
+      "length_m": 419.1,
+      "height_m": 27.4,
+      "width_m": 27.4,
+      "kind": "canopy",
+      "extent": "Main St to 4th St",
+      "status": "spec"
+    }
+  ],
+  "terrain": {
+    "valley_floor_m": 620,
+    "mount_charleston_m": 3632,
+    "mount_charleston_label": "Mount Charleston"
+  }
+}

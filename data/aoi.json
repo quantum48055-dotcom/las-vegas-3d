@@ -1,0 +1,29 @@
+{
+  "_note": "Tile grid. Loop 1 holds grid parameters and one placeholder fixture tile; Loop 2 derives the hero corridor + context ring tiles from cached OSM.",
+  "crs": "EPSG:32611",
+  "origin": {
+    "lat": 36.119684,
+    "lon": -115.172599
+  },
+  "datum_m": 620.0,
+  "_datum_note": "scene y = elevation_m - datum_m (valley floor ~620 m)",
+  "grid": {
+    "hero_tile_m": 500,
+    "context_tile_m": 1000,
+    "hero_buffer_m": 1000,
+    "context_buffer_m": 3000,
+    "dem_ring_km": 80
+  },
+  "tiles": [
+    {
+      "id": "fixture_origin",
+      "kind": "placeholder",
+      "size_m": 500,
+      "center_en": [
+        0.0,
+        0.0
+      ],
+      "_note": "harness fixture: flat ground quad at the AOI origin; replaced by real tiles in Loop 2-3"
+    }
+  ]
+}

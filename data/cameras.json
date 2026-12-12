@@ -1,0 +1,54 @@
+{
+  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots.",
+  "resolution": [
+    640,
+    360
+  ],
+  "cameras": [
+    {
+      "id": "day_aerial",
+      "preset": "day",
+      "pos": [
+        -900,
+        600,
+        900
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "fov_deg": 50
+    },
+    {
+      "id": "night_street",
+      "preset": "night",
+      "pos": [
+        0,
+        1.7,
+        250
+      ],
+      "target": [
+        0,
+        20,
+        0
+      ],
+      "fov_deg": 60
+    },
+    {
+      "id": "night_high_aerial",
+      "preset": "night",
+      "pos": [
+        0,
+        1500,
+        1200
+      ],
+      "target": [
+        0,
+        0,
+        -200
+      ],
+      "fov_deg": 45
+    }
+  ]
+}

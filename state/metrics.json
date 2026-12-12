@@ -1,0 +1,103 @@
+{
+  "loop": 1,
+  "G1": {
+    "pass": true,
+    "build": {
+      "tiles": 1,
+      "rebuilt": 1,
+      "build_s": 0.33
+    },
+    "build_s": 0.53,
+    "preview": {
+      "blender": "5.3.1",
+      "renders": [
+        {
+          "camera": "day_aerial",
+          "objects": 1,
+          "render_s": 1.79,
+          "path": "state/previews/latest/day_aerial.png"
+        },
+        {
+          "camera": "night_street",
+          "objects": 1,
+          "render_s": 1.64,
+          "path": "state/previews/latest/night_street.png"
+        },
+        {
+          "camera": "night_high_aerial",
+          "objects": 1,
+          "render_s": 1.37,
+          "path": "state/previews/latest/night_high_aerial.png"
+        }
+      ]
+    },
+    "preview_s": 5.55,
+    "errors": []
+  },
+  "G2": {
+    "pass": true,
+    "mode": "static (no Chromium)",
+    "issues": [],
+    "validated_tiles": 1,
+    "three_local": "0.187.0"
+  },
+  "G3": {
+    "pass": true,
+    "initial_mb": 2.303,
+    "three_lib_mb": 2.293,
+    "max_tile_mb": 0.0015,
+    "draw_calls": 1,
+    "tris": 2,
+    "measured": "estimated from GLB primitives",
+    "budget": {
+      "initial_mb": 12.0,
+      "tile_mb": 2.0,
+      "draw_calls": 250,
+      "tris": 2500000,
+      "tris_mobile": 600000
+    }
+  },
+  "G4": {
+    "pass_automated": true,
+    "findings": [],
+    "visual_check": "pending Evaluator"
+  },
+  "parity": {
+    "blender_numeric": {
+      "pixels": 16800,
+      "window_mismatch": 0.0,
+      "lit_mismatch": 0.0,
+      "window_frac": 0.429,
+      "lit_frac": 0.201,
+      "pass": true
+    },
+    "glsl_structural": true,
+    "glsl_missing_uniforms": [],
+    "glsl_runtime": "pending (needs headless Chromium)",
+    "pass": true,
+    "secs": 0.66
+  },
+  "determinism": {
+    "pass": true,
+    "digest": "ec9b632af358454a"
+  },
+  "functions_only": {
+    "pass": true,
+    "offenders": []
+  },
+  "geo": {
+    "osm_files": 0,
+    "real_tiles": 0,
+    "buildings": 0,
+    "coverage_pct": null,
+    "landmark_err_pct": null,
+    "dem_files": 0
+  },
+  "auto_subscores": {
+    "geo_fidelity": 0.0,
+    "code_health": 14.0
+  },
+  "gates_automated_pass": true,
+  "tiles": 1,
+  "eval_s": 7.9
+}

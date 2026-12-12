@@ -1,0 +1,29 @@
+{
+  "_note": "Camera splines (local metres, scene axes). Loop 1 holds a placeholder tour around the fixture tile; P5 replaces it with the night flyover.",
+  "tour": {
+    "id": "placeholder_tour",
+    "points": [
+      [
+        -300,
+        150,
+        300
+      ],
+      [
+        300,
+        150,
+        300
+      ],
+      [
+        300,
+        150,
+        -300
+      ],
+      [
+        -300,
+        150,
+        -300
+      ]
+    ],
+    "closed": true
+  }
+}

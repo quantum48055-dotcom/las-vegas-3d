@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Las Vegas 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f1a; overflow: hidden; font: 12px system-ui, sans-serif; }
+  #credits { position: fixed; right: 8px; bottom: 6px; color: #cfd6e4; opacity: .8; }
+  #hud { position: fixed; left: 8px; top: 6px; color: #cfd6e4; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<div id="credits">© OpenStreetMap contributors · USGS 3DEP</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

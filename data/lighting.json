@@ -1,0 +1,44 @@
+{
+  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees.",
+  "presets": {
+    "day": {
+      "sun_elevation": 55,
+      "sun_azimuth": 160,
+      "sun_strength": 4.0,
+      "sun_color": [
+        1.0,
+        0.97,
+        0.92
+      ],
+      "sky_turbidity": 3.0,
+      "exposure": 0.0,
+      "haze": 0.15
+    },
+    "golden": {
+      "sun_elevation": 6,
+      "sun_azimuth": 250,
+      "sun_strength": 2.5,
+      "sun_color": [
+        1.0,
+        0.72,
+        0.45
+      ],
+      "sky_turbidity": 5.0,
+      "exposure": 0.3,
+      "haze": 0.3
+    },
+    "night": {
+      "sun_elevation": -20,
+      "sun_azimuth": 250,
+      "sun_strength": 0.0,
+      "moon_strength": 0.05,
+      "sky_color": [
+        0.012,
+        0.016,
+        0.035
+      ],
+      "exposure": 1.0,
+      "haze": 0.2
+    }
+  }
+}

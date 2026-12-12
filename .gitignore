@@ -1,0 +1,7 @@
+web/tiles/*
+!web/tiles/.gitkeep
+build/
+__pycache__/
+*.pyc
+state/previews/tmp/
+node_modules/

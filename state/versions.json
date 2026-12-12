@@ -1,0 +1,13 @@
+{
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "shapely": "2.2.0",
+  "pyproj": "3.8.0",
+  "rasterio": "1.5.2",
+  "blender": "5.3.1",
+  "blender_mode": "pip-bpy",
+  "node": "v22.23.5",
+  "gltf_transform": "4.5.1",
+  "playwright_chromium": null,
+  "tools_dir": "/root/.lv3d_tools"
+}
