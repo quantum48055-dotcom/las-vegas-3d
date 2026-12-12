@@ -1,0 +1,11 @@
+{
+  "loop": 1,
+  "lock": {
+    "loop": 1,
+    "started_utc": "2026-12-12T23:28:26Z"
+  },
+  "last_kept": null,
+  "best": null,
+  "kept_commits": {},
+  "next_hint": "Loop 1 P0: repo layout, bootstrap, state, eval harness"
+}
