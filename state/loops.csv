@@ -1,0 +1,2 @@
+loop,phase,objective,score,gates,decision,initial_mb,draw_calls,tris,tiles,buildings,coverage_pct,landmark_err_pct,build_s,notes
+1,P0,"repo layout, bootstrap, state, eval harness",11,G1 G2(static) G3 G4 pass,KEEP,2.303,1,2,1,0,,,0.53,pip bpy 5.3.1; no Chromium so G2 static; facade parity exact in Blender
