@@ -1,0 +1,58 @@
+{
+  "_note": "City carpet (P1, loop 6): one procedural function of world position (east, north metres; height = scene y = elevation - datum) drawn on the terrain material (desert_ground) by web/carpet.glsl (three.js) and blender/carpet_nodes.py (Cycles); eval/carpet_ref.py is the numpy reference for the parity test. Urban extent is a procedural placeholder (radial + elevation ramps) until OSM landuse exists; the street grid follows the valley's 1-mile section-line arterials and half-mile collectors. Day: asphalt grid, roof tones on built quarter-mile blocks, desert elsewhere. Night: emissive arterials/collectors (streetlights) and lot lights, scaled by lighting.json carpet_emission. All colours linear RGB.",
+  "centre_en": [
+    -2500.0,
+    2500.0
+  ],
+  "radius_full_m": 11000.0,
+  "radius_zero_m": 17000.0,
+  "height_full_m": 280.0,
+  "height_zero_m": 480.0,
+  "arterial_period_m": 1609.344,
+  "arterial_width_m": 36.0,
+  "collector_period_m": 804.672,
+  "collector_width_m": 22.0,
+  "collector_min_urban": 0.3,
+  "arterial_min_urban": 0.02,
+  "block_m": 402.336,
+  "built_scale": 0.95,
+  "lot_m": 30.0,
+  "lot_dot_m": 8.0,
+  "lot_lit_frac": 0.42,
+  "seed_block": 0.137,
+  "seed_tone": 0.519,
+  "seed_lot": 0.733,
+  "desert_color": [
+    0.38,
+    0.25,
+    0.14
+  ],
+  "roof_a": [
+    0.27,
+    0.19,
+    0.12
+  ],
+  "roof_b": [
+    0.4,
+    0.29,
+    0.19
+  ],
+  "asphalt": [
+    0.1,
+    0.1,
+    0.105
+  ],
+  "street_light": [
+    1.0,
+    0.52,
+    0.18
+  ],
+  "arterial_strength": 1.4,
+  "collector_strength": 0.6,
+  "lot_light": [
+    1.0,
+    0.7,
+    0.4
+  ],
+  "lot_strength": 2.0
+}

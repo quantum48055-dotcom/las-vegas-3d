@@ -1,5 +1,5 @@
 {
-  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). sky_strength: Blender sky texture background strength (sun disc off; the lamp is the sun). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon. Haze (loop 5): haze_density + haze_color (linear RGB) drive one shared distance fog, factor = 1 - exp(-(haze_density * view_z_depth)^2) (three.js FogExp2; blender/haze.py builds the same math on Camera Data View Z Depth). Below the horizon both renderers show haze_color. sky_zenith (linear) is the viewer's gradient-sky top; Blender day/golden use the sky texture.",
+  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). sky_strength: Blender sky texture background strength (sun disc off; the lamp is the sun). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon. Haze (loop 5): haze_density + haze_color (linear RGB) drive one shared distance fog, factor = 1 - exp(-(haze_density * view_z_depth)^2) (three.js FogExp2; blender/haze.py builds the same math on Camera Data View Z Depth). Below the horizon both renderers show haze_color. sky_zenith (linear) is the viewer's gradient-sky top; Blender day/golden use the sky texture. carpet_emission (loop 6): scale of the city carpet's night emission (data/carpet.json) in both renderers.",
   "presets": {
     "day": {
       "sun_elevation": 55,
@@ -24,7 +24,8 @@
         0.3,
         0.45,
         0.75
-      ]
+      ],
+      "carpet_emission": 0.0
     },
     "golden": {
       "sun_elevation": 6,
@@ -49,7 +50,8 @@
         0.28,
         0.36,
         0.6
-      ]
+      ],
+      "carpet_emission": 0.15
     },
     "night": {
       "sun_elevation": -20,
@@ -80,7 +82,8 @@
         0.012,
         0.016,
         0.035
-      ]
+      ],
+      "carpet_emission": 1.0
     }
   }
 }

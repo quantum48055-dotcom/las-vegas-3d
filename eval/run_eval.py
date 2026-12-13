@@ -218,6 +218,23 @@ def facade_parity():
             "pass": bool(blender and blender.get("pass")) and glsl_ok, "secs": secs}
 
 
+def carpet_parity():
+    """City carpet parity (loop 6): Blender LV_Carpet node group vs eval/carpet_ref.py per pixel, plus a glslang
+    compile of web/carpet.glsl with the defines main.js generates; a deliberately broken copy must fail to compile."""
+    rc, out, err, secs = run(blender_cmd("eval/parity_carpet.py"), timeout=300)
+    blender = tagged_json(out, "CARPET_PARITY_JSON")
+    node = shutil.which("node") or "node"
+    rc2, out2, err2, _ = run([node, os.path.join(ROOT, "eval", "glsl_carpet_check.mjs")], timeout=120)
+    glsl = tagged_json(out2, "GLSL_CARPET_JSON")
+    rc3, out3, _, _ = run([node, os.path.join(ROOT, "eval", "glsl_carpet_check.mjs"), "--self-test-broken"], timeout=120)
+    broken = tagged_json(out3, "GLSL_CARPET_JSON")
+    js = open(os.path.join(ROOT, "web", "main.js")).read()
+    wired = all(k in js for k in ("lv_carpet(vLvWorld.x, -vLvWorld.z, vLvWorld.y)", "applyCarpet(o.material)", "carpet_emission"))
+    ok = bool(blender and blender.get("pass")) and bool(glsl and glsl.get("pass")) and bool(broken) and not broken.get("pass") and wired
+    return {"blender_numeric": blender, "glsl_compile": glsl, "glsl_broken_self_test_fails": bool(broken) and not broken.get("pass"),
+            "main_js_wired": wired, "pass": ok, "secs": secs}
+
+
 def determinism():
     def digest():
         h = hashlib.sha256()
@@ -469,7 +486,7 @@ def auto_scores(m):
     geo += 3.0 if sk["pass"] else 0.0  # skyline: ring tile + ground under the horizon (#18); roads by Evaluator
     readme = os.path.exists(os.path.join(ROOT, "README.md")) and os.path.exists(os.path.join(ROOT, "ASSETS.md"))
     data_driven = all(os.path.exists(os.path.join(ROOT, "data", f)) for f in
-                      ("aoi.json", "landmarks.json", "splines.json", "lighting.json", "cameras.json", "facade.json"))
+                      ("aoi.json", "landmarks.json", "splines.json", "lighting.json", "cameras.json", "facade.json", "carpet.json"))
     parity = 3.0 if m["parity"]["pass"] and m["parity"]["glsl_runtime"].startswith("pass") else (2.0 if m["parity"]["pass"] else 0.0)
     code = (3.0 if m["functions_only"]["pass"] else 0.0) + (3.0 if data_driven else 0.0) + \
         (3.0 if m["determinism"]["pass"] else 0.0) + parity + (3.0 if readme else 0.0)
@@ -487,6 +504,7 @@ def main():
     m["G3"] = gate_g3(manifest, m["G2"])
     m["G4"] = gate_g4()
     m["parity"] = facade_parity()
+    m["carpet_parity"] = carpet_parity()
     m["determinism"] = determinism()
     m["functions_only"] = functions_only()
     m["geo"] = geo_metrics()
@@ -501,7 +519,7 @@ def main():
         json.dump(m, f, indent=2)
     print(json.dumps({"gates_automated_pass": m["gates_automated_pass"], "G1": m["G1"]["pass"], "G2": m["G2"]["pass"],
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
-                      "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
+                      "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

@@ -37,8 +37,8 @@ fi
 
 # 3. Node + gltf-transform
 log "node tools"
-if ! [ -x "$TOOLS/node_modules/.bin/gltf-transform" ] || ! [ -d "$TOOLS/node_modules/three" ]; then
-  (cd "$TOOLS" && npm init -y >/dev/null 2>&1; npm install -s @gltf-transform/cli playwright three@0.187.0 >/dev/null 2>&1)
+if ! [ -x "$TOOLS/node_modules/.bin/gltf-transform" ] || ! [ -d "$TOOLS/node_modules/three" ] || ! [ -d "$TOOLS/node_modules/@webgpu/glslang" ]; then
+  (cd "$TOOLS" && npm init -y >/dev/null 2>&1; npm install -s @gltf-transform/cli playwright three@0.187.0 @webgpu/glslang@0.0.15 >/dev/null 2>&1)
 fi
 
 # 4. Playwright Chromium (software WebGL via SwiftShader at launch time)

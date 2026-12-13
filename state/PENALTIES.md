@@ -1,32 +1,20 @@
-# PENALTIES — Loop 5 evaluation
+# PENALTIES — Loop 6 evaluation
 
-Score **26/100** (geo 6, day 8, night 0, web 0, code 12). Gates G1–G4 pass. G2 is still provisional (static check, no Chromium). The G4 visual check passes.
+Score **31/100** (geo 6, day 9, night 3, web 0, code 13). Gates G1–G4 pass (G2 static). Acceptance 1–5 ✓.
+Evaluator ran inline this loop (time box), so weigh these notes a little lower.
 
-Acceptance: 1 ✓, 2 ✓, 3 ✗, 4 ✓, 5 ✓.
-- Check 3 fails because the below-horizon strip is still visible at day_aerial (595–640, 44–52), even though its numeric mask criteria pass.
+## Loop 6 changes
+- New city carpet in both renderers (data/carpet.json; parity 0/0/1.05 %; GLSL compiles via glslang, broken copy fails).
+- #2 night partly addressed: first original city lights (streetlight grid + lot lights). Night 0 → 3.
+- #9 strip: the bluish lower sky under the far terrain at day_aerial x 600–640 is now haze grey; flat white
+  horizon band and neutral haze colour remain.
+- New #23 (day, 2 pts, S): carpet roads are 36 m solid blue-grey bands that also cross the hero corridor (the
+  Strip itself) in day_aerial; the lot lights are a perfectly regular 30 m dot grid and the streets read as
+  solid bars in night_high_aerial (no per-light dots, no bloom). Fix: fade the carpet inside hero tiles once
+  OSM roads exist, jitter lot dots, dashed streetlight pattern, thinner collectors.
+- New #24 (harness, 0 pts): carpet parity patch covers urban 0.66–1.0 only, not the urban edge.
 
-Ranked by points lost ÷ effort (S=1, M=2, L=4).
-
-## Loop 5 changes
-
-**Removed: loop-4 #7, the skyline remainder (2 pts).**
-- The peak and the west view are fixed:
-  - Ring max y is 3007.0 m, which is the DEM maximum and 5 m from 3012.
-  - 39 summit nodes sit on the bilinear DEM within 0.002 m, and 0 triangles are folded.
-  - west_skyline renders the Spring Mountains, with the skyline at the projected summit (320, 162).
-- The strip part is not fixed. It moves to the new #9.
-
-**Replaced: loop-4 #8, no haze (4 pts).**
-- FogExp2-equivalent haze now exists in both renderers. The ridge is now 31 % of the way toward the sky colour, against 6–10 % before.
-- What's left (horizon band, neutral haze, the strip) is the new #9, worth 3 together with the strip.
-
-**Replaced: loop-4 #15, the skyline harness.**
-- It is now mask-based and catches a flat horizon and sky holes.
-- New holes are listed in #15 below.
-- New harness holes for haze_check and haze_parity are in #16.
-
-**Updated: #10 data-driven gaps.**
-- The hardcoded day background is gone. Haze, zenith and the background now come from lighting.json.
+Table below is loop 5's ranking; #2 drops to 11 pts, #9 to 2 pts.
 
 | # | item | pts | effort | ratio |
 |---|---|---|---|---|

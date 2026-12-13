@@ -65,7 +65,7 @@ def apply_haze(preset):
 
 
 def below_horizon_world(world, sky_socket, sky_strength, preset):
-    """World = sky above the horizon, haze_color below it (smooth over ~1.5 deg)."""
+    """World = sky above the horizon, haze_color below it (smooth over ~0.35 deg; loop 6 sharpened it from ~1.5 deg so the band under the far terrain edge stays haze-coloured)."""
     nt = world.node_tree
     out = next(n for n in nt.nodes if n.type == "OUTPUT_WORLD")
     for n in [n for n in nt.nodes if n.type == "BACKGROUND"]:
@@ -83,7 +83,7 @@ def below_horizon_world(world, sky_socket, sky_strength, preset):
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Generated"], sep.inputs[0])
     mr = nt.nodes.new("ShaderNodeMapRange")
-    mr.inputs["From Min"].default_value = -0.026
+    mr.inputs["From Min"].default_value = -0.006
     mr.inputs["From Max"].default_value = 0.0
     mr.inputs["To Min"].default_value = 1.0
     mr.inputs["To Max"].default_value = 0.0

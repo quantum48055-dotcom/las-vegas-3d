@@ -20,6 +20,41 @@ scene.add(sun, new THREE.HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6));
 
 let manifest = null;
 
+// City carpet (loop 6): web/carpet.glsl drawn on the terrain material (desert_ground*) from world position;
+// data/carpet.json (manifest.carpet) becomes CP_* #defines, the emission scale is a uniform per preset.
+const carpetUniforms = { uCarpetEmission: { value: 0.0 } };
+let carpetGLSL = '';
+
+function carpetDefines(cp, fp) {
+  const f = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+  const out = [];
+  for (const [k, v] of Object.entries(cp)) {
+    if (k.startsWith('_')) continue;
+    const K = 'CP_' + k.toUpperCase();
+    if (k === 'centre_en') { out.push(`#define CP_CENTRE_E ${f(v[0])}`, `#define CP_CENTRE_N ${f(v[1])}`); }
+    else if (Array.isArray(v)) out.push(`#define ${K} vec3(${v.map(f).join(', ')})`);
+    else out.push(`#define ${K} ${f(v)}`);
+  }
+  out.push(`#define CP_HASH_KU ${f(fp.hash_ku)}`, `#define CP_HASH_KV ${f(fp.hash_kv)}`, `#define CP_HASH_K2 ${f(fp.hash_k2)}`);
+  return out.join('\n') + '\n';
+}
+
+function applyCarpet(material) {
+  if (!material || !material.name.startsWith('desert_ground') || material.userData.lvCarpet) return;
+  material.userData.lvCarpet = true;
+  const defs = carpetDefines(manifest.carpet, manifest.facade);
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uCarpetEmission = carpetUniforms.uCarpetEmission;
+    sh.vertexShader = 'varying vec3 vLvWorld;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nvLvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vLvWorld;\nuniform float uCarpetEmission;\n' + defs + carpetGLSL + '\n' +
+      sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\nCarpet lvC = lv_carpet(vLvWorld.x, -vLvWorld.z, vLvWorld.y);\ndiffuseColor.rgb = lv_carpet_albedo(lvC);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += lv_carpet_glow(lvC, uCarpetEmission);');
+  };
+  material.needsUpdate = true;
+}
+
 // Gradient sky dome (loop 5): zenith -> haze_color at the horizon -> haze_color below it, so the
 // viewer never shows lower sky past the far terrain (matches blender/haze.py below_horizon_world).
 const skyUniforms = { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } };
@@ -51,6 +86,7 @@ function applyHaze(p) {
 function applyPreset(name) {
   const p = manifest.lighting.presets[name];
   applyHaze(p);
+  carpetUniforms.uCarpetEmission.value = p.carpet_emission || 0.0;
   if (name === 'night') {
     sun.color = new THREE.Color(...p.moon_color);
     sun.intensity = p.moon_strength;
@@ -85,7 +121,7 @@ async function loadTiles() {
   await Promise.all(manifest.tiles.map((t) => loader.loadAsync(t.url).then((g) => {
     g.scene.name = t.id;
     // COLOR_0 carries the facade seed/type (see geo/export.py), never albedo.
-    g.scene.traverse((o) => { if (o.isMesh && o.material) o.material.vertexColors = false; });
+    g.scene.traverse((o) => { if (o.isMesh && o.material) { o.material.vertexColors = false; applyCarpet(o.material); } });
     scene.add(g.scene);
     metrics.tilesLoaded += 1;
   }).catch((e) => metrics.errors.push(`${t.id}: ${e.message || e}`))));
@@ -94,6 +130,7 @@ async function loadTiles() {
 async function main() {
   const cfg = await (await fetch('config.json')).json();
   manifest = await (await fetch(cfg.manifest)).json();
+  carpetGLSL = await (await fetch('carpet.glsl')).text();
   await loadTiles();
   setCamera(cfg.start_camera);
   metrics.loadMs = Math.round(performance.now() - t0);

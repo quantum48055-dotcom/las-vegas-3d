@@ -1,7 +1,8 @@
-"""Night rig from data/lighting.json: dark sky + faint moon. Emissive city lights come in P4."""
+"""Night rig from data/lighting.json: dark sky + faint moon. City carpet emission from loop 6; building lights come in P4."""
 import bpy
 
 from common import load_json
+from carpet_nodes import apply_carpet
 from haze import apply_haze, below_horizon_world
 from sun import sun_lamp_euler
 
@@ -14,6 +15,7 @@ def apply_night_rig(scene, preset_name="night"):
     bg.inputs[0].default_value = (*p["sky_color"], 1.0)
     bg.inputs[1].default_value = 1.0
     below_horizon_world(world, None, 1.0, p)
+    apply_carpet(p)  # city carpet albedo + night emission (loop 6), before the haze mix
     apply_haze(p)
     scene.world = world
     moon = bpy.data.lights.new("LV_moon", "SUN")

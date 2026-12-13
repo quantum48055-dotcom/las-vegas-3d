@@ -1,0 +1,198 @@
+{
+  "loop": 6,
+  "G1": {
+    "pass": true,
+    "build": {
+      "tiles": 5,
+      "rebuilt": 5,
+      "build_s": 2.69
+    },
+    "build_s": 2.94,
+    "preview": {
+      "blender": "5.3.1",
+      "renders": [
+        {
+          "camera": "day_aerial",
+          "objects": 9,
+          "render_s": 7.68,
+          "path": "state/previews/latest/day_aerial.png"
+        },
+        {
+          "camera": "night_street",
+          "objects": 9,
+          "render_s": 4.17,
+          "path": "state/previews/latest/night_street.png"
+        },
+        {
+          "camera": "night_high_aerial",
+          "objects": 9,
+          "render_s": 9.42,
+          "path": "state/previews/latest/night_high_aerial.png"
+        },
+        {
+          "camera": "west_skyline",
+          "objects": 9,
+          "render_s": 6.75,
+          "path": "state/previews/latest/west_skyline.png"
+        }
+      ]
+    },
+    "preview_s": 30.23,
+    "errors": []
+  },
+  "G2": {
+    "pass": true,
+    "mode": "static (no Chromium)",
+    "issues": [],
+    "validated_tiles": 5,
+    "three_local": "0.187.0"
+  },
+  "G3": {
+    "pass": true,
+    "initial_mb": 4.431,
+    "three_lib_mb": 2.293,
+    "max_tile_mb": 1.5,
+    "draw_calls": 10,
+    "tris": 73440,
+    "measured": "estimated from GLB primitives",
+    "budget": {
+      "initial_mb": 12.0,
+      "tile_mb": 2.0,
+      "draw_calls": 250,
+      "tris": 2500000,
+      "tris_mobile": 600000
+    }
+  },
+  "G4": {
+    "pass_automated": true,
+    "findings": [],
+    "visual_check": "pending Evaluator"
+  },
+  "parity": {
+    "blender_numeric": {
+      "pixels": 16800,
+      "window_mismatch": 0.0,
+      "lit_mismatch": 0.0,
+      "window_frac": 0.429,
+      "lit_frac": 0.201,
+      "pass": true
+    },
+    "glsl_structural": true,
+    "glsl_missing_uniforms": [],
+    "glsl_runtime": "pending (needs headless Chromium)",
+    "pass": true,
+    "secs": 0.81
+  },
+  "carpet_parity": {
+    "blender_numeric": {
+      "pixels": 810000,
+      "road_mismatch": 0.0,
+      "road_frac": 0.0804,
+      "built_mismatch": 0.0,
+      "built_frac": 0.7176,
+      "lot_lit_mismatch": 0.0105,
+      "lot_lit_frac": 0.0221,
+      "urban_range": [
+        0.66,
+        1.0
+      ],
+      "pass": true
+    },
+    "glsl_compile": {
+      "pass": true,
+      "spirv_words": 2032
+    },
+    "glsl_broken_self_test_fails": true,
+    "main_js_wired": true,
+    "pass": true,
+    "secs": 1.53
+  },
+  "determinism": {
+    "pass": true,
+    "digest": "25b1fa220acc8aa9"
+  },
+  "functions_only": {
+    "pass": true,
+    "offenders": []
+  },
+  "geo": {
+    "osm_files": 0,
+    "real_tiles": 5,
+    "buildings": 0,
+    "coverage_pct": null,
+    "landmark_err_pct": 0.0,
+    "dem_files": 2
+  },
+  "sun_parity": {
+    "pass": true,
+    "max_angle_deg": 0.0,
+    "rig_and_js_use_convention": true
+  },
+  "haze_parity": {
+    "pass": true,
+    "max_abs_diff": 1.8586832961631217e-08,
+    "js_uses_fogexp2": true,
+    "error": null
+  },
+  "preview_checks": {
+    "visible": {
+      "day_aerial": {
+        "strat_tower": true
+      },
+      "night_street": {
+        "strat_tower": true
+      },
+      "night_high_aerial": {
+        "strat_tower": true
+      }
+    },
+    "ground_rgb": [
+      151,
+      144,
+      138
+    ],
+    "ground_warm": true,
+    "skyline": {
+      "has_ring_tile": true,
+      "day_range_px": 22,
+      "day_sky_below_px": 0,
+      "flat_selftest_fails": true,
+      "west_summit_px": [
+        320.0,
+        161.8
+      ],
+      "west_skyline_row": 162,
+      "west_range_px": 25,
+      "west_sky_below_px": 0,
+      "west_pass": true,
+      "pass": true
+    },
+    "haze": {
+      "pass": true,
+      "toward_sky_frac": 0.313,
+      "fg": [
+        153,
+        147,
+        142
+      ],
+      "ridge": [
+        170,
+        167,
+        164
+      ],
+      "sky": [
+        210,
+        212,
+        212
+      ]
+    },
+    "pass": true
+  },
+  "auto_subscores": {
+    "geo_fidelity": 11.0,
+    "code_health": 14.0
+  },
+  "gates_automated_pass": true,
+  "tiles": 5,
+  "eval_s": 43.0
+}
