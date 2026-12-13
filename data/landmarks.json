@@ -14,7 +14,109 @@
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
       ],
-      "note": "Coordinates 36°8′50.59″N 115°9′19.40″W match the spec anchor."
+      "note": "Coordinates 36°8′50.59″N 115°9′19.40″W match the spec anchor.",
+      "profile_note": "Massing only (spec: architectural-massing fidelity). Rows [h_m above DEM base, radius_m, lobe, part]: three-lobed tapering shaft, flared pod (observation levels ~255-290 m), roof drum, mast to the verified 350.2 m. Radii are massing estimates, not surveyed.",
+      "profile": [
+        [
+          0,
+          22,
+          0.35,
+          "shaft"
+        ],
+        [
+          40,
+          17,
+          0.3,
+          "shaft"
+        ],
+        [
+          200,
+          11,
+          0.22,
+          "shaft"
+        ],
+        [
+          232,
+          11,
+          0.15,
+          "shaft"
+        ],
+        [
+          232,
+          11,
+          0.15,
+          "pod"
+        ],
+        [
+          244,
+          22,
+          0,
+          "pod"
+        ],
+        [
+          252,
+          24,
+          0,
+          "pod"
+        ],
+        [
+          282,
+          24,
+          0,
+          "pod"
+        ],
+        [
+          290,
+          19,
+          0,
+          "pod"
+        ],
+        [
+          290,
+          19,
+          0,
+          "roof"
+        ],
+        [
+          300,
+          12,
+          0,
+          "roof"
+        ],
+        [
+          306,
+          4,
+          0,
+          "roof"
+        ],
+        [
+          306,
+          4,
+          0,
+          "mast"
+        ],
+        [
+          350.2,
+          0.6,
+          0,
+          "mast"
+        ]
+      ],
+      "parts": {
+        "shaft": {
+          "material": "concrete"
+        },
+        "pod": {
+          "material": "glass",
+          "facade_type": 1
+        },
+        "roof": {
+          "material": "concrete"
+        },
+        "mast": {
+          "material": "steel"
+        }
+      }
     },
     {
       "id": "sphere",
@@ -343,5 +445,38 @@
     "sources": [
       "USGS 3DEP 1 arc-second (data/dem/ring_30m.tif)"
     ]
+  },
+  "materials": {
+    "_note": "glTF PBR factors for landmark parts (procedural; textures arrive in P3).",
+    "concrete": {
+      "baseColorFactor": [
+        0.7,
+        0.68,
+        0.64,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.85
+    },
+    "glass": {
+      "baseColorFactor": [
+        0.18,
+        0.24,
+        0.3,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.12
+    },
+    "steel": {
+      "baseColorFactor": [
+        0.62,
+        0.62,
+        0.64,
+        1.0
+      ],
+      "metallicFactor": 1.0,
+      "roughnessFactor": 0.35
+    }
   }
 }

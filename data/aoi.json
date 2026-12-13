@@ -16,14 +16,40 @@
   },
   "tiles": [
     {
-      "id": "fixture_origin",
-      "kind": "placeholder",
+      "id": "h_2_5",
+      "kind": "hero",
       "size_m": 500,
       "center_en": [
-        0.0,
-        0.0
-      ],
-      "_note": "harness fixture: flat ground quad at the AOI origin; replaced by real tiles in Loop 2-3"
+        1250.0,
+        2750.0
+      ]
+    },
+    {
+      "id": "h_2_6",
+      "kind": "hero",
+      "size_m": 500,
+      "center_en": [
+        1250.0,
+        3250.0
+      ]
+    },
+    {
+      "id": "h_3_5",
+      "kind": "hero",
+      "size_m": 500,
+      "center_en": [
+        1750.0,
+        2750.0
+      ]
+    },
+    {
+      "id": "h_3_6",
+      "kind": "hero",
+      "size_m": 500,
+      "center_en": [
+        1750.0,
+        3250.0
+      ]
     }
   ],
   "dem": {
@@ -2670,5 +2696,6 @@
     "corridor_len_m": 11001.6,
     "hero_area_km2": 25.04,
     "context_area_km2": 92.86
-  }
+  },
+  "_tiles_note": "Loop 3 walking skeleton: the STRAT tile (h_2_6) + 3 terrain-only neighbours. P1 widens this to the full hero corridor."
 }

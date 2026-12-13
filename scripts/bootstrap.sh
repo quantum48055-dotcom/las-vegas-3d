@@ -12,7 +12,7 @@ log() { echo "[bootstrap] $*"; }
 # 1. Python geo stack
 log "python geo stack"
 python3 -m pip install -q --disable-pip-version-check \
-  numpy shapely pyproj rasterio 2>&1 | tail -2
+  numpy shapely pyproj rasterio pillow 2>&1 | tail -2
 
 # 2. Blender: official Linux build first, fallback pip bpy
 BLENDER_BIN=""

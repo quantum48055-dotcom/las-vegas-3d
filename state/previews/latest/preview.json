@@ -3,20 +3,20 @@
   "renders": [
     {
       "camera": "day_aerial",
-      "objects": 1,
-      "render_s": 0.74,
+      "objects": 8,
+      "render_s": 3.01,
       "path": "state/previews/latest/day_aerial.png"
     },
     {
       "camera": "night_street",
-      "objects": 1,
-      "render_s": 0.61,
+      "objects": 8,
+      "render_s": 1.5,
       "path": "state/previews/latest/night_street.png"
     },
     {
       "camera": "night_high_aerial",
-      "objects": 1,
-      "render_s": 0.43,
+      "objects": 8,
+      "render_s": 1.62,
       "path": "state/previews/latest/night_high_aerial.png"
     }
   ]

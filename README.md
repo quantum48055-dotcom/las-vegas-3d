@@ -25,8 +25,11 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 - 1 unit = 1 m. Local frame = UTM 11N (EPSG:32611) minus the origin in `data/aoi.json`.
 - glTF / three.js axes: x = east, y = up, z = −north. Blender's glTF importer maps these to x east, y north, z up.
 - Scene y = elevation − `datum_m` (620 m valley floor).
+- Sun azimuth = compass degrees clockwise from north, elevation above horizon; `blender/sun.py` holds the one
+  convention (Blender lamp Euler, Sky Texture rotation, three.js `sunVector()`), checked by `eval/run_eval.py`.
+- Camera `fov_deg` is vertical in both renderers.
 - Python is functions only (no classes); content is plain JSON in `data/`; fixed seeds.
-- Facade: `TEXCOORD_0` = facade UV in metres, `COLOR_0.r` = seed. The window function lives in
+- Facade: `TEXCOORD_0` = facade UV in metres, `COLOR_0.r` = seed (never albedo: both renderers drop the vertex-colour multiply on import). The window function lives in
   `web/facade.glsl` and `blender/facade_nodes.py`, both parameterised by `data/facade.json`;
   `eval/parity_blender.py` checks the Blender node group pixel-for-pixel against `eval/facade_ref.py`.
 
@@ -35,9 +38,9 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 | dir | contents |
 |---|---|
 | `data/` | aoi, landmarks, splines, lighting, cameras, facade JSON; cached `osm/`, `dem/` inputs |
-| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid); terrain/roads/buildings/... arrive in P1 |
+| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid), `terrain.py` (DEM patches, bilinear, crack-free), `landmarks.py` (profiled landmark massing); roads/buildings/... arrive in P1 |
 | `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
-| `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`; panos/cinematic in P6 |
+| `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free); panos/cinematic in P6 |
 | `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
 | `web/` | three.js viewer (import map pins three 0.187.0), `facade.glsl`, `config.json`, `tiles/` (build output) |
 | `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |

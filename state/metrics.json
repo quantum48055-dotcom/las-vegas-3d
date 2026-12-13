@@ -1,53 +1,53 @@
 {
-  "loop": 2,
+  "loop": 3,
   "G1": {
     "pass": true,
     "build": {
-      "tiles": 1,
-      "rebuilt": 1,
-      "build_s": 0.28
+      "tiles": 4,
+      "rebuilt": 4,
+      "build_s": 1.83
     },
-    "build_s": 0.46,
+    "build_s": 2.08,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
-          "objects": 1,
-          "render_s": 0.74,
+          "objects": 8,
+          "render_s": 3.01,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
-          "objects": 1,
-          "render_s": 0.61,
+          "objects": 8,
+          "render_s": 1.5,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
-          "objects": 1,
-          "render_s": 0.43,
+          "objects": 8,
+          "render_s": 1.62,
           "path": "state/previews/latest/night_high_aerial.png"
         }
       ]
     },
-    "preview_s": 2.46,
+    "preview_s": 7.24,
     "errors": []
   },
   "G2": {
     "pass": true,
     "mode": "static (no Chromium)",
     "issues": [],
-    "validated_tiles": 1,
+    "validated_tiles": 4,
     "three_local": "0.187.0"
   },
   "G3": {
     "pass": true,
-    "initial_mb": 2.303,
+    "initial_mb": 2.923,
     "three_lib_mb": 2.293,
-    "max_tile_mb": 0.0015,
-    "draw_calls": 1,
-    "tris": 2,
+    "max_tile_mb": 0.1857,
+    "draw_calls": 8,
+    "tris": 21008,
     "measured": "estimated from GLB primitives",
     "budget": {
       "initial_mb": 12.0,
@@ -75,11 +75,11 @@
     "glsl_missing_uniforms": [],
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.57
+    "secs": 0.69
   },
   "determinism": {
     "pass": true,
-    "digest": "ec9b632af358454a"
+    "digest": "01978b7922ec2f22"
   },
   "functions_only": {
     "pass": true,
@@ -87,17 +87,42 @@
   },
   "geo": {
     "osm_files": 0,
-    "real_tiles": 0,
+    "real_tiles": 4,
     "buildings": 0,
     "coverage_pct": null,
-    "landmark_err_pct": null,
+    "landmark_err_pct": 0.0,
     "dem_files": 2
   },
+  "sun_parity": {
+    "pass": true,
+    "max_angle_deg": 0.0,
+    "rig_and_js_use_convention": true
+  },
+  "preview_checks": {
+    "visible": {
+      "day_aerial": {
+        "strat_tower": true
+      },
+      "night_street": {
+        "strat_tower": true
+      },
+      "night_high_aerial": {
+        "strat_tower": true
+      }
+    },
+    "ground_rgb": [
+      163,
+      152,
+      141
+    ],
+    "ground_warm": true,
+    "pass": true
+  },
   "auto_subscores": {
-    "geo_fidelity": 4.0,
+    "geo_fidelity": 11.0,
     "code_health": 14.0
   },
   "gates_automated_pass": true,
-  "tiles": 1,
-  "eval_s": 4.4
+  "tiles": 4,
+  "eval_s": 14.2
 }

@@ -1,10 +1,10 @@
 {
-  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees.",
+  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). sky_strength: Blender sky texture background strength (sun disc off; the lamp is the sun).",
   "presets": {
     "day": {
       "sun_elevation": 55,
       "sun_azimuth": 160,
-      "sun_strength": 4.0,
+      "sun_strength": 3.0,
       "sun_color": [
         1.0,
         0.97,
@@ -12,7 +12,8 @@
       ],
       "sky_turbidity": 3.0,
       "exposure": 0.0,
-      "haze": 0.15
+      "haze": 0.15,
+      "sky_strength": 0.12
     },
     "golden": {
       "sun_elevation": 6,
@@ -25,7 +26,8 @@
       ],
       "sky_turbidity": 5.0,
       "exposure": 0.3,
-      "haze": 0.3
+      "haze": 0.3,
+      "sky_strength": 0.12
     },
     "night": {
       "sun_elevation": -20,
