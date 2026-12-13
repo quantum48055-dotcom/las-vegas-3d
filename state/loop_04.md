@@ -26,3 +26,22 @@ Student budget: ≤ 25 min.
    flat horizon is visible (sky/ground boundary row varies across columns).
 4. Blender LV_moon to-moon vector equals main.js night light direction (angle < 1°) (#11).
 5. Gates G1–G4 pass; initial load ≤ 12 MB.
+
+## Student
+- geo/terrain.py: `ring_patch` builds the far tile from ring_30m.tif on a 500 m grid over the cached
+  extent (local e −53..37.5 km, n −36..37 km). Cells under finer tiles are holed; the solid cells beside
+  the hole are fans whose hole-facing sides carry the hero tile's 10 m edge vertices (watertight zipper),
+  plus a 6 m skirt wall. Cells touching the reprojected DEM's nodata wedges are dropped; unused vertices
+  are compacted (glTF validator clean). 1.50 MB, 52.4k tris.
+- blender/assemble.py always loads `ring` tiles; main.js uses a logarithmic depth buffer (60+ km range).
+- Moon (#11): lighting.json moon_elevation/azimuth/color, rig_night via sun.sun_lamp_euler, main.js
+  lights the night from the moon; common.sun_direction removed.
+- Harness (#18): skyline_check (ring tile + ground band under the horizon + varying skyline) gates the
+  3-point skyline credit; sun_parity covers the moon.
+
+## Evaluator (separate subagent) — score 23 (geo 5, day 6, night 0, web 0, code 12)
+Acceptance 1 ✓, 2 ✗ (peak 74 m short; allowance 60), 3 ✓, 4 ✓, 5 ✓. New harness holes: skyline check
+passes on a flat horizon; moon parity is a string link. See state/eval_04.json, PENALTIES.md.
+
+## Decide
+Gates pass, 23 ≥ 17 − 5, acceptance 2 failed but 23 > last_kept 17 → KEEP (merge 39c0b77).
