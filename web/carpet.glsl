@@ -10,7 +10,13 @@ float cp_line(float x, float p, float w) {
   float d = abs(fract(x / p + 0.5) - 0.5) * p;
   return 1.0 - step(w * 0.5, d);
 }
-struct Carpet { float urban; float arterial; float road; float built; float tone; float lot; };
+// Streetlamps (loop 7): lamp_m squares centred inset in from both road edges, every spacing m along the road.
+float cp_lamp(float across, float along, float p, float w, float spacing) {
+  float d = abs(fract(across / p + 0.5) - 0.5) * p;
+  float edge = 1.0 - step(CP_LAMP_M * 0.5, abs(d - (w * 0.5 - CP_LAMP_INSET_M)));
+  return edge * cp_line(along, spacing, CP_LAMP_M);
+}
+struct Carpet { float urban; float arterial; float road; float built; float tone; float lot; float lamp; };
 Carpet lv_carpet(float e, float n, float h) {
   Carpet c;
   float de = e - CP_CENTRE_E, dn = n - CP_CENTRE_N;
@@ -27,8 +33,19 @@ Carpet lv_carpet(float e, float n, float h) {
   c.built = (1.0 - step(c.urban * CP_BUILT_SCALE, cp_hash(blk, CP_SEED_BLOCK))) * (1.0 - c.road);  // hash < urban*scale
   c.tone = cp_hash(blk, CP_SEED_TONE);
   vec2 lot = floor(vec2(e, n) / CP_LOT_M);
-  float dot_ = cp_line(e + CP_LOT_M * 0.5, CP_LOT_M, CP_LOT_DOT_M) * cp_line(n + CP_LOT_M * 0.5, CP_LOT_M, CP_LOT_DOT_M);
-  c.lot = c.built * dot_ * (1.0 - step(CP_LOT_LIT_FRAC, cp_hash(lot, CP_SEED_LOT)));
+  float span = (CP_LOT_M - CP_LOT_DOT_M) * CP_LOT_JITTER;
+  vec2 ctr = CP_LOT_M * 0.5 + (vec2(cp_hash(lot, CP_SEED_JX), cp_hash(lot, CP_SEED_JY)) - 0.5) * span;
+  vec2 dl = abs((vec2(e, n) - lot * CP_LOT_M) - ctr);
+  float dot_ = (1.0 - step(CP_LOT_DOT_M * 0.5, dl.x)) * (1.0 - step(CP_LOT_DOT_M * 0.5, dl.y));
+  float frac = CP_LOT_LIT_FRAC * ((1.0 - CP_LOT_DENSITY_VAR) + 2.0 * CP_LOT_DENSITY_VAR * c.tone);
+  c.lot = c.built * dot_ * (1.0 - step(frac, cp_hash(lot, CP_SEED_LOT)));
+  float la = max(cp_lamp(e, n, CP_ARTERIAL_PERIOD_M, CP_ARTERIAL_WIDTH_M, CP_ARTERIAL_LAMP_SPACING_M),
+                 cp_lamp(n, e, CP_ARTERIAL_PERIOD_M, CP_ARTERIAL_WIDTH_M, CP_ARTERIAL_LAMP_SPACING_M));
+  float lc = max(cp_lamp(e, n, CP_COLLECTOR_PERIOD_M, CP_COLLECTOR_WIDTH_M, CP_COLLECTOR_LAMP_SPACING_M),
+                 cp_lamp(n, e, CP_COLLECTOR_PERIOD_M, CP_COLLECTOR_WIDTH_M, CP_COLLECTOR_LAMP_SPACING_M));
+  la *= 1.0 - step(c.urban, CP_ARTERIAL_MIN_URBAN);
+  lc *= (1.0 - step(c.urban, CP_COLLECTOR_MIN_URBAN)) * (1.0 - c.arterial);
+  c.lamp = max(la, lc);
   return c;
 }
 vec3 lv_carpet_albedo(Carpet c) {
@@ -36,6 +53,6 @@ vec3 lv_carpet_albedo(Carpet c) {
   return mix(mix(CP_DESERT_COLOR, roof, c.built), CP_ASPHALT, c.road);
 }
 vec3 lv_carpet_glow(Carpet c, float scale) {
-  float street = c.road * CP_COLLECTOR_STRENGTH + c.arterial * (CP_ARTERIAL_STRENGTH - CP_COLLECTOR_STRENGTH);
+  float street = c.road * CP_COLLECTOR_WASH + c.arterial * (CP_ARTERIAL_WASH - CP_COLLECTOR_WASH) + c.lamp * CP_LAMP_STRENGTH;
   return (CP_STREET_LIGHT * street + CP_LOT_LIGHT * (c.lot * CP_LOT_STRENGTH)) * scale;
 }

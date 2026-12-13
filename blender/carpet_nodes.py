@@ -1,7 +1,7 @@
 """Blender mirror of web/carpet.glsl: the procedural city carpet as a shader node group (P1, loop 6).
 
 Reads data/carpet.json (+ the sine-free hash constants in data/facade.json). Inputs: East, North (metres,
-Blender x / y) and Height (Blender z = scene y). Outputs Urban, Arterial, Road, Built, Tone, LotLit.
+Blender x / y) and Height (Blender z = scene y). Outputs Urban, Arterial, Road, Built, Tone, LotLit, Lamp.
 eval/carpet_ref.py is the numpy reference; eval/parity_carpet.py renders this group and compares.
 apply_carpet() draws it on every terrain material (name starts with "desert_ground"): day albedo
 (desert / roof tones / asphalt) and night emission scaled by the preset's carpet_emission.
@@ -40,6 +40,16 @@ def _hash(nodes, links, cu, cv, seed, fp):
     return _m(nodes, links, "FRACT", _m(nodes, links, "MULTIPLY", q, _m(nodes, links, "ADD", q, fp["hash_k2"])))
 
 
+def _lamp(nodes, links, across, along, period, width, inset, lamp_m, spacing):
+    """Streetlamps: lamp_m squares centred `inset` in from both road edges, every `spacing` m along the road."""
+    t = _m(nodes, links, "ADD", _m(nodes, links, "DIVIDE", across, period), 0.5)
+    d = _m(nodes, links, "MULTIPLY", _m(nodes, links, "ABSOLUTE", _m(nodes, links, "SUBTRACT",
+           _m(nodes, links, "FRACT", t), 0.5)), period)
+    edge = _m(nodes, links, "LESS_THAN", _m(nodes, links, "ABSOLUTE",
+              _m(nodes, links, "SUBTRACT", d, width * 0.5 - inset)), lamp_m * 0.5)
+    return _m(nodes, links, "MULTIPLY", edge, _line(nodes, links, along, spacing, lamp_m))
+
+
 def build_carpet_group(cp=None, fp=None):
     cp = cp or load_json("data/carpet.json")
     fp = fp or load_json("data/facade.json")
@@ -48,7 +58,7 @@ def build_carpet_group(cp=None, fp=None):
     g = bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
     for name in ("East", "North", "Height"):
         g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat")
-    for name in ("Urban", "Arterial", "Road", "Built", "Tone", "LotLit"):
+    for name in ("Urban", "Arterial", "Road", "Built", "Tone", "LotLit", "Lamp"):
         g.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketFloat")
     nodes, links = g.nodes, g.links
     gi, go = nodes.new("NodeGroupInput"), nodes.new("NodeGroupOutput")
@@ -72,14 +82,27 @@ def build_carpet_group(cp=None, fp=None):
     hb = _hash(nodes, links, bu, bv, cp["seed_block"], fp)
     built = M("MULTIPLY", M("LESS_THAN", hb, M("MULTIPLY", urban, cp["built_scale"])), M("SUBTRACT", 1.0, road))
     tone = _hash(nodes, links, bu, bv, cp["seed_tone"], fp)
-    lot_m = cp["lot_m"]
+    lot_m, dot_m = cp["lot_m"], cp["lot_dot_m"]
     lu, lv = M("FLOOR", M("DIVIDE", E, lot_m)), M("FLOOR", M("DIVIDE", N, lot_m))
-    dot = M("MULTIPLY", L(M("ADD", E, lot_m * 0.5), lot_m, cp["lot_dot_m"]),
-            L(M("ADD", N, lot_m * 0.5), lot_m, cp["lot_dot_m"]))
-    lit = M("LESS_THAN", _hash(nodes, links, lu, lv, cp["seed_lot"], fp), cp["lot_lit_frac"])
+    span = (lot_m - dot_m) * cp["lot_jitter"]
+    cx = M("ADD", M("MULTIPLY", M("SUBTRACT", _hash(nodes, links, lu, lv, cp["seed_jx"], fp), 0.5), span), lot_m * 0.5)
+    cy = M("ADD", M("MULTIPLY", M("SUBTRACT", _hash(nodes, links, lu, lv, cp["seed_jy"], fp), 0.5), span), lot_m * 0.5)
+    inside = lambda x, cell, c: M("LESS_THAN", M("ABSOLUTE", M("SUBTRACT", M("SUBTRACT", x, M("MULTIPLY", cell, lot_m)), c)),  # noqa: E731
+                                  dot_m * 0.5)
+    dot = M("MULTIPLY", inside(E, lu, cx), inside(N, lv, cy))
+    var = cp["lot_density_var"]
+    frac = M("MULTIPLY", M("ADD", M("MULTIPLY", tone, 2.0 * var), 1.0 - var), cp["lot_lit_frac"])
+    lit = M("LESS_THAN", _hash(nodes, links, lu, lv, cp["seed_lot"], fp), frac)
     lot = M("MULTIPLY", M("MULTIPLY", built, dot), lit)
+    LP = lambda a, b, cls: _lamp(nodes, links, a, b, cp[cls + "_period_m"], cp[cls + "_width_m"],  # noqa: E731
+                                 cp["lamp_inset_m"], cp["lamp_m"], cp[cls + "_lamp_spacing_m"])
+    lamp_a = M("MULTIPLY", M("MAXIMUM", LP(E, N, "arterial"), LP(N, E, "arterial")),
+               M("GREATER_THAN", urban, cp["arterial_min_urban"]))
+    lamp_c = M("MULTIPLY", M("MULTIPLY", M("MAXIMUM", LP(E, N, "collector"), LP(N, E, "collector")),
+               M("GREATER_THAN", urban, cp["collector_min_urban"])), M("SUBTRACT", 1.0, art))
+    lamp = M("MAXIMUM", lamp_a, lamp_c)
     for name, sock in (("Urban", urban), ("Arterial", art), ("Road", road), ("Built", built), ("Tone", tone),
-                       ("LotLit", lot)):
+                       ("LotLit", lot), ("Lamp", lamp)):
         links.new(sock, go.inputs[name])
     return g
 
@@ -119,10 +142,11 @@ def apply_carpet_to_material(mat, emission_scale, cp):
     land = _mix_rgb(nt, out["Built"], cp["desert_color"], roof)
     albedo = _mix_rgb(nt, out["Road"], land, cp["asphalt"])
     nt.links.new(albedo, bsdf.inputs["Base Color"])
-    # Night emission: streets (arterial strength, collectors weaker) + lot lights, as one colour * strength 1.
+    # Night emission: dim pavement wash per road class + discrete streetlamps (street_light colour) + lot lights.
     mm = lambda op, a, b=None: _m(nt.nodes, nt.links, op, a, b)  # noqa: E731
-    street_w = mm("ADD", mm("MULTIPLY", out["Road"], cp["collector_strength"]),
-                  mm("MULTIPLY", out["Arterial"], cp["arterial_strength"] - cp["collector_strength"]))
+    wash = mm("ADD", mm("MULTIPLY", out["Road"], cp["collector_wash"]),
+              mm("MULTIPLY", out["Arterial"], cp["arterial_wash"] - cp["collector_wash"]))
+    street_w = mm("ADD", wash, mm("MULTIPLY", out["Lamp"], cp["lamp_strength"]))
     st = nt.nodes.new("ShaderNodeVectorMath")
     st.operation = "SCALE"
     st.inputs[0].default_value = tuple(cp["street_light"])
