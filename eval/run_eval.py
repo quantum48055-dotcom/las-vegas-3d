@@ -142,12 +142,12 @@ def gate_g2(manifest):
 
 def gate_g3(manifest, g2):
     web = os.path.join(ROOT, "web")
-    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "config.json", "facade.glsl"))
+    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "config.json", "facade.glsl", "carpet.glsl"))
     shell += os.path.getsize(os.path.join(web, "tiles", "manifest.json"))
     three_dir = os.path.join(TOOLS, "node_modules", "three")
     lib = 0
     for rel in ("build/three.module.js", "build/three.core.js", "examples/jsm/loaders/GLTFLoader.js",
-                "examples/jsm/utils/BufferGeometryUtils.js"):
+                "examples/jsm/utils/BufferGeometryUtils.js", "examples/jsm/controls/OrbitControls.js"):
         p = os.path.join(three_dir, rel)
         lib += os.path.getsize(p) if os.path.exists(p) else 0
     tiles_bytes = sum(t["bytes"] for t in manifest["tiles"])  # Loop 1 viewer loads every tile at start
@@ -474,6 +474,18 @@ def haze_parity():
             "error": se[-400:] if not got else None}
 
 
+def viewer_controls():
+    """Viewer controls (loop 8, #1): web/tod.js run in Node (preset blend exact at stops + continuous, tour spline
+    through its points and closed) and the slider / tour / camera buttons / OrbitControls wiring."""
+    node = shutil.which("node") or "node"
+    rc, out, err, secs = run([node, os.path.join(ROOT, "eval", "viewer_controls_check.mjs")], timeout=60)
+    rc2, _, err2, _ = run([node, "--check", os.path.join(ROOT, "web", "tod.js")])
+    res = tagged_json(out, "VIEWER_CONTROLS_JSON") or {"pass": False, "error": err[-300:]}
+    res["tod_js_syntax"] = rc2 == 0
+    res["pass"] = bool(res.get("pass")) and rc2 == 0
+    return res
+
+
 def auto_scores(m):
     g = m["geo"]
     geo = 0.0
@@ -511,6 +523,7 @@ def main():
     m["sun_parity"] = sun_parity()
     m["haze_parity"] = haze_parity()
     m["preview_checks"] = preview_checks(manifest)
+    m["viewer_controls"] = viewer_controls()
     m["auto_subscores"] = auto_scores(m)
     m["gates_automated_pass"] = all([m["G1"]["pass"], m["G2"]["pass"], m["G3"]["pass"], m["G4"]["pass_automated"]])
     m["tiles"] = len(manifest["tiles"])
@@ -520,6 +533,7 @@ def main():
     print(json.dumps({"gates_automated_pass": m["gates_automated_pass"], "G1": m["G1"]["pass"], "G2": m["G2"]["pass"],
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
+                      "viewer_controls": m["viewer_controls"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

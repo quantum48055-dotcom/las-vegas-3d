@@ -1,6 +1,8 @@
 // Las Vegas 3D viewer: loads the tile manifest, streams tiles, exposes window.__metrics for eval.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, loadMs: 0, errors: [], done: false };
 window.__metrics = metrics;
@@ -16,7 +18,10 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 200000);
 const sun = new THREE.DirectionalLight(0xffffff, 3);
-scene.add(sun, new THREE.HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6));
+const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6);
+scene.add(sun, hemi);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
 
 let manifest = null;
 
@@ -77,34 +82,64 @@ function sunVector(elevDeg, azDeg) {
 
 function applyHaze(p) {
   // Shared haze: factor = 1 - exp(-(haze_density * viewZ)^2) is exactly THREE.FogExp2 (blender/haze.py).
-  scene.fog = new THREE.FogExp2(new THREE.Color(...p.haze_color), p.haze_density);
+  if (!scene.fog) scene.fog = new THREE.FogExp2(new THREE.Color(...p.haze_color), p.haze_density);
+  scene.fog.color.setRGB(...p.haze_color);
+  scene.fog.density = p.haze_density;
   skyUniforms.zenith.value.setRGB(...p.sky_zenith);
   skyUniforms.horizon.value.setRGB(...p.haze_color);
   scene.background = null;
 }
 
-function applyPreset(name) {
-  const p = manifest.lighting.presets[name];
+// Key light of one preset: the sun when it is up, else the moon (night).
+function lightFor(p) {
+  if (!(p.sun_strength > 0)) {
+    const d = sunVector(p.moon_elevation, p.moon_azimuth);
+    return { dir: [d.x, d.y, d.z], color: p.moon_color, intensity: p.moon_strength };
+  }
+  const d = sunVector(Math.max(p.sun_elevation, 5), p.sun_azimuth);
+  return { dir: [d.x, d.y, d.z], color: p.sun_color, intensity: p.sun_strength * 0.75 };
+}
+
+// Time of day (loop 8): t in [0, 1] over data/lighting.json time_of_day.stops; at a stop it is exactly that preset.
+let timeOfDay = 0;
+function applyTime(t) {
+  const tod = manifest.lighting.time_of_day;
+  const presets = manifest.lighting.presets;
+  timeOfDay = Math.min(Math.max(t, 0), 1);
+  const p = blendPresets(presets, tod.stops, timeOfDay);
+  const seg = todSegment(tod.stops, timeOfDay);
+  const L = blendLight(lightFor(presets[seg.a]), lightFor(presets[seg.b]), seg.w);
   applyHaze(p);
   carpetUniforms.uCarpetEmission.value = p.carpet_emission || 0.0;
-  if (name === 'night') {
-    sun.color = new THREE.Color(...p.moon_color);
-    sun.intensity = p.moon_strength;
-    sun.position.copy(sunVector(p.moon_elevation, p.moon_azimuth).multiplyScalar(10000));
-    return;
-  } else {
-    sun.color = new THREE.Color(...p.sun_color);
-    sun.intensity = p.sun_strength * 0.75;
-  }
-  sun.position.copy(sunVector(Math.max(p.sun_elevation, 5), p.sun_azimuth).multiplyScalar(10000));
+  hemi.intensity = p.hemi_strength;
+  sun.color = new THREE.Color(...L.color);
+  sun.intensity = L.intensity;
+  sun.position.set(...L.dir).multiplyScalar(10000);
+  const slider = document.getElementById('tod');
+  if (slider) slider.value = String(timeOfDay);
+  const label = document.getElementById('todLabel');
+  if (label) label.textContent = seg.w < 0.5 ? labelOf(seg.a) : labelOf(seg.b);
+  return p;
+}
+window.__setTime = applyTime;
+
+function labelOf(name) {
+  const s = manifest.lighting.time_of_day.stops.find((x) => x.preset === name);
+  return s ? s.label : name;
+}
+
+function applyPreset(name) {
+  return applyTime(presetT(manifest.lighting.time_of_day.stops, name));
 }
 
 function setCamera(id) {
+  stopTour();
   const cams = manifest.cameras;
   const c = cams.cameras.find((k) => k.id === id) || cams.cameras[0];
   camera.fov = c.fov_deg;
   camera.position.set(...c.pos);
-  camera.lookAt(new THREE.Vector3(...c.target));
+  controls.target.set(...c.target);
+  camera.lookAt(controls.target);
   camera.updateProjectionMatrix();
   skyDome.position.copy(camera.position);
   applyPreset(c.preset);
@@ -114,6 +149,69 @@ function setCamera(id) {
   return { calls: metrics.calls, triangles: metrics.triangles };
 }
 window.__setCamera = setCamera;
+
+// Tour playback (loop 8): closed Catmull-Rom through data/splines.json tour.points, one lap per duration_s,
+// looking at tour.look_at, played at tour.time_of_day. Orbit controls are off while it plays.
+let tourU = 0, tourOn = false;
+function tourAt(u) {
+  const tour = manifest.tour;
+  const p = tourPoint(tour.points, tour.closed, u);
+  camera.position.set(...p);
+  controls.target.set(...tour.look_at);  // so a later controls.update() keeps this aim
+  camera.lookAt(controls.target);
+  return p;
+}
+window.__tourAt = tourAt;
+
+function startTour() {
+  tourOn = true;
+  controls.enabled = false;
+  if (typeof manifest.tour.time_of_day === 'number') applyTime(manifest.tour.time_of_day);
+  document.getElementById('tour').textContent = 'Pause tour';
+}
+
+function stopTour() {
+  if (!tourOn) return;
+  tourOn = false;
+  controls.target.set(...manifest.tour.look_at);
+  controls.enabled = true;
+  document.getElementById('tour').textContent = 'Play tour';
+}
+
+function buildUI() {
+  const tod = manifest.lighting.time_of_day;
+  const slider = document.getElementById('tod');
+  slider.addEventListener('input', () => applyTime(parseFloat(slider.value)));
+  document.getElementById('tour').addEventListener('click', () => (tourOn ? stopTour() : startTour()));
+  const box = document.getElementById('cams');
+  for (const c of manifest.cameras.cameras.filter((k) => k.role !== 'check')) {
+    const b = document.createElement('button');
+    b.textContent = c.id.replace(/_/g, ' ');
+    b.addEventListener('click', () => setCamera(c.id));
+    box.appendChild(b);
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    if (e.key === 't') (tourOn ? stopTour() : startTour());
+    const k = parseInt(e.key, 10);
+    const cams = manifest.cameras.cameras.filter((c) => c.role !== 'check');
+    if (k >= 1 && k <= cams.length) setCamera(cams[k - 1].id);
+  });
+  applyTime(tod.start);
+}
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = clock.getDelta();
+  if (tourOn) {
+    tourU = (tourU + dt / manifest.tour.duration_s) % 1;
+    tourAt(tourU);
+  } else {
+    controls.update();
+  }
+  skyDome.position.copy(camera.position);
+  renderer.render(scene, camera);
+}
 
 async function loadTiles() {
   const loader = new GLTFLoader();
@@ -132,11 +230,12 @@ async function main() {
   manifest = await (await fetch(cfg.manifest)).json();
   carpetGLSL = await (await fetch('carpet.glsl')).text();
   await loadTiles();
+  buildUI();
   setCamera(cfg.start_camera);
   metrics.loadMs = Math.round(performance.now() - t0);
   metrics.done = true;
   document.getElementById('hud').textContent = `${metrics.tilesLoaded}/${metrics.tilesTotal} tiles`;
-  renderer.setAnimationLoop(() => renderer.render(scene, camera));
+  renderer.setAnimationLoop(frame);
 }
 
 window.addEventListener('resize', () => {
