@@ -1,27 +1,27 @@
 {
-  "_note": "Camera splines (local metres, scene axes). Loop 1 holds a placeholder tour around the fixture tile; P5 replaces it with the night flyover.",
+  "_note": "Camera splines (local metres, scene axes). Loop 3: placeholder orbit around the STRAT; P5 replaces it with the night flyover.",
   "tour": {
-    "id": "placeholder_tour",
+    "id": "strat_orbit",
     "points": [
       [
-        -300,
-        150,
-        300
+        890.5999999999999,
+        260,
+        -2502.4
       ],
       [
-        300,
-        150,
-        300
+        2090.6,
+        260,
+        -2502.4
       ],
       [
-        300,
-        150,
-        -300
+        2090.6,
+        260,
+        -3702.4
       ],
       [
-        -300,
-        150,
-        -300
+        890.5999999999999,
+        260,
+        -3702.4
       ]
     ],
     "closed": true

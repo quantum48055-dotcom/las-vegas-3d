@@ -59,6 +59,8 @@ async function loadTiles() {
   metrics.tilesTotal = manifest.tiles.length;
   await Promise.all(manifest.tiles.map((t) => loader.loadAsync(t.url).then((g) => {
     g.scene.name = t.id;
+    // COLOR_0 carries the facade seed/type (see geo/export.py), never albedo.
+    g.scene.traverse((o) => { if (o.isMesh && o.material) o.material.vertexColors = false; });
     scene.add(g.scene);
     metrics.tilesLoaded += 1;
   }).catch((e) => metrics.errors.push(`${t.id}: ${e.message || e}`))));

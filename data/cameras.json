@@ -1,5 +1,5 @@
 {
-  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots.",
+  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots. Loop 3: aimed at the STRAT (x 1490.6, z -3102.4, base y 0.86); night_street y = DEM ground (0.8) + 1.7 m eye height. fov_deg is the VERTICAL field of view in both renderers (three.js PerspectiveCamera.fov; Blender sensor_fit VERTICAL).",
   "resolution": [
     640,
     360
@@ -9,14 +9,14 @@
       "id": "day_aerial",
       "preset": "day",
       "pos": [
-        -900,
-        600,
-        900
+        730.5999999999999,
+        520,
+        -2342.4
       ],
       "target": [
-        0,
-        0,
-        0
+        1490.6,
+        140,
+        -3102.4
       ],
       "fov_deg": 50
     },
@@ -24,14 +24,14 @@
       "id": "night_street",
       "preset": "night",
       "pos": [
-        0,
-        1.7,
-        250
+        1510.6,
+        2.5,
+        -2782.4
       ],
       "target": [
-        0,
-        20,
-        0
+        1490.6,
+        150,
+        -3102.4
       ],
       "fov_deg": 60
     },
@@ -39,14 +39,14 @@
       "id": "night_high_aerial",
       "preset": "night",
       "pos": [
-        0,
+        1490.6,
         1500,
-        1200
+        -1902.4
       ],
       "target": [
+        1490.6,
         0,
-        0,
-        -200
+        -3252.4
       ],
       "fov_deg": 45
     }

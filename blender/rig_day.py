@@ -1,7 +1,8 @@
 """Day / golden-hour lighting rig from data/lighting.json (sky texture + sun)."""
 import bpy
 
-from common import load_json, sun_direction
+from common import load_json
+from sun import sun_lamp_euler
 
 
 def _sky_node(nt):
@@ -22,19 +23,21 @@ def apply_day_rig(scene, preset_name="day"):
     nt = world.node_tree
     bg = nt.nodes["Background"]
     sky = _sky_node(nt)
-    el, az = sun_direction(p["sun_elevation"], p["sun_azimuth"])
     if hasattr(sky, "sun_elevation"):
         import math
         sky.sun_elevation = math.radians(p["sun_elevation"])
         sky.sun_rotation = math.radians(p["sun_azimuth"])
+    if hasattr(sky, "sun_disc"):
+        sky.sun_disc = False  # the LV_sun lamp is the only direct sun (no double sunlight)
     nt.links.new(sky.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = 0.6
+    bg.inputs[1].default_value = p.get("sky_strength", 0.12)
     scene.world = world
+    scene.view_settings.exposure = p.get("exposure", 0.0)
     sun = bpy.data.lights.new("LV_sun", "SUN")
     sun.energy = p["sun_strength"]
     sun.color = p["sun_color"]
     sun.angle = 0.0093
     ob = bpy.data.objects.new("LV_sun", sun)
-    ob.rotation_euler = (el, 0.0, az)
+    ob.rotation_euler = sun_lamp_euler(p["sun_elevation"], p["sun_azimuth"])
     scene.collection.objects.link(ob)
     return ob

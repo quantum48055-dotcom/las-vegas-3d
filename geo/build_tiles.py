@@ -21,7 +21,9 @@ from geo.project import ROOT, load_json
 RAW_DIR = os.path.join(ROOT, "build", "raw")
 OUT_DIR = os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
-DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json"]  # per-tile geometry inputs
+DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif"]  # per-tile geometry inputs
+GROUND = {"name": "desert_ground", "pbrMetallicRoughness":
+          {"baseColorFactor": [0.38, 0.25, 0.14, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}  # linear (sRGB ~165,137,105)
 
 
 def gltf_transform_bin():
@@ -44,20 +46,54 @@ def ground_quad(cx, cz, size, y=0.0):
     s = size / 2.0
     pos = [[cx - s, y, cz - s], [cx + s, y, cz - s], [cx + s, y, cz + s], [cx - s, y, cz + s]]
     uv = [[0, 0], [size, 0], [size, size], [0, size]]
-    return mesh_primitive(pos, [0, 2, 1, 0, 3, 2], normals=[[0, 1, 0]] * 4, uvs=uv,
-                          colors=[[0, 0, 0, 1]] * 4, material=0)
+    return mesh_primitive(pos, [0, 2, 1, 0, 3, 2], normals=[[0, 1, 0]] * 4, uvs=uv, material=0)
 
 
 def build_placeholder(tile, raw_path):
     cx, cn = tile["center_en"]
     prim = ground_quad(cx, -cn, tile["size_m"])
-    mats = [{"name": "desert_ground", "pbrMetallicRoughness":
-             {"baseColorFactor": [0.62, 0.52, 0.40, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}]
+    mats = [GROUND]
     return write_glb(raw_path, [(tile["id"] + "_ground", [prim])], mats,
                      extras={"tile": tile["id"], "kind": tile["kind"]})
 
 
-BUILDERS = {"placeholder": build_placeholder}
+def build_hero(tile, raw_path):
+    """Hero tile: DEM terrain patch + profiled landmarks whose anchor lies in the tile (OSM buildings in P1)."""
+    from geo.landmarks import landmark_meshes, landmarks_in_tile
+    from geo.terrain import terrain_patch
+    lm_mats = load_json("data/landmarks.json")["materials"]
+    names = sorted(k for k in lm_mats if not k.startswith("_"))
+    mats = [GROUND] + [{"name": k, "pbrMetallicRoughness": lm_mats[k]} for k in names]
+    index = {k: i + 1 for i, k in enumerate(names)}
+    meshes = [(tile["id"] + "_terrain", [terrain_patch(tile, material=0)])]
+    for k, lm in enumerate(landmarks_in_tile(tile)):
+        seed = ((k + 1) * 0.6180339887 + 0.1959) % 1.0  # fixed, deterministic
+        meshes += landmark_meshes(lm, index, seed)[0]
+    return write_glb(raw_path, meshes, mats, extras={"tile": tile["id"], "kind": tile["kind"]})
+
+
+def landmark_report(manifest_tiles):
+    """Measure each built landmark's top above its DEM base from the shipped GLBs."""
+    from geo.export import read_glb_json
+    from geo.landmarks import landmark_local
+    from geo.terrain import ground_y
+    lms = {lm["id"]: lm for lm in load_json("data/landmarks.json")["landmarks"] if "profile" in lm}
+    out = []
+    for t in manifest_tiles:
+        g = read_glb_json(os.path.join(OUT_DIR, t["id"] + ".glb"))
+        for lid, lm in lms.items():
+            tops = [g["accessors"][p["attributes"]["POSITION"]]["max"][1]
+                    for m in g["meshes"] if m["name"].startswith(lid + "__") for p in m["primitives"]]
+            if not tops:
+                continue
+            base = float(ground_y(*landmark_local(lm)))
+            meas = max(tops) - base
+            out.append({"id": lid, "tile": t["id"], "base_y": round(base, 3), "measured_m": round(meas, 2),
+                        "height_m": lm["height_m"], "err_pct": round(abs(meas - lm["height_m"]) / lm["height_m"] * 100, 3)})
+    return out
+
+
+BUILDERS = {"placeholder": build_placeholder, "hero": build_hero}
 
 
 def finalize(raw_path, out_path):
@@ -105,6 +141,8 @@ def build_all(force=False):
         manifest["tiles"].append({"id": tile["id"], "url": "tiles/" + tile["id"] + ".glb",
                                   "kind": tile["kind"], "center": [cx, 0.0, -cn],
                                   "size_m": tile["size_m"], "hash": h, **st})
+    manifest["landmarks"] = landmark_report(manifest["tiles"])
+    manifest["landmark_err_pct"] = max((x["err_pct"] for x in manifest["landmarks"]), default=None)
     with open(os.path.join(OUT_DIR, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
     with open(CACHE, "w") as f:

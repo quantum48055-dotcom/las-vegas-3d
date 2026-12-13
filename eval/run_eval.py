@@ -8,6 +8,7 @@ Day look, night look, web experience and the G4 visual check are scored by the E
 previews and viewer screenshots on top of these numbers.
 """
 import ast
+import math
 import glob
 import hashlib
 import json
@@ -249,6 +250,86 @@ def geo_metrics():
             "dem_files": len(glob.glob(os.path.join(ROOT, "data", "dem", "*.tif")))}
 
 
+def sun_parity():
+    """Blender sun lamp to-sun vector == web/main.js sunVector() for every lit preset (#10)."""
+    sys.path.insert(0, os.path.join(ROOT, "blender"))
+    import math
+    from sun import lamp_to_sun_blender, sun_lamp_euler, to_sun_scene
+    rig = open(os.path.join(ROOT, "blender", "rig_day.py")).read()
+    js = open(os.path.join(ROOT, "web", "main.js")).read()
+    uses = "sun_lamp_euler(" in rig and "Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)" in js
+    worst = 0.0
+    for name, p in json.load(open(os.path.join(ROOT, "data", "lighting.json")))["presets"].items():
+        if p.get("sun_elevation", -1) <= 0:
+            continue
+        a = to_sun_scene(p["sun_elevation"], p["sun_azimuth"])
+        b = lamp_to_sun_blender(sun_lamp_euler(p["sun_elevation"], p["sun_azimuth"]))
+        b = (b[0], b[2], -b[1])  # Blender (x, y north, z up) -> scene (x, y up, z -north)
+        dot = max(-1.0, min(1.0, sum(x * y for x, y in zip(a, b))))
+        worst = max(worst, math.degrees(math.acos(dot)))
+    return {"pass": uses and worst < 1.0, "max_angle_deg": round(worst, 4), "rig_and_js_use_convention": uses}
+
+
+def project(cam, p, res):
+    """Pinhole projection with a VERTICAL fov (both renderers). Returns pixel (x, y) from top-left or None."""
+    import numpy as np
+    pos, tgt = np.array(cam["pos"], float), np.array(cam["target"], float)
+    f = tgt - pos
+    f /= np.linalg.norm(f)
+    r = np.cross(f, [0.0, 1.0, 0.0])
+    r /= np.linalg.norm(r)
+    u = np.cross(r, f)
+    d = np.array(p, float) - pos
+    z = d @ f
+    if z <= 0:
+        return None
+    t = math.tan(math.radians(cam["fov_deg"]) / 2.0)
+    w, h = res
+    x = (d @ r) / (z * t * w / h)
+    y = (d @ u) / (z * t)
+    return (w / 2 * (1 + x), h / 2 * (1 - y))
+
+
+def preview_checks(manifest):
+    """Landmarks visible in every preview; day ground pixel warm, not grey (#9)."""
+    import numpy as np
+    from PIL import Image
+    cams = json.load(open(os.path.join(ROOT, "data", "cameras.json")))
+    res = cams["resolution"]
+    lm = {x["id"]: x for x in manifest.get("landmarks", [])}
+    lms = {x["id"]: x for x in json.load(open(os.path.join(ROOT, "data", "landmarks.json")))["landmarks"]}
+    sys.path.insert(0, ROOT)
+    from geo.landmarks import landmark_local
+    out = {"visible": {}, "ground_rgb": None}
+    for cam in cams["cameras"]:
+        img = np.asarray(Image.open(os.path.join(ROOT, "state", "previews", "latest", cam["id"] + ".png")).convert("RGB"), float)
+        vis = {}
+        for lid, info in lm.items():
+            e, n = landmark_local(lms[lid])
+            hits = 0
+            for frac in (0.3, 0.6, 0.75):
+                q = project(cam, (e, info["base_y"] + frac * info["measured_m"], -n), res)
+                if q is None or not (2 <= q[0] < res[0] - 2 and 2 <= q[1] < res[1] - 2):
+                    continue
+                x, y = int(q[0]), int(q[1])
+                box = img[y - 1:y + 2, x - 1:x + 2].reshape(-1, 3).mean(0)
+                ring = np.concatenate([img[y - 1:y + 2, max(0, x - 14):max(1, x - 10)].reshape(-1, 3),
+                                       img[y - 1:y + 2, x + 10:x + 14].reshape(-1, 3)]).mean(0)
+                hits += int(np.abs(box - ring).max() >= 6)
+            vis[lid] = hits >= 2
+        out["visible"][cam["id"]] = vis
+        if cam["id"] == "day_aerial" and lm:
+            first = next(iter(lm.values()))
+            e, n = landmark_local(lms[first["id"]])
+            q = project(cam, (e - 150, first["base_y"], -(n - 150)), res)  # ground 150 m SW of the landmark
+            if q:
+                out["ground_rgb"] = [int(v) for v in img[int(q[1]), int(q[0])]]
+    g = out["ground_rgb"]
+    out["ground_warm"] = bool(g and g[0] - g[2] >= 10)
+    out["pass"] = all(all(v.values()) for v in out["visible"].values()) and (out["ground_warm"] or not lm)
+    return out
+
+
 def auto_scores(m):
     g = m["geo"]
     geo = 0.0
@@ -280,6 +361,8 @@ def main():
     m["determinism"] = determinism()
     m["functions_only"] = functions_only()
     m["geo"] = geo_metrics()
+    m["sun_parity"] = sun_parity()
+    m["preview_checks"] = preview_checks(manifest)
     m["auto_subscores"] = auto_scores(m)
     m["gates_automated_pass"] = all([m["G1"]["pass"], m["G2"]["pass"], m["G3"]["pass"], m["G4"]["pass_automated"]])
     m["tiles"] = len(manifest["tiles"])
@@ -288,6 +371,7 @@ def main():
         json.dump(m, f, indent=2)
     print(json.dumps({"gates_automated_pass": m["gates_automated_pass"], "G1": m["G1"]["pass"], "G2": m["G2"]["pass"],
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
+                      "sun_parity": m["sun_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

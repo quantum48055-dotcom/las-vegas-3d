@@ -42,6 +42,7 @@ def setup_render(scene, res):
 def add_camera(scene, cam):
     data = bpy.data.cameras.new(cam["id"])
     import math
+    data.sensor_fit = "VERTICAL"  # fov_deg is vertical, as in three.js
     data.angle = math.radians(cam["fov_deg"])
     data.clip_end = 200000.0
     ob = bpy.data.objects.new(cam["id"], data)
