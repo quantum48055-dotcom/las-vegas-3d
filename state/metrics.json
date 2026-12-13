@@ -1,43 +1,43 @@
 {
-  "loop": 7,
+  "loop": 8,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 5,
       "rebuilt": 5,
-      "build_s": 2.14
+      "build_s": 2.39
     },
-    "build_s": 2.36,
+    "build_s": 2.64,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 9,
-          "render_s": 6.24,
+          "render_s": 5.34,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 9,
-          "render_s": 3.4,
+          "render_s": 2.26,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 9,
-          "render_s": 7.19,
+          "render_s": 6.13,
           "path": "state/previews/latest/night_high_aerial.png"
         },
         {
           "camera": "west_skyline",
           "objects": 9,
-          "render_s": 4.79,
+          "render_s": 3.76,
           "path": "state/previews/latest/west_skyline.png"
         }
       ]
     },
-    "preview_s": 24.08,
+    "preview_s": 20.12,
     "errors": []
   },
   "G2": {
@@ -49,8 +49,8 @@
   },
   "G3": {
     "pass": true,
-    "initial_mb": 4.432,
-    "three_lib_mb": 2.293,
+    "initial_mb": 4.485,
+    "three_lib_mb": 2.334,
     "max_tile_mb": 1.5,
     "draw_calls": 10,
     "tris": 73440,
@@ -81,7 +81,7 @@
     "glsl_missing_uniforms": [],
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.67
+    "secs": 0.93
   },
   "carpet_parity": {
     "blender_numeric": {
@@ -142,7 +142,7 @@
     "glsl_broken_self_test_fails": true,
     "main_js_wired": true,
     "pass": true,
-    "secs": 3.35
+    "secs": 4.34
   },
   "determinism": {
     "pass": true,
@@ -225,11 +225,39 @@
     },
     "pass": true
   },
+  "viewer_controls": {
+    "blend": {
+      "max_stop_err": 0,
+      "max_step_norm": 0.002,
+      "pass": true
+    },
+    "tour": {
+      "control_point_err_m": 0,
+      "closed_err_m": 0,
+      "y_range": [
+        260,
+        260
+      ],
+      "step_ratio": 1.75,
+      "pass": true
+    },
+    "wiring": {
+      "slider": true,
+      "tour_button": true,
+      "camera_box": true,
+      "orbit_pinned": true,
+      "hooks": true,
+      "data_driven": true,
+      "pass": true
+    },
+    "pass": true,
+    "tod_js_syntax": true
+  },
   "auto_subscores": {
     "geo_fidelity": 11.0,
     "code_health": 14.0
   },
   "gates_automated_pass": true,
   "tiles": 5,
-  "eval_s": 36.6
+  "eval_s": 34.5
 }

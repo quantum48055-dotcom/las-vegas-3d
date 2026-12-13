@@ -44,6 +44,6 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 | `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
 | `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free), `haze.py` (distance haze = three.js FogExp2 math on Camera Data View Z Depth, mixed onto every material; below-horizon world = haze colour); panos/cinematic in P6 |
 | `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
-| `web/` | three.js viewer (import map pins three 0.187.0), `facade.glsl`, `config.json`, `tiles/` (build output) |
+| `web/` | three.js viewer (import map pins three 0.187.0), `tod.js` (time-of-day blend + tour spline, pure), `facade.glsl`, `carpet.glsl`, `config.json`, `tiles/` (build output). Controls: time-of-day slider (stops in data/lighting.json), Play tour (data/splines.json), camera buttons / keys 1–3, T toggles the tour, drag to orbit |
 | `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |
 | `state/` | spec, STATE, loops.csv, PENALTIES, BLOCKERS, per-loop notes, previews |
