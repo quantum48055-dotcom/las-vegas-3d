@@ -1,37 +1,43 @@
 {
-  "loop": 4,
+  "loop": 5,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 5,
       "rebuilt": 5,
-      "build_s": 1.41
+      "build_s": 1.64
     },
-    "build_s": 1.57,
+    "build_s": 1.82,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 9,
-          "render_s": 2.11,
+          "render_s": 3.92,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 9,
-          "render_s": 0.55,
+          "render_s": 1.25,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 9,
-          "render_s": 1.27,
+          "render_s": 2.32,
           "path": "state/previews/latest/night_high_aerial.png"
+        },
+        {
+          "camera": "west_skyline",
+          "objects": 9,
+          "render_s": 2.99,
+          "path": "state/previews/latest/west_skyline.png"
         }
       ]
     },
-    "preview_s": 4.82,
+    "preview_s": 11.65,
     "errors": []
   },
   "G2": {
@@ -43,7 +49,7 @@
   },
   "G3": {
     "pass": true,
-    "initial_mb": 4.424,
+    "initial_mb": 4.427,
     "three_lib_mb": 2.293,
     "max_tile_mb": 1.5,
     "draw_calls": 10,
@@ -75,11 +81,11 @@
     "glsl_missing_uniforms": [],
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.55
+    "secs": 0.48
   },
   "determinism": {
     "pass": true,
-    "digest": "b8c6627051b57456"
+    "digest": "25b1fa220acc8aa9"
   },
   "functions_only": {
     "pass": true,
@@ -98,6 +104,12 @@
     "max_angle_deg": 0.0,
     "rig_and_js_use_convention": true
   },
+  "haze_parity": {
+    "pass": true,
+    "max_abs_diff": 1.8586832961631217e-08,
+    "js_uses_fogexp2": true,
+    "error": null
+  },
   "preview_checks": {
     "visible": {
       "day_aerial": {
@@ -113,14 +125,42 @@
     "ground_rgb": [
       163,
       152,
-      140
+      141
     ],
     "ground_warm": true,
     "skyline": {
       "has_ring_tile": true,
-      "band_ground_frac": 0.9928,
-      "skyline_row_range_px": 6,
+      "day_range_px": 22,
+      "day_sky_below_px": 0,
+      "flat_selftest_fails": true,
+      "west_summit_px": [
+        320.0,
+        161.8
+      ],
+      "west_skyline_row": 162,
+      "west_range_px": 25,
+      "west_sky_below_px": 0,
+      "west_pass": true,
       "pass": true
+    },
+    "haze": {
+      "pass": true,
+      "toward_sky_frac": 0.271,
+      "fg": [
+        163,
+        152,
+        140
+      ],
+      "ridge": [
+        170,
+        167,
+        164
+      ],
+      "sky": [
+        211,
+        212,
+        212
+      ]
     },
     "pass": true
   },
@@ -130,5 +170,5 @@
   },
   "gates_automated_pass": true,
   "tiles": 5,
-  "eval_s": 10.3
+  "eval_s": 17.9
 }

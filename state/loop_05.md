@@ -30,3 +30,20 @@ Student budget: ≤ 25 min.
    summit row, and the skyline varies ≥ 10 px across the frame.
 5. Haze parity: Blender haze node factor equals the main.js formula at 1, 10, 40 km (|Δ| < 1e-3) for
    every preset; gates G1–G4 pass, initial load ≤ 12 MB.
+
+## Student
+- geo/terrain.py: `dem_summits` (numpy block maxima, 3x3 neighbourhood, prominence > 150 m, top 40) and
+  `snap_summits`: the nearest plain grid node moves onto each summit at its bilinear ring height (link-hexagon
+  safe). 39 nodes moved; ring max y 3007 m; ring_far.glb still 1.50 MB.
+- blender/haze.py: haze factor `1 − exp(−(density·ViewZDepth)²)` from Camera Data, Mix(surface, Emission
+  haze_color) on every material; world = sky above / haze_color below the horizon. rig_day sets the sky
+  aerosol density from turbidity.
+- web/main.js: THREE.FogExp2 from the preset, gradient sky dome (sky_zenith → haze_color), background no
+  longer hardcoded. lighting.json: haze_density, haze_color, sky_zenith per preset.
+- blender/preview.py writes `<id>_mask.png` (1 spp, transparent film); cameras.json adds `west_skyline`.
+- eval/run_eval.py: mask-based skyline_check (+ flat self-test, west summit check), haze_check, haze_parity.
+
+## Evaluator / Decide
+Score 26 (geo 6, day 8, night 0, web 0, code 12), gates G1–G4 pass (G2 static). Acceptance 1, 2, 4, 5 ✓;
+3 ✗ (the mask shows no hole, but the below-horizon strip is still visible at day_aerial 595–640 × 44–52
+because the world horizon fade spans ~12 px). KEEP: gates pass and score 26 > last_kept 23.
