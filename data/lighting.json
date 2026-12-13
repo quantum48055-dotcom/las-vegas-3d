@@ -1,5 +1,5 @@
 {
-  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). sky_strength: Blender sky texture background strength (sun disc off; the lamp is the sun). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon.",
+  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). sky_strength: Blender sky texture background strength (sun disc off; the lamp is the sun). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon. Haze (loop 5): haze_density + haze_color (linear RGB) drive one shared distance fog, factor = 1 - exp(-(haze_density * view_z_depth)^2) (three.js FogExp2; blender/haze.py builds the same math on Camera Data View Z Depth). Below the horizon both renderers show haze_color. sky_zenith (linear) is the viewer's gradient-sky top; Blender day/golden use the sky texture.",
   "presets": {
     "day": {
       "sun_elevation": 55,
@@ -13,7 +13,18 @@
       "sky_turbidity": 3.0,
       "exposure": 0.0,
       "haze": 0.15,
-      "sky_strength": 0.12
+      "sky_strength": 0.12,
+      "haze_density": 3.4e-05,
+      "haze_color": [
+        0.62,
+        0.64,
+        0.66
+      ],
+      "sky_zenith": [
+        0.3,
+        0.45,
+        0.75
+      ]
     },
     "golden": {
       "sun_elevation": 6,
@@ -27,7 +38,18 @@
       "sky_turbidity": 5.0,
       "exposure": 0.3,
       "haze": 0.3,
-      "sky_strength": 0.12
+      "sky_strength": 0.12,
+      "haze_density": 4.5e-05,
+      "haze_color": [
+        0.85,
+        0.58,
+        0.38
+      ],
+      "sky_zenith": [
+        0.28,
+        0.36,
+        0.6
+      ]
     },
     "night": {
       "sun_elevation": -20,
@@ -47,6 +69,17 @@
         0.75,
         0.82,
         1.0
+      ],
+      "haze_density": 2.5e-05,
+      "haze_color": [
+        0.02,
+        0.022,
+        0.038
+      ],
+      "sky_zenith": [
+        0.012,
+        0.016,
+        0.035
       ]
     }
   }

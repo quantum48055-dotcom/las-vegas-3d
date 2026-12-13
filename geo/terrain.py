@@ -93,6 +93,57 @@ def hole_cells(e0, n0, step, ni, nj, finer_tiles):
     return mask
 
 
+def dem_summits(rel="data/dem/ring_30m.tif", block_px=17, prominence_m=150.0, top_n=40):
+    """DEM summits as local (east, north, elevation): block maxima that are also the max of their 3x3 block
+    neighbourhood and rise prominence_m above that neighbourhood's minimum. numpy only, deterministic."""
+    arr, inv = load_dem(rel)
+    fwd = ~inv
+    h, w = arr.shape
+    bh, bw = h // block_px, w // block_px
+    a = arr[:bh * block_px, :bw * block_px].reshape(bh, block_px, bw, block_px)
+    a = np.where(np.isnan(a), -np.inf, a)
+    flat = a.transpose(0, 2, 1, 3).reshape(bh, bw, -1)
+    bmax, barg = flat.max(-1), flat.argmax(-1)
+    bmin = np.where(np.isinf(flat), np.inf, flat).min(-1)
+    pm = np.pad(bmax, 1, constant_values=-np.inf)
+    pn = np.pad(bmin, 1, constant_values=np.inf)
+    nmax = np.max([pm[1 + dj:1 + dj + bh, 1 + di:1 + di + bw] for dj in (-1, 0, 1) for di in (-1, 0, 1)], 0)
+    nmin = np.min([pn[1 + dj:1 + dj + bh, 1 + di:1 + di + bw] for dj in (-1, 0, 1) for di in (-1, 0, 1)], 0)
+    ok = np.isfinite(bmax) & (bmax >= nmax) & (bmax - nmin > prominence_m)
+    oe, on = origin_utm()
+    out = []
+    for bj, bi in zip(*np.nonzero(ok)):
+        r = bj * block_px + barg[bj, bi] // block_px
+        c = bi * block_px + barg[bj, bi] % block_px
+        e, n = fwd * (c + 0.5, r + 0.5)
+        out.append((float(e - oe), float(n - on), float(bmax[bj, bi])))
+    out.sort(key=lambda x: -x[2])
+    return out[:top_n]
+
+
+def snap_summits(E, N, Y, movable, summits, step):
+    """Pull the nearest movable grid node onto each summit (P1 #7). The node keeps the bilinear ring sample
+    at its new position, so the grid stays on the DEM while the skyline keeps its peaks. A node stays in its
+    own Voronoi square and |dx + dy| <= 0.85 cell, so it never crosses its link hexagon (the grid diagonal
+    runs from (i+1, j) to (i, j+1)) and no neighbouring triangle folds."""
+    e0, n0 = E[0, 0], N[0, 0]
+    moved = []
+    for se, sn, _z in summits:
+        i, j = int(round((se - e0) / step)), int(round((sn - n0) / step))
+        if not (0 <= j < E.shape[0] and 0 <= i < E.shape[1]) or not movable[j, i]:
+            continue
+        dx, dy = (se - E[j, i]) / step, (sn - N[j, i]) / step
+        if abs(dx + dy) > 0.85:
+            continue
+        y = float(ring_y(se, sn))
+        if not np.isfinite(y) or y <= Y[j, i]:
+            continue
+        E[j, i], N[j, i], Y[j, i] = se, sn, y
+        movable[j, i] = False
+        moved.append((j, i))
+    return moved
+
+
 def ring_patch(tile, finer_tiles, material=0, skirt_m=6.0, hero_step_m=10.0):
     """Far-terrain height field over tile['extent_en'] on a tile['step_m'] grid, with a hole where finer
     tiles exist. Hole-edge vertices take hero-DEM heights (they coincide with hero tile edge vertices);
@@ -122,6 +173,15 @@ def ring_patch(tile, finer_tiles, material=0, skirt_m=6.0, hero_step_m=10.0):
     padded = np.pad(hole, 1)
     near = padded[:-2, 1:-1] | padded[2:, 1:-1] | padded[1:-1, :-2] | padded[1:-1, 2:]
     zip_cells = solid & near
+    # Summit nodes: only nodes whose 4 cells are all plain solid (no zipper fan, hole edge or nodata).
+    plain = solid & ~zip_cells
+    movable = np.ones(E.shape, bool)
+    for dj in (0, 1):
+        for di in (0, 1):
+            movable[dj:dj + nj, di:di + ni] &= plain
+    movable[0, :] = movable[-1, :] = movable[:, 0] = movable[:, -1] = False
+    E, N = E.copy(), N.copy()
+    snap_summits(E, N, Y, movable, dem_summits(), step)
     pos = np.stack([E, Y, -N], -1).reshape(-1, 3)
     j, i = np.nonzero(solid & ~zip_cells)
     a = j * k + i

@@ -20,22 +20,43 @@ scene.add(sun, new THREE.HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6));
 
 let manifest = null;
 
+// Gradient sky dome (loop 5): zenith -> haze_color at the horizon -> haze_color below it, so the
+// viewer never shows lower sky past the far terrain (matches blender/haze.py below_horizon_world).
+const skyUniforms = { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } };
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(180000, 32, 16),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 zenith; uniform vec3 horizon; varying vec3 vDir; void main(){ float t = smoothstep(0.0, 0.35, vDir.y); gl_FragColor = vec4(mix(horizon, zenith, t), 1.0); }',
+  }));
+skyDome.renderOrder = -1;
+skyDome.frustumCulled = false;
+scene.add(skyDome);
+
 function sunVector(elevDeg, azDeg) {
   const el = THREE.MathUtils.degToRad(elevDeg), az = THREE.MathUtils.degToRad(azDeg);
   // azimuth clockwise from north; scene axes x east, y up, z -north
   return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
 
+function applyHaze(p) {
+  // Shared haze: factor = 1 - exp(-(haze_density * viewZ)^2) is exactly THREE.FogExp2 (blender/haze.py).
+  scene.fog = new THREE.FogExp2(new THREE.Color(...p.haze_color), p.haze_density);
+  skyUniforms.zenith.value.setRGB(...p.sky_zenith);
+  skyUniforms.horizon.value.setRGB(...p.haze_color);
+  scene.background = null;
+}
+
 function applyPreset(name) {
   const p = manifest.lighting.presets[name];
+  applyHaze(p);
   if (name === 'night') {
-    scene.background = new THREE.Color(...p.sky_color);
     sun.color = new THREE.Color(...p.moon_color);
     sun.intensity = p.moon_strength;
     sun.position.copy(sunVector(p.moon_elevation, p.moon_azimuth).multiplyScalar(10000));
     return;
   } else {
-    scene.background = new THREE.Color(0.55, 0.68, 0.85);
     sun.color = new THREE.Color(...p.sun_color);
     sun.intensity = p.sun_strength * 0.75;
   }
@@ -49,6 +70,7 @@ function setCamera(id) {
   camera.position.set(...c.pos);
   camera.lookAt(new THREE.Vector3(...c.target));
   camera.updateProjectionMatrix();
+  skyDome.position.copy(camera.position);
   applyPreset(c.preset);
   renderer.render(scene, camera);
   metrics.calls = renderer.info.render.calls;

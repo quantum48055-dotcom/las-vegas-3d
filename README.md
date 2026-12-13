@@ -13,7 +13,7 @@ bash scripts/bootstrap.sh           # geo stack, Blender (binary or pip bpy), gl
 python3 -m geo.dem_fetch            # one-off: cache USGS 3DEP DEMs in data/dem/ (skips existing)
 python3 -m geo.aoi_grid             # data/aoi.json corridor -> hero/context grid_tiles
 python3 -m geo.build_tiles          # data/ -> web/tiles/*.glb + manifest.json (content-hash cache)
-python3 blender/preview.py          # 3 fixed preview cameras -> state/previews/latest (pip bpy)
+python3 blender/preview.py          # 3 fixed preview cameras + west_skyline check camera, each with a <id>_mask.png geometry alpha -> state/previews/latest (pip bpy)
 python3 eval/run_eval.py --loop N   # gates G1-G4, parity, determinism -> state/metrics.json
 python3 -m http.server -d web 8000  # open http://localhost:8000
 ```
@@ -25,6 +25,7 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 - 1 unit = 1 m. Local frame = UTM 11N (EPSG:32611) minus the origin in `data/aoi.json`.
 - glTF / three.js axes: x = east, y = up, z = −north. Blender's glTF importer maps these to x east, y north, z up.
 - Scene y = elevation − `datum_m` (620 m valley floor).
+- Haze: `data/lighting.json` presets carry `haze_density`, `haze_color` (linear) and `sky_zenith`; factor `1 - exp(-(density * view_z)^2)` in both renderers (main.js `THREE.FogExp2` + gradient sky dome; Blender `blender/haze.py`), checked by `eval/run_eval.py` haze_parity.
 - Tile kinds: `hero` (500 m, DEM 10 m + landmarks), `ring` (far terrain + mountain skyline, always loaded by both renderers), `placeholder`.
 - Sun azimuth = compass degrees clockwise from north, elevation above horizon; `blender/sun.py` holds the one
   convention (Blender lamp Euler, Sky Texture rotation, three.js `sunVector()`), checked by `eval/run_eval.py`.
@@ -39,9 +40,9 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 | dir | contents |
 |---|---|
 | `data/` | aoi, landmarks, splines, lighting, cameras, facade JSON; cached `osm/`, `dem/` inputs |
-| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid), `terrain.py` (DEM patches, bilinear, crack-free; far `ring` tile from the 30 m ring DEM on a 500 m grid, holed under finer tiles with a zipper seam), `landmarks.py` (profiled landmark massing); roads/buildings/... arrive in P1 |
+| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid), `terrain.py` (DEM patches, bilinear, crack-free; far `ring` tile from the 30 m ring DEM on a 500 m grid, holed under finer tiles with a zipper seam; DEM summits (block maxima, prominence > 150 m) pull their nearest grid node onto the peak so Mount Charleston keeps its height), `landmarks.py` (profiled landmark massing); roads/buildings/... arrive in P1 |
 | `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
-| `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free); panos/cinematic in P6 |
+| `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free), `haze.py` (distance haze = three.js FogExp2 math on Camera Data View Z Depth, mixed onto every material; below-horizon world = haze colour); panos/cinematic in P6 |
 | `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
 | `web/` | three.js viewer (import map pins three 0.187.0), `facade.glsl`, `config.json`, `tiles/` (build output) |
 | `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |
