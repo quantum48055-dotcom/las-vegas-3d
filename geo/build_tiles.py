@@ -78,7 +78,7 @@ def landmark_report(manifest_tiles):
     from geo.export import read_glb_json
     from geo.landmarks import landmark_local
     from geo.terrain import ground_y
-    lms = {lm["id"]: lm for lm in load_json("data/landmarks.json")["landmarks"] if "profile" in lm}
+    lms = {lm["id"]: lm for lm in load_json("data/landmarks.json")["landmarks"] if "profile" in lm or "wheel" in lm}
     out = []
     for t in manifest_tiles:
         g = read_glb_json(os.path.join(OUT_DIR, t["id"] + ".glb"))

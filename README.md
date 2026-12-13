@@ -47,3 +47,11 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 | `web/` | three.js viewer (import map pins three 0.187.0), `tod.js` (time-of-day blend + tour spline, pure), `facade.glsl`, `carpet.glsl`, `config.json`, `tiles/` (build output). Controls: time-of-day slider (stops in data/lighting.json), Play tour (data/splines.json), camera buttons / keys 1–3, T toggles the tour, drag to orbit |
 | `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |
 | `state/` | spec, STATE, loops.csv, PENALTIES, BLOCKERS, per-loop notes, previews |
+
+## Landmarks (geo/landmarks.py, data/landmarks.json)
+- `profile` rows `[h_m, radius_m, lobe, part]` are lathed; optional `segments` + `rotation_deg` give square sections
+  (pyramid, lattice tower replica silhouette; radius = corner distance, flat-shaded at <= 8 segments).
+- `wheel` spec (observation wheel): rim torus, hub, cable spokes, spherical cabins, one-sided A-frame; `diameter_m`
+  is the outer diameter to the cabins. Estimates are marked in each landmark's `profile_note`.
+- Check camera `strip_south` (data/cameras.json, `check_landmarks: true`, `radius_m` widens its tile radius) frames the
+  Sphere, wheel, lattice tower replica and pyramid; every built landmark must be visible in some checked camera.

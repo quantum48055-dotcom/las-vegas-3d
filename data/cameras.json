@@ -1,5 +1,5 @@
 {
-  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots. Loop 3: aimed at the STRAT (x 1490.6, z -3102.4, base y 0.86); night_street y = DEM ground (0.8) + 1.7 m eye height. fov_deg is the VERTICAL field of view in both renderers (three.js PerspectiveCamera.fov; Blender sensor_fit VERTICAL). Loop 5: 'west_skyline' (role check) sits 60 m west of the STRAT pod at 280 m and looks toward Mount Charleston (az ~285 deg) so the Spring Mountains silhouette is rendered and checked; it is not one of the 3 scored preview cameras. Every preview also writes <id>_mask.png (1 spp, film transparent: alpha = geometry) for the skyline checks.",
+  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots. Loop 3: aimed at the STRAT (x 1490.6, z -3102.4, base y 0.86); night_street y = DEM ground (0.8) + 1.7 m eye height. fov_deg is the VERTICAL field of view in both renderers (three.js PerspectiveCamera.fov; Blender sensor_fit VERTICAL). Loop 5: 'west_skyline' (role check) sits 60 m west of the STRAT pod at 280 m and looks toward Mount Charleston (az ~285 deg) so the Spring Mountains silhouette is rendered and checked; it is not one of the 3 scored preview cameras. Every preview also writes <id>_mask.png (1 spp, film transparent: alpha = geometry) for the skyline checks. Loop 9: 'strip_south' (role check) sits 420 m above the north Strip and looks south-west so the Sphere, the wheel, the lattice tower replica and the pyramid are rendered and checked; radius_m widens its tile radius (Blender assemble) to reach the pyramid. Check cameras with check_landmarks true join the scored cameras in the landmark visibility check.",
   "resolution": [
     640,
     360
@@ -65,6 +65,24 @@
         -16109.5
       ],
       "fov_deg": 30
+    },
+    {
+      "id": "strip_south",
+      "role": "check",
+      "preset": "day",
+      "pos": [
+        2700.0,
+        450.0,
+        -1300.0
+      ],
+      "target": [
+        150.0,
+        40.0,
+        1400.0
+      ],
+      "fov_deg": 40,
+      "radius_m": 6000,
+      "check_landmarks": true
     }
   ]
 }

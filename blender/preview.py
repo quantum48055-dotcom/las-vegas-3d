@@ -67,7 +67,7 @@ def render_mask(scene, path):
 def render_camera(cam, res, outdir):
     scene = reset_scene()
     build_facade_group()
-    names = assemble_for_camera(cam)
+    names = assemble_for_camera(cam, cam.get("radius_m", 3000.0))
     (apply_night_rig if cam["preset"] == "night" else apply_day_rig)(scene, cam["preset"])
     add_camera(scene, cam)
     setup_render(scene, res)
