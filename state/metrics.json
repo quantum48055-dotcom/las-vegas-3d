@@ -1,43 +1,43 @@
 {
-  "loop": 6,
+  "loop": 7,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 5,
       "rebuilt": 5,
-      "build_s": 2.69
+      "build_s": 2.14
     },
-    "build_s": 2.94,
+    "build_s": 2.36,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 9,
-          "render_s": 7.68,
+          "render_s": 6.24,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 9,
-          "render_s": 4.17,
+          "render_s": 3.4,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 9,
-          "render_s": 9.42,
+          "render_s": 7.19,
           "path": "state/previews/latest/night_high_aerial.png"
         },
         {
           "camera": "west_skyline",
           "objects": 9,
-          "render_s": 6.75,
+          "render_s": 4.79,
           "path": "state/previews/latest/west_skyline.png"
         }
       ]
     },
-    "preview_s": 30.23,
+    "preview_s": 24.08,
     "errors": []
   },
   "G2": {
@@ -49,7 +49,7 @@
   },
   "G3": {
     "pass": true,
-    "initial_mb": 4.431,
+    "initial_mb": 4.432,
     "three_lib_mb": 2.293,
     "max_tile_mb": 1.5,
     "draw_calls": 10,
@@ -81,31 +81,68 @@
     "glsl_missing_uniforms": [],
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.81
+    "secs": 0.67
   },
   "carpet_parity": {
     "blender_numeric": {
-      "pixels": 810000,
-      "road_mismatch": 0.0,
-      "road_frac": 0.0804,
-      "built_mismatch": 0.0,
-      "built_frac": 0.7176,
-      "lot_lit_mismatch": 0.0105,
-      "lot_lit_frac": 0.0221,
-      "urban_range": [
-        0.66,
-        1.0
-      ],
+      "patches": {
+        "core": {
+          "pixels": 810000,
+          "urban_range": [
+            0.66,
+            1.0
+          ],
+          "road_mismatch": 0.0,
+          "road_frac": 0.0594,
+          "road_rel_mismatch": 0.0,
+          "built_mismatch": 0.0,
+          "built_frac": 0.7333,
+          "built_rel_mismatch": 0.0,
+          "lot_lit_mismatch": 0.0,
+          "lot_lit_frac": 0.0194,
+          "lot_lit_rel_mismatch": 0.0,
+          "lamp_mismatch": 0.0,
+          "lamp_frac": 0.0038,
+          "lamp_rel_mismatch": 0.0,
+          "arterial_mismatch": 0.0,
+          "arterial_frac": 0.0436,
+          "arterial_rel_mismatch": 0.0,
+          "urban_max_abs_err": 0.0
+        },
+        "edge": {
+          "pixels": 810000,
+          "urban_range": [
+            0.075,
+            0.519
+          ],
+          "road_mismatch": 0.0,
+          "road_frac": 0.0537,
+          "road_rel_mismatch": 0.0,
+          "built_mismatch": 0.0,
+          "built_frac": 0.3089,
+          "built_rel_mismatch": 0.0,
+          "lot_lit_mismatch": 0.0,
+          "lot_lit_frac": 0.0099,
+          "lot_lit_rel_mismatch": 0.0,
+          "lamp_mismatch": 0.0,
+          "lamp_frac": 0.0034,
+          "lamp_rel_mismatch": 0.0,
+          "arterial_mismatch": 0.0,
+          "arterial_frac": 0.0436,
+          "arterial_rel_mismatch": 0.0,
+          "urban_max_abs_err": 0.0
+        }
+      },
       "pass": true
     },
     "glsl_compile": {
       "pass": true,
-      "spirv_words": 2032
+      "spirv_words": 2909
     },
     "glsl_broken_self_test_fails": true,
     "main_js_wired": true,
     "pass": true,
-    "secs": 1.53
+    "secs": 3.35
   },
   "determinism": {
     "pass": true,
@@ -169,9 +206,9 @@
     },
     "haze": {
       "pass": true,
-      "toward_sky_frac": 0.313,
+      "toward_sky_frac": 0.31,
       "fg": [
-        153,
+        154,
         147,
         142
       ],
@@ -194,5 +231,5 @@
   },
   "gates_automated_pass": true,
   "tiles": 5,
-  "eval_s": 43.0
+  "eval_s": 36.6
 }

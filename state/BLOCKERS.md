@@ -11,3 +11,4 @@ Format: loop · what · alternative tried · fallback in use · what would clear
 - L2 · Wikipedia/Wikidata direct HTTP refused; research done through the web search/fetch tool instead.
 - L3 · GitHub Release creation refused for this session type (HTTP 403 on POST /releases) · no alternative on GitHub · **web bundle zip handed to the user as a project file** (las-vegas-3d-web-loop03.zip); rebuild locally with `python3 -m geo.build_tiles` · the user can create the release themselves, or put the zip in DRIVE_DIR.
 - L3 · Playwright Chromium still blocked (not retried beyond bootstrap) · G2 static; no viewer screenshots this checkpoint.
+- L7 · This machine's clock ran about 4 h ahead of real UTC (container 09:50Z vs server 05:47Z), so the loop-7 lock timestamp reads 09:50Z · no alternative · lock cleared at loop end as usual · if a later loop finds a lock "from the future", treat it by the loop number and loops.csv, not its age.
