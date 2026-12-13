@@ -1,5 +1,5 @@
 {
-  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots. Loop 3: aimed at the STRAT (x 1490.6, z -3102.4, base y 0.86); night_street y = DEM ground (0.8) + 1.7 m eye height. fov_deg is the VERTICAL field of view in both renderers (three.js PerspectiveCamera.fov; Blender sensor_fit VERTICAL).",
+  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots. Loop 3: aimed at the STRAT (x 1490.6, z -3102.4, base y 0.86); night_street y = DEM ground (0.8) + 1.7 m eye height. fov_deg is the VERTICAL field of view in both renderers (three.js PerspectiveCamera.fov; Blender sensor_fit VERTICAL). Loop 5: 'west_skyline' (role check) sits 60 m west of the STRAT pod at 280 m and looks toward Mount Charleston (az ~285 deg) so the Spring Mountains silhouette is rendered and checked; it is not one of the 3 scored preview cameras. Every preview also writes <id>_mask.png (1 spp, film transparent: alpha = geometry) for the skyline checks.",
   "resolution": [
     640,
     360
@@ -49,6 +49,22 @@
         -3252.4
       ],
       "fov_deg": 45
+    },
+    {
+      "id": "west_skyline",
+      "role": "check",
+      "preset": "day",
+      "pos": [
+        1430.6,
+        280.0,
+        -3080.0
+      ],
+      "target": [
+        -47321.2,
+        1640.0,
+        -16109.5
+      ],
+      "fov_deg": 30
     }
   ]
 }

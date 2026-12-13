@@ -2,6 +2,7 @@
 import bpy
 
 from common import load_json
+from haze import apply_haze, below_horizon_world
 from sun import sun_lamp_euler
 
 
@@ -14,6 +15,17 @@ def _sky_node(nt):
         except TypeError:
             continue
     return sky
+
+
+def _sky_density(sky, p):
+    """Sky aerosol/dust density from the preset turbidity (Nishita-style skies; name differs by version)."""
+    dens = max(0.0, (p.get("sky_turbidity", 3.0) - 1.0) / 2.0)  # turbidity 3 -> 1.0 (default), 5 -> 2.0
+    names = ("aerosol_density", "dust_density") if bpy.app.version >= (5, 0, 0) else ("dust_density",)
+    for name in names:
+        if hasattr(sky, name):
+            setattr(sky, name, dens)
+            return name
+    return None
 
 
 def apply_day_rig(scene, preset_name="day"):
@@ -29,8 +41,10 @@ def apply_day_rig(scene, preset_name="day"):
         sky.sun_rotation = math.radians(p["sun_azimuth"])
     if hasattr(sky, "sun_disc"):
         sky.sun_disc = False  # the LV_sun lamp is the only direct sun (no double sunlight)
+    _sky_density(sky, p)
     nt.links.new(sky.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = p.get("sky_strength", 0.12)
+    below_horizon_world(world, sky.outputs[0], p.get("sky_strength", 0.12), p)
+    apply_haze(p)
     scene.world = world
     scene.view_settings.exposure = p.get("exposure", 0.0)
     sun = bpy.data.lights.new("LV_sun", "SUN")

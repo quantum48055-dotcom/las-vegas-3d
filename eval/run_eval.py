@@ -306,7 +306,7 @@ def preview_checks(manifest):
     sys.path.insert(0, ROOT)
     from geo.landmarks import landmark_local
     out = {"visible": {}, "ground_rgb": None}
-    for cam in cams["cameras"]:
+    for cam in [c for c in cams["cameras"] if c.get("role") != "check"]:
         img = np.asarray(Image.open(os.path.join(ROOT, "state", "previews", "latest", cam["id"] + ".png")).convert("RGB"), float)
         vis = {}
         for lid, info in lm.items():
@@ -332,27 +332,129 @@ def preview_checks(manifest):
     g = out["ground_rgb"]
     out["ground_warm"] = bool(g and g[0] - g[2] >= 10)
     out["skyline"] = skyline_check(manifest)
+    out["haze"] = haze_check()
     out["pass"] = all(all(v.values()) for v in out["visible"].values()) and (out["ground_warm"] or not lm) and \
-        out["skyline"]["pass"]
+        out["skyline"]["pass"] and out["haze"]["pass"]
     return out
 
 
-def skyline_check(manifest):
-    """Mountain skyline (#2, #18): the manifest has a far-terrain ring tile, the day_aerial rows under the
-    horizon are ground (warm, R >= B - 3), not the bluish sky / below-horizon navy, and the sky/ground
-    boundary row varies across columns (terrain, not a flat horizon line)."""
+def _mask(cam_id, root=None):
     import numpy as np
     from PIL import Image
+    path = os.path.join(root or os.path.join(ROOT, "state", "previews", "latest"), cam_id + "_mask.png")
+    if not os.path.exists(path):
+        return None
+    return np.asarray(Image.open(path).convert("RGBA"))[..., 3] > 127
+
+
+def skyline_metrics(geo):
+    """From a geometry mask (True = terrain/buildings): skyline row per column, its range, and the count of
+    sky pixels below the skyline (below-horizon strip / void)."""
+    import numpy as np
+    has = geo.any(axis=0)
+    first = np.where(has, np.argmax(geo, axis=0), geo.shape[0])
+    below = sum(int((~geo[first[c]:, c]).sum()) for c in range(geo.shape[1]) if has[c])
+    cols = first[has]
+    return {"skyline": first, "range_px": int(cols.max() - cols.min()) if cols.size else 0,
+            "sky_below_px": below, "empty_cols": int((~has).sum())}
+
+
+def skyline_ok(sm, min_range):
+    return sm["range_px"] >= min_range and sm["sky_below_px"] == 0 and sm["empty_cols"] == 0
+
+
+def skyline_check(manifest):
+    """Mountain skyline (#7, #15), from the 1-spp geometry masks preview.py writes (haze-independent):
+    day_aerial has a varying skyline (>= 5 px) with no sky below it; a synthetic flat-horizon mask built at
+    the same mean row must FAIL the same test (self-test); west_skyline shows the Spring Mountains with the
+    mask skyline at the projected Mount Charleston summit (within 4 px) and >= 10 px of relief."""
+    import numpy as np
+    out = {"has_ring_tile": any(t["kind"] == "ring" for t in manifest["tiles"])}
+    day = _mask("day_aerial")
+    if day is None:
+        return dict(out, error="day_aerial_mask.png missing", **{"pass": False})
+    sm = skyline_metrics(day)
+    flat = np.zeros_like(day)
+    flat[int(np.mean(sm["skyline"])):, :] = True
+    self_test_fails = not skyline_ok(skyline_metrics(flat), 5)
+    out.update(day_range_px=sm["range_px"], day_sky_below_px=sm["sky_below_px"], flat_selftest_fails=self_test_fails)
+    cams = {c["id"]: c for c in json.load(open(os.path.join(ROOT, "data", "cameras.json")))["cameras"]}
+    west, west_ok = _mask("west_skyline"), False
+    if west is not None and "west_skyline" in cams:
+        sys.path.insert(0, ROOT)
+        from geo.terrain import dem_summits
+        e, n, z = dem_summits()[0]
+        datum = json.load(open(os.path.join(ROOT, "data", "aoi.json")))["datum_m"]
+        res = json.load(open(os.path.join(ROOT, "data", "cameras.json")))["resolution"]
+        q = project(cams["west_skyline"], (e, z - datum, -n), res)
+        wm = skyline_metrics(west)
+        if q and 0 <= q[0] < res[0]:
+            c = int(q[0])
+            row = int(wm["skyline"][max(0, c - 2):c + 3].min())
+            out.update(west_summit_px=[round(q[0], 1), round(q[1], 1)], west_skyline_row=row,
+                       west_range_px=wm["range_px"], west_sky_below_px=wm["sky_below_px"])
+            west_ok = abs(row - q[1]) <= 4 and skyline_ok(wm, 10)
+    out["west_pass"] = west_ok
+    out["pass"] = out["has_ring_tile"] and skyline_ok(sm, 5) and self_test_fails and west_ok
+    return out
+
+
+def haze_check():
+    """Aerial perspective (#8): in day_aerial the ridge rows (<= 6 px under the mask skyline) sit >= 15 % of
+    the way from the foreground colour (bottom rows) toward the sky colour (3-8 px above the skyline)."""
+    import numpy as np
+    from PIL import Image
+    geo = _mask("day_aerial")
+    if geo is None:
+        return {"pass": False, "error": "mask missing"}
     img = np.asarray(Image.open(os.path.join(ROOT, "state", "previews", "latest", "day_aerial.png")).convert("RGB"), float)
-    sky = (img[..., 2] - img[..., 0]) > 3.0
-    band = sky[60:170]  # loop-3 void band was y 48-170 under a flat horizon at y~47
-    ground_frac = float(1.0 - band.mean())
-    first = np.argmax(~sky, axis=0)  # first non-sky row per column
-    cols = first[(first > 0) & (first < img.shape[0] // 2)]
-    rng = int(cols.max() - cols.min()) if cols.size else 0
-    has_ring = any(t["kind"] == "ring" for t in manifest["tiles"])
-    return {"has_ring_tile": has_ring, "band_ground_frac": round(ground_frac, 4), "skyline_row_range_px": rng,
-            "pass": has_ring and ground_frac >= 0.9 and rng >= 3}
+    sk = skyline_metrics(geo)["skyline"]
+    ridge, sky = [], []
+    for c in range(img.shape[1]):
+        r = sk[c]
+        ridge += [img[y, c] for y in range(r + 1, min(r + 7, img.shape[0])) if geo[y, c]]
+        sky += [img[y, c] for y in range(max(0, r - 8), max(0, r - 3)) if not geo[y, c]]
+    fg = img[-40:].reshape(-1, 3)[geo[-40:].ravel()].mean(0)
+    ridge, sky = np.mean(ridge, 0), np.mean(sky, 0)
+    d = sky - fg
+    t = float((ridge - fg) @ d / max(d @ d, 1e-6))
+    return {"pass": t >= 0.15, "toward_sky_frac": round(t, 3), "fg": [round(v) for v in fg],
+            "ridge": [round(v) for v in ridge], "sky": [round(v) for v in sky]}
+
+
+def haze_parity():
+    """Haze parity (#8): the Blender node chain (blender/haze.py on a real material, interpreted node by
+    node) and three.js FogExp2 (1 - exp(-(density * depth)^2), used by main.js with the preset values)
+    agree at 1, 10 and 40 km for every preset."""
+    code = (
+        "import sys, json, math; sys.path.insert(0, 'blender'); import bpy\n"
+        "from haze import apply_haze_to_material, haze_factor\n"
+        "from common import load_json\n"
+        "out = {}\n"
+        "for name, p in load_json('data/lighting.json')['presets'].items():\n"
+        "    m = bpy.data.materials.new(name); m.use_nodes = True; apply_haze_to_material(m, p)\n"
+        "    mix = next(n for n in m.node_tree.nodes if n.type == 'MIX_SHADER')\n"
+        "    def ev(sock, d):\n"
+        "        n = sock.node\n"
+        "        if n.type == 'CAMERA': return d if sock.name == 'View Z Depth' else float('nan')\n"
+        "        a = [ev(i.links[0].from_socket, d) if i.is_linked else i.default_value for i in n.inputs[:2]]\n"
+        "        return {'MULTIPLY': lambda: a[0] * a[1], 'POWER': lambda: a[0] ** a[1], 'EXPONENT': lambda: math.exp(a[0]),\n"
+        "                'SUBTRACT': lambda: a[0] - a[1], 'ADD': lambda: a[0] + a[1]}[n.operation]()\n"
+        "    out[name] = [ev(mix.inputs[0].links[0].from_socket, d) for d in (1000.0, 10000.0, 40000.0)]\n"
+        "print('HAZE_JSON ' + json.dumps(out))\n")
+    rc, so, se, _ = run([sys.executable, "-c", code])
+    got = tagged_json(so, "HAZE_JSON")
+    js = open(os.path.join(ROOT, "web", "main.js")).read()
+    js_ok = "FogExp2" in js and "p.haze_density" in js and "p.haze_color" in js
+    presets = json.load(open(os.path.join(ROOT, "data", "lighting.json")))["presets"]
+    worst = None
+    if got:
+        worst = 0.0
+        for name, p in presets.items():
+            ref = [1 - math.exp(-(p["haze_density"] * d) ** 2) for d in (1000.0, 10000.0, 40000.0)]
+            worst = max(worst, max(abs(a - b) for a, b in zip(got[name], ref)))
+    return {"pass": bool(got) and js_ok and worst < 1e-3, "max_abs_diff": worst, "js_uses_fogexp2": js_ok,
+            "error": se[-400:] if not got else None}
 
 
 def auto_scores(m):
@@ -389,6 +491,7 @@ def main():
     m["functions_only"] = functions_only()
     m["geo"] = geo_metrics()
     m["sun_parity"] = sun_parity()
+    m["haze_parity"] = haze_parity()
     m["preview_checks"] = preview_checks(manifest)
     m["auto_subscores"] = auto_scores(m)
     m["gates_automated_pass"] = all([m["G1"]["pass"], m["G2"]["pass"], m["G3"]["pass"], m["G4"]["pass_automated"]])
@@ -398,7 +501,7 @@ def main():
         json.dump(m, f, indent=2)
     print(json.dumps({"gates_automated_pass": m["gates_automated_pass"], "G1": m["G1"]["pass"], "G2": m["G2"]["pass"],
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
-                      "sun_parity": m["sun_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
+                      "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

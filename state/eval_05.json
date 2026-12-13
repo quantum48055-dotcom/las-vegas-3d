@@ -1,0 +1,72 @@
+{
+  "loop": 5,
+  "score": 26,
+  "subscores": {
+    "geo": 6,
+    "day": 8,
+    "night": 0,
+    "web": 0,
+    "code": 12
+  },
+  "gates": {
+    "G1": {
+      "pass": true,
+      "note": "Build: 5 tiles, all rebuilt, 1.64 s. Preview: pip-bpy 5.3.1, 3 scored cameras plus the west_skyline check camera, each with a 1-spp alpha mask; errors []. Re-ran the full eval in a throwaway copy (/tmp/lv5e): same gates, same geometry digest 25b1fa220acc8aa9. A --force rebuild there gives byte-identical web/tiles GLBs (5/5 cmp equal)."
+    },
+    "G2": {
+      "pass": true,
+      "note": "PROVISIONAL static mode (no Chromium, BLOCKERS L1). 5/5 tiles validated, node --check web/main.js OK, and the import map pins 0.187.0 = local three. The new sky dome (r 180 km) is inside the 200 km far plane and has fog:false. Viewer runtime, console and screenshot are still unverified."
+    },
+    "G3": {
+      "pass": true,
+      "note": "Initial load 4.427 MB (three 2.293 MB + 5 tiles). Max tile 1.50 MB (ring_far, 1,500,012 B web / 1,500,200 B raw). 10 draw calls, 73,440 tris. These are estimated from GLB primitives, not renderer.info. The sky dome adds 1 draw call and ~1 k tris."
+    },
+    "G4": {
+      "pass": true,
+      "note": "Automated scan: 0 findings, and the GLBs embed no images. Visual check of all 4 latest previews plus the masks: untextured lathe massing of the observation tower, plain tan DEM terrain, hazy grey mountain silhouettes (west_skyline), and a gradient sky. No logos, signage, marquee art, typography, screens, show content, vehicles or liveries. Geodata: USGS 3DEP only."
+    }
+  },
+  "acceptance": [
+    {
+      "check": "1. Ring max y within 60 m of 3012 m; every grid node = ring_y at its (possibly moved) position within 1 m; ring tile <= 2 MB; hero seam watertight",
+      "pass": true,
+      "evidence": "Independent check: own GLB reader (stride 32, POSITION at offset 0), rasterio array + transform, pyproj origin, own bilinear sampler. Max y is 3007.00 m at (-47321.2, 16109.5), 5.0 m under 3012. That equals the DEM maximum (3627 m - 620): Mount Charleston in the 30 m DEM is 3627 m, not the 3632 m anchor. 39 summit nodes moved off the 500 m lattice, all on DEM pixel centres. They match the bilinear ring DEM within 0.0016 m. The remaining nodes match within 0.38 m (the larger values are hole-edge nodes that carry hero-DEM heights by design). In the EN plane all 51,632 triangles keep one winding (0 flipped), so the snap folds nothing. ring_far is 1,500,012 B. Seam: 400 hole-edge vertices and 400 hero outer-edge vertices pair up 1:1 with max |dy| 0.0 m."
+    },
+    {
+      "check": "2. day_aerial ridge rows (<= 6 px under mask skyline) move >= 15 % from foreground toward sky",
+      "pass": true,
+      "evidence": "Own measurement with the loop-5 mask. Ridge (172,170,167), foreground (163,152,140) from the bottom 40 rows (163,152,141 at y 280-320 with the tower excluded), sky 3-8 px above the skyline (211,212,212). t = 0.31 (0.308 with the alternative foreground); the harness gives 0.271 with a 7-row window. The loop-4 best day_aerial with the same mask gives t = 0.06-0.10. Holes: H3/H4 in the harness section."
+    },
+    {
+      "check": "3. day_aerial mask: no sky below the skyline (below-horizon strip gone), skyline range >= 5 px, flat-horizon synthetic fails",
+      "pass": false,
+      "evidence": "The numeric mask criteria pass: 0 sky pixels below the mask skyline, range 22 px (rows 31-53), and the flat synthetic fails. But the stated outcome, 'below-horizon strip gone', is false in the image. The camera horizon is at row 43.5 (pitch -19.47 deg, fov 45). At day_aerial (595-640, 44-52) the lower sky still shows below it, past the ring's NE edge where the mask skyline dips to rows 47-53. Values: (170,178,188) at (620,48) and (167,174,182) at (620,50), vs loop-4 best (165,177,193): barely changed. Cause: haze.py below_horizon_world blends over Generated z -0.026..0 (~1.5 deg = 12 px), so rows 44-51 are still mostly sky. The mask check cannot see sky that lies under the horizon but above a dipping geometry skyline (mutation S4 passes)."
+    },
+    {
+      "check": "4. west_skyline: mask skyline at projected Mount Charleston column within 4 px of the projected summit row; skyline varies >= 10 px",
+      "pass": true,
+      "evidence": "Own projection of the DEM max pixel (local -47321.2, 3007, -16109.5) through cameras.json west_skyline (az 285.0 deg, not the ~291 in the Teacher text) puts it at (320.0, 161.8). The mask skyline at cols 318-322 is row 162 (0.2 px off). The range is 25 px (rows 161-186), and there is no sky below the skyline. The check passes by construction: the camera targets the summit, so it always projects to the centre column. The image shows a layered, hazed Spring Mountains silhouette (west_skyline 180-460, 160-185)."
+    },
+    {
+      "check": "5. Haze parity |d| < 1e-3 at 1/10/40 km for every preset; G1-G4 pass; initial load <= 12 MB",
+      "pass": true,
+      "evidence": "max_abs_diff is 1.9e-08 over day/golden/night. The Blender node chain is interpreted node by node (real), and the JS side is a string check (see harness). Gates pass (G2 provisional). Initial load 4.427 MB. Caveat (runtime unverified): three r187 applies fog_fragment after tonemapping_fragment and colorspace_fragment (meshphysical.glsl.js L228-230), and the sky dome ShaderMaterial has no colorspace include. So the viewer mixes the linear haze_color into display-space output. The factor matches, the colour does not: viewer horizon ~158 grey vs Blender ~210."
+    }
+  ],
+  "reasons": {
+    "geo": "6/25 (auto 11, -5; was 5). Coverage 0/10 (OSM blocked). Landmarks 2/7, unchanged: 1 of 21 is modelled, and landmark_err_pct is still self-referential (#18). Roads 0/4. Skyline 4/4 (was 3). The summit is preserved at the DEM maximum (3007 m scene y, 5 m from 3012), the grid stays on the bilinear DEM with no folds, and west_skyline renders the Spring Mountains with the Mount Charleston peak at (320,162). The remaining below-horizon strip is a day-look artifact and is deducted under day.",
+    "day": "8/15 (was 6). Gain: aerial perspective. The day_aerial ridge (0-640, 40-60) is now (173,170,167) against (165,154,145) in best, so the far terrain reads as distant (t 0.31 vs 0.06-0.10). west_skyline shows convincing layered haze on the range (180-460, 160-185). Deductions: -1, the below-horizon strip is still visible at day_aerial (595-640, 44-52), (170,178,188) vs best (165,177,193). -1, the horizon sky band y 20-43 is unchanged from best, a flat near-white (208-213, 212-215, 213-216), and the hazed ridge (173,170,167) now has low contrast against it. -1, the haze tone and extent: haze_color is a neutral grey (0.62,0.64,0.66) rather than a warm desert dust, and the haze shows only within ~40 rows of the skyline. -2, flat PBR: the shaft is blue-white (310-330, 125-225), and the ground is one uniform beige (163,152,141) with no soil or rock variation on the mountains. -2, no scale or context: a lone tower on an empty plain.",
+    "night": "0/20. night_street is pixel-identical to best in the sky (21,29,46). The ridge band at y 318-325 is slightly lifted by the night haze (19,19,25 vs 15,13,15 at x 500, y 318). The pod (300-338, 72-118) is still unlit glass. night_high_aerial: mean luma 12.78 vs 12.71 best, max 33. No windows, neon/LED, trails or bloom.",
+    "web": "0/25. main.js gained FogExp2 and a gradient sky dome only. There is still a Promise.all load of every tile, one fixed camera, no controls, no tour, and no time-of-day, streaming/LOD, hotspots or panos. Runtime is unverified.",
+    "code": "12/15 (auto 14, -2; unchanged). Functions-only 3. Data-driven 2: haze, sky zenith and the background now come from lighting.json, and the hardcoded day background is gone. Still open: main.js sun x0.75 (L61), the elevation clamp Math.max(el, 5) (L63), and HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6) (L19), which stays on at night at 12x the moon. Deterministic 3 (byte-identical rebuild, same digest). Parity 1: GLSL is still a string match, and the new haze parity is numeric on the Blender side only (holes below). README+ASSETS 3: README documents haze, west_skyline and the masks. Hygiene, 0 pts: eval still rewrites the tracked state/previews/latest, now including 4 mask PNGs (~1.4 MB per eval)."
+  },
+  "harness": {
+    "skyline_check": "IMPROVED BUT HOLED. Mutations on a temp ROOT (/tmp/lv5e). Correctly FAIL: the flat mask at y 44 (S1), a sky hole below the skyline (S2), and a west mask flat at the geometric horizon (S6). These PASS but should fail: (S3) a flat horizon plus a 5 px bump 3 columns wide (range = 5); (S4) day mask with the terrain cut away above y 70 over 200 columns, a below-horizon void above a dipping skyline; this is exactly how the real strip at (595-640, 44-52) slips through; (S5) a west mask flat at the summit row plus a 10 px bump at the left edge. The flat self-test is tautological: a flat mask has range 0 by construction, so it cannot fail to fail. The west summit check is satisfied by construction, because the camera targets the summit. The check never compares the mask with the camera horizon row.",
+    "haze_check": "Correctly FAILS: the ridge recoloured to the foreground (H1, t -0.01) and the loop-4 best image (H2, t 0.06). PASSES but should fail: (H3) ridge painted the sky colour, so the mountains vanish (t 0.99; there is no upper bound and no ridge-vs-sky contrast floor); (H4) only the 6 ridge rows tinted 20 % toward the sky with no depth gradient (t 0.19). day_aerial only: night haze and west_skyline are unchecked, and removing apply_haze from rig_night would go unnoticed.",
+    "haze_parity": "Correctly FAILS: main.js with no FogExp2 at all (P2) and haze.py POWER 2 -> 1 (P4, diff 0.18). PASSES but should fail: (P1) main.js `new THREE.Fog(` instead of FogExp2, because the comment on L44 still contains 'FogExp2'; (P3) FogExp2 density x10. The JS side is a substring test. (P5) haze.py fed 'View Distance' instead of 'View Z Depth' passes with max_abs_diff 0.0: the interpreter returns NaN, abs(NaN) loses every max(), and worst stays 0.0. (P6) the Mix shader inputs swapped (near = haze, far = clear) and (P7) an emission colour of magenta that ignores haze_color both pass, because only the factor socket is evaluated.",
+    "preview_checks": "Unchanged: passes vacuously with manifest.landmarks = [] (#17).",
+    "landmark_err_pct": "Unchanged: self-referential; credited 2/7 of the auto 7."
+  },
+  "top_penalty": "Viewer has no tour playback, time-of-day or camera controls (8 pts, M, ratio 4.0). Next: neon/LED/trails/bloom (14, L, 3.5), then window occupancy lighting (6, M, 3.0).",
+  "notes": "Score 26 > best 23. Latest vs best: day_aerial differs only in the hazed ridge/far terrain (rows ~40-80); the sky, foreground, tower and shadow are pixel-equal. Night frames are near-identical. Acceptance 3 is marked FAIL because its stated intent (strip gone) is visibly not met, although its numeric mask criteria pass. Cheap fix: make the world below z = 0 fully haze (From Min ~ -0.003, or a step at 0), and add a mask-vs-camera-horizon test. Mount Charleston: the 30 m DEM peaks at 3627 m, so the 3012 target is 5 m above what any DEM-faithful mesh can reach. All tests ran in throwaway copies (/tmp/lv5e, /tmp/lv5chk, /tmp/lv5mut). Nothing in the repo was modified apart from eval_05.json and PENALTIES.md."
+}

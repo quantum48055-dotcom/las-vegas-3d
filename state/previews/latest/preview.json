@@ -4,20 +4,26 @@
     {
       "camera": "day_aerial",
       "objects": 9,
-      "render_s": 2.11,
+      "render_s": 3.92,
       "path": "state/previews/latest/day_aerial.png"
     },
     {
       "camera": "night_street",
       "objects": 9,
-      "render_s": 0.55,
+      "render_s": 1.25,
       "path": "state/previews/latest/night_street.png"
     },
     {
       "camera": "night_high_aerial",
       "objects": 9,
-      "render_s": 1.27,
+      "render_s": 2.32,
       "path": "state/previews/latest/night_high_aerial.png"
+    },
+    {
+      "camera": "west_skyline",
+      "objects": 9,
+      "render_s": 2.99,
+      "path": "state/previews/latest/west_skyline.png"
     }
   ]
 }

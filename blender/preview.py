@@ -1,4 +1,4 @@
-"""Render the 3 fixed preview cameras (640x360, Cycles CPU, 16 spp + denoise, 120 s cap).
+"""Render the 3 fixed preview cameras (+ check cameras with role "check") (640x360, Cycles CPU, 16 spp + denoise, 120 s cap).
 
 Run: python3 blender/preview.py [outdir]          (pip bpy)
      blender -b -P blender/preview.py -- [outdir] (Blender binary 5.2 / 5.3)
@@ -53,6 +53,17 @@ def add_camera(scene, cam):
     return ob
 
 
+def render_mask(scene, path):
+    """Geometry alpha mask (1 spp, transparent film): sky = 0, terrain/buildings = 1. Feeds the skyline checks."""
+    scene.render.film_transparent = True
+    scene.cycles.samples = 1
+    scene.cycles.use_denoising = False
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    scene.render.film_transparent = False
+
+
 def render_camera(cam, res, outdir):
     scene = reset_scene()
     build_facade_group()
@@ -64,6 +75,7 @@ def render_camera(cam, res, outdir):
     scene.render.filepath = path
     t0 = time.time()
     bpy.ops.render.render(write_still=True)
+    render_mask(scene, os.path.join(outdir, cam["id"] + "_mask.png"))
     return {"camera": cam["id"], "objects": len(names), "render_s": round(time.time() - t0, 2), "path": os.path.relpath(path, ROOT)}
 
 
