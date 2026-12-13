@@ -8,7 +8,7 @@
     "loop-02": "fabbd2f",
     "loop-03": "7fe400f",
     "loop-04": "39c0b77",
-    "loop-05": "PENDING"
+    "loop-05": "70b09e6"
   },
   "next_hint": "Loop 6 P1: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz only if they appear). Top ratios (PENALTIES.md): #1 viewer tour/time-of-day/OrbitControls (8, M); within P1 without OSM: #9 below-horizon strip at day_aerial 595-640 x 44-52 (sharpen the world horizon mask / far apron) + neutral haze colour; harness holes #15/#16 (skyline bump passes, haze_parity string checks, NaN dropped). Landmark massing (#5) is P2 but needs no OSM.",
   "best_loop": 5,
