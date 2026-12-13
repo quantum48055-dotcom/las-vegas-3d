@@ -5,7 +5,7 @@
   "best": 13,
   "kept_commits": {
     "loop-01": "2019255",
-    "loop-02": "PENDING"
+    "loop-02": "fabbd2f"
   },
   "next_hint": "Loop 3 P0 walking skeleton: the tower's tile (contains landmarks strat_tower) extruded as landmark massing from data/landmarks.json + DEM terrain patch from data/dem/hero_10m.tif -> GLB -> viewer + Blender preview -> scored; NEEDS-YOU skeleton screenshot. Cheap S fixes: COLOR_0 albedo (#9), sun azimuth (#10). OSM still blocked unless data/osm/raw/*.osm.json.gz appear (ref/osm_fetch.md); do not retry OSM hosts.",
   "best_loop": 2,
