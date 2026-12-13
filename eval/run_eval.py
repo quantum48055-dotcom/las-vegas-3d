@@ -323,16 +323,22 @@ def preview_checks(manifest):
     sys.path.insert(0, ROOT)
     from geo.landmarks import landmark_local
     out = {"visible": {}, "ground_rgb": None}
-    for cam in [c for c in cams["cameras"] if c.get("role") != "check"]:
+    for cam in cams["cameras"]:
+        if cam.get("role") == "check" and not cam.get("check_landmarks"):
+            continue
         img = np.asarray(Image.open(os.path.join(ROOT, "state", "previews", "latest", cam["id"] + ".png")).convert("RGB"), float)
         vis = {}
+        radius = cam.get("radius_m", 3000.0)
         for lid, info in lm.items():
             e, n = landmark_local(lms[lid])
+            if math.hypot(e - cam["pos"][0], -n - cam["pos"][2]) > radius:
+                continue  # tile not assembled for this camera
+            qs = [project(cam, (e, info["base_y"] + frac * info["measured_m"], -n), res) for frac in (0.3, 0.6, 0.75)]
+            inside = [q for q in qs if q is not None and 14 <= q[0] < res[0] - 14 and 2 <= q[1] < res[1] - 2]
+            if len(inside) < 2:
+                continue  # out of this camera's frame: not expected (Loop 9: landmarks spread along the Strip)
             hits = 0
-            for frac in (0.3, 0.6, 0.75):
-                q = project(cam, (e, info["base_y"] + frac * info["measured_m"], -n), res)
-                if q is None or not (2 <= q[0] < res[0] - 2 and 2 <= q[1] < res[1] - 2):
-                    continue
+            for q in inside:
                 x, y = int(q[0]), int(q[1])
                 box = img[y - 1:y + 2, x - 1:x + 2].reshape(-1, 3).mean(0)
                 ring = np.concatenate([img[y - 1:y + 2, max(0, x - 14):max(1, x - 10)].reshape(-1, 3),
@@ -346,11 +352,13 @@ def preview_checks(manifest):
             q = project(cam, (e - 150, first["base_y"], -(n - 150)), res)  # ground 150 m SW of the landmark
             if q:
                 out["ground_rgb"] = [int(v) for v in img[int(q[1]), int(q[0])]]
+    seen = {lid for v in out["visible"].values() for lid, ok in v.items() if ok}
+    out["unseen_landmarks"] = sorted(set(lm) - seen)  # built but in no checked frame
     g = out["ground_rgb"]
     out["ground_warm"] = bool(g and g[0] - g[2] >= 10)
     out["skyline"] = skyline_check(manifest)
     out["haze"] = haze_check()
-    out["pass"] = all(all(v.values()) for v in out["visible"].values()) and (out["ground_warm"] or not lm) and \
+    out["pass"] = all(all(v.values()) for v in out["visible"].values()) and not out["unseen_landmarks"] and (out["ground_warm"] or not lm) and \
         out["skyline"]["pass"] and out["haze"]["pass"]
     return out
 

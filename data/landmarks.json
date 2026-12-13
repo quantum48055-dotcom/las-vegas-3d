@@ -14,7 +14,7 @@
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
       ],
-      "note": "Coordinates 36°8′50.59″N 115°9′19.40″W match the spec anchor.",
+      "note": "Coordinates 36\u00b08\u203250.59\u2033N 115\u00b09\u203219.40\u2033W match the spec anchor.",
       "profile_note": "Massing only (spec: architectural-massing fidelity). Rows [h_m above DEM base, radius_m, lobe, part]: three-lobed tapering shaft, flared pod (observation levels ~255-290 m), roof drum, mast to the verified 350.2 m. Radii are massing estimates, not surveyed.",
       "profile": [
         [
@@ -135,7 +135,117 @@
       "sources": [
         "https://en.wikipedia.org/wiki/Sphere_(venue)"
       ],
-      "note": "Spec anchor 36.12056 N 115.16139 W is ~80 m SE of the published 36°07′16″N 115°09′43″W; using the published value until the OSM footprint centroid confirms. Exterior content must be original generative only."
+      "note": "Spec anchor 36.12056 N 115.16139 W is ~80 m SE of the published 36\u00b007\u203216\u2033N 115\u00b009\u203243\u2033W; using the published value until the OSM footprint centroid confirms. Exterior content must be original generative only.",
+      "profile": [
+        [
+          0.0,
+          70.993,
+          0,
+          "shell"
+        ],
+        [
+          9.167,
+          74.633,
+          0,
+          "shell"
+        ],
+        [
+          18.718,
+          77.096,
+          0,
+          "shell"
+        ],
+        [
+          28.503,
+          78.341,
+          0,
+          "shell"
+        ],
+        [
+          38.366,
+          78.349,
+          0,
+          "shell"
+        ],
+        [
+          48.152,
+          77.12,
+          0,
+          "shell"
+        ],
+        [
+          57.708,
+          74.674,
+          0,
+          "shell"
+        ],
+        [
+          66.881,
+          71.049,
+          0,
+          "shell"
+        ],
+        [
+          75.527,
+          66.302,
+          0,
+          "shell"
+        ],
+        [
+          83.509,
+          60.509,
+          0,
+          "shell"
+        ],
+        [
+          90.702,
+          53.76,
+          0,
+          "shell"
+        ],
+        [
+          96.992,
+          46.162,
+          0,
+          "shell"
+        ],
+        [
+          102.28,
+          37.836,
+          0,
+          "shell"
+        ],
+        [
+          106.482,
+          28.912,
+          0,
+          "shell"
+        ],
+        [
+          109.531,
+          19.532,
+          0,
+          "shell"
+        ],
+        [
+          111.38,
+          9.844,
+          0,
+          "shell"
+        ],
+        [
+          112.0,
+          0.0,
+          0,
+          "shell"
+        ]
+      ],
+      "parts": {
+        "shell": {
+          "material": "led_shell"
+        }
+      },
+      "profile_note": "Loop 9: truncated sphere, radius = width/2 (78.5 m), centre 33.5 m above the DEM base so the top is the verified 112 m; the cut at grade gives a ~142 m footprint. Shell stays dark until P4 adds original generative LED content."
     },
     {
       "id": "high_roller",
@@ -152,7 +262,28 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/High_Roller_(Ferris_wheel)"
-      ]
+      ],
+      "wheel": {
+        "plane_yaw_deg": 90.0,
+        "cabin_radius_m": 3.6,
+        "cabin_gap_m": 0.6,
+        "rim_tube_m": 2.0,
+        "hub_radius_m": 4.0,
+        "hub_length_m": 14.0,
+        "spoke_w_m": 0.5,
+        "leg_spread_m": 38.0,
+        "leg_offset_m": 26.0,
+        "leg_w_m": 4.0
+      },
+      "parts": {
+        "structure": {
+          "material": "wheel_white"
+        },
+        "cabins": {
+          "material": "glass"
+        }
+      },
+      "profile_note": "Loop 9: diameter_m read as the outer diameter to the cabins, so the hub sits at height - diameter/2 (88.35 m) and the lowest cabin clears grade by ~9 m. plane_yaw_deg 90 (wheel plane north-south) and the one-sided A-frame are massing estimates, not surveyed."
     },
     {
       "id": "welcome_sign",
@@ -203,7 +334,30 @@
         "https://www.skyscrapercenter.com/building/luxor-pyramid/13708",
         "https://en.wikipedia.org/wiki/Luxor_Las_Vegas"
       ],
-      "note": "CTBUH gives 106.7 m (350 ft); Wikipedia gives 357 ft (109 m), 2.1% apart. Using CTBUH. Sphinx (32 m) = low-detail silhouette only."
+      "note": "CTBUH gives 106.7 m (350 ft); Wikipedia gives 357 ft (109 m), 2.1% apart. Using CTBUH. Sphinx (32 m) = low-detail silhouette only.",
+      "segments": 4,
+      "rotation_deg": 45,
+      "profile": [
+        [
+          0,
+          127.279,
+          0,
+          "glass"
+        ],
+        [
+          106.7,
+          0.0,
+          0,
+          "glass"
+        ]
+      ],
+      "parts": {
+        "glass": {
+          "material": "glass_dark",
+          "facade_type": 1
+        }
+      },
+      "profile_note": "Loop 9: square pyramid, sides axis-aligned (orientation not surveyed); base side ~180 m is a massing estimate, height verified 106.7 m. Light beam at the apex comes with P4 night. Sphinx silhouette not modelled yet."
     },
     {
       "id": "lattice_tower_replica",
@@ -217,7 +371,128 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "segments": 4,
+      "rotation_deg": 45,
+      "profile": [
+        [
+          0,
+          44,
+          0,
+          "legs"
+        ],
+        [
+          15,
+          34,
+          0,
+          "legs"
+        ],
+        [
+          29,
+          26,
+          0,
+          "legs"
+        ],
+        [
+          29,
+          28,
+          0,
+          "deck1"
+        ],
+        [
+          33,
+          28,
+          0,
+          "deck1"
+        ],
+        [
+          33,
+          23,
+          0,
+          "mid"
+        ],
+        [
+          58,
+          13,
+          0,
+          "mid"
+        ],
+        [
+          58,
+          14.5,
+          0,
+          "deck2"
+        ],
+        [
+          61,
+          14.5,
+          0,
+          "deck2"
+        ],
+        [
+          61,
+          12,
+          0,
+          "upper"
+        ],
+        [
+          100,
+          6.5,
+          0,
+          "upper"
+        ],
+        [
+          138,
+          3.4,
+          0,
+          "upper"
+        ],
+        [
+          138,
+          4.2,
+          0,
+          "top"
+        ],
+        [
+          146,
+          3,
+          0,
+          "top"
+        ],
+        [
+          158,
+          1.0,
+          0,
+          "top"
+        ],
+        [
+          165.0,
+          0.3,
+          0,
+          "top"
+        ]
+      ],
+      "parts": {
+        "legs": {
+          "material": "lattice_bronze"
+        },
+        "deck1": {
+          "material": "lattice_bronze"
+        },
+        "mid": {
+          "material": "lattice_bronze"
+        },
+        "deck2": {
+          "material": "lattice_bronze"
+        },
+        "upper": {
+          "material": "lattice_bronze"
+        },
+        "top": {
+          "material": "lattice_bronze"
+        }
+      },
+      "profile_note": "Loop 9: four-sided tapering silhouette of a half-scale lattice tower (base side ~62 m, decks at ~29 and ~58 m), radii = corner distance, massing estimates; height verified 165 m. Open lattice members are a later P2 detail."
     },
     {
       "id": "fontainebleau",
@@ -477,6 +752,46 @@
       ],
       "metallicFactor": 1.0,
       "roughnessFactor": 0.35
+    },
+    "led_shell": {
+      "baseColorFactor": [
+        0.09,
+        0.09,
+        0.1,
+        1.0
+      ],
+      "metallicFactor": 0.2,
+      "roughnessFactor": 0.55
+    },
+    "lattice_bronze": {
+      "baseColorFactor": [
+        0.2,
+        0.13,
+        0.08,
+        1.0
+      ],
+      "metallicFactor": 0.6,
+      "roughnessFactor": 0.6
+    },
+    "wheel_white": {
+      "baseColorFactor": [
+        0.82,
+        0.82,
+        0.8,
+        1.0
+      ],
+      "metallicFactor": 0.3,
+      "roughnessFactor": 0.4
+    },
+    "glass_dark": {
+      "baseColorFactor": [
+        0.03,
+        0.035,
+        0.04,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.18
     }
   }
 }
