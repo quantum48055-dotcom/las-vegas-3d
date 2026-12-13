@@ -7,7 +7,7 @@ window.__metrics = metrics;
 window.addEventListener('error', (e) => metrics.errors.push(String(e.message)));
 
 const t0 = performance.now();
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping;
@@ -30,7 +30,10 @@ function applyPreset(name) {
   const p = manifest.lighting.presets[name];
   if (name === 'night') {
     scene.background = new THREE.Color(...p.sky_color);
-    sun.intensity = 0.05;
+    sun.color = new THREE.Color(...p.moon_color);
+    sun.intensity = p.moon_strength;
+    sun.position.copy(sunVector(p.moon_elevation, p.moon_azimuth).multiplyScalar(10000));
+    return;
   } else {
     scene.background = new THREE.Color(0.55, 0.68, 0.85);
     sun.color = new THREE.Color(...p.sun_color);

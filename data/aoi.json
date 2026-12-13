@@ -12,7 +12,10 @@
     "context_tile_m": 1000,
     "hero_buffer_m": 1000,
     "context_buffer_m": 3000,
-    "dem_ring_km": 80
+    "dem_ring_km": [
+      91,
+      74
+    ]
   },
   "tiles": [
     {
@@ -50,6 +53,22 @@
         1750.0,
         3250.0
       ]
+    },
+    {
+      "id": "ring_far",
+      "kind": "ring",
+      "size_m": 90500,
+      "center_en": [
+        -7750.0,
+        500.0
+      ],
+      "extent_en": [
+        -53000.0,
+        -36000.0,
+        37500.0,
+        37000.0
+      ],
+      "step_m": 500
     }
   ],
   "dem": {
@@ -2697,5 +2716,5 @@
     "hero_area_km2": 25.04,
     "context_area_km2": 92.86
   },
-  "_tiles_note": "Loop 3 walking skeleton: the STRAT tile (h_2_6) + 3 terrain-only neighbours. P1 widens this to the full hero corridor."
+  "_tiles_note": "Loop 3 walking skeleton: the STRAT tile (h_2_6) + 3 terrain-only neighbours. P1 widens this to the full hero corridor. Loop 4: 'ring_far' = far terrain from ring_30m.tif on a 500 m grid over the cached ring DEM extent (extent_en = local e0,n0,e1,n1), holed under every finer tile; always loaded by both renderers."
 }

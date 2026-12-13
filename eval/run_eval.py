@@ -256,14 +256,19 @@ def sun_parity():
     import math
     from sun import lamp_to_sun_blender, sun_lamp_euler, to_sun_scene
     rig = open(os.path.join(ROOT, "blender", "rig_day.py")).read()
+    rig_n = open(os.path.join(ROOT, "blender", "rig_night.py")).read()
     js = open(os.path.join(ROOT, "web", "main.js")).read()
     uses = "sun_lamp_euler(" in rig and "Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)" in js
+    uses = uses and "sun_lamp_euler(p[\"moon_elevation\"], p[\"moon_azimuth\"])" in rig_n and \
+        "sunVector(p.moon_elevation, p.moon_azimuth)" in js  # night moon (#11), still a string link (#17)
     worst = 0.0
     for name, p in json.load(open(os.path.join(ROOT, "data", "lighting.json")))["presets"].items():
-        if p.get("sun_elevation", -1) <= 0:
+        el, az = (p["sun_elevation"], p["sun_azimuth"]) if p.get("sun_elevation", -1) > 0 else \
+            (p.get("moon_elevation"), p.get("moon_azimuth"))
+        if el is None:
             continue
-        a = to_sun_scene(p["sun_elevation"], p["sun_azimuth"])
-        b = lamp_to_sun_blender(sun_lamp_euler(p["sun_elevation"], p["sun_azimuth"]))
+        a = to_sun_scene(el, az)
+        b = lamp_to_sun_blender(sun_lamp_euler(el, az))
         b = (b[0], b[2], -b[1])  # Blender (x, y north, z up) -> scene (x, y up, z -north)
         dot = max(-1.0, min(1.0, sum(x * y for x, y in zip(a, b))))
         worst = max(worst, math.degrees(math.acos(dot)))
@@ -326,8 +331,28 @@ def preview_checks(manifest):
                 out["ground_rgb"] = [int(v) for v in img[int(q[1]), int(q[0])]]
     g = out["ground_rgb"]
     out["ground_warm"] = bool(g and g[0] - g[2] >= 10)
-    out["pass"] = all(all(v.values()) for v in out["visible"].values()) and (out["ground_warm"] or not lm)
+    out["skyline"] = skyline_check(manifest)
+    out["pass"] = all(all(v.values()) for v in out["visible"].values()) and (out["ground_warm"] or not lm) and \
+        out["skyline"]["pass"]
     return out
+
+
+def skyline_check(manifest):
+    """Mountain skyline (#2, #18): the manifest has a far-terrain ring tile, the day_aerial rows under the
+    horizon are ground (warm, R >= B - 3), not the bluish sky / below-horizon navy, and the sky/ground
+    boundary row varies across columns (terrain, not a flat horizon line)."""
+    import numpy as np
+    from PIL import Image
+    img = np.asarray(Image.open(os.path.join(ROOT, "state", "previews", "latest", "day_aerial.png")).convert("RGB"), float)
+    sky = (img[..., 2] - img[..., 0]) > 3.0
+    band = sky[60:170]  # loop-3 void band was y 48-170 under a flat horizon at y~47
+    ground_frac = float(1.0 - band.mean())
+    first = np.argmax(~sky, axis=0)  # first non-sky row per column
+    cols = first[(first > 0) & (first < img.shape[0] // 2)]
+    rng = int(cols.max() - cols.min()) if cols.size else 0
+    has_ring = any(t["kind"] == "ring" for t in manifest["tiles"])
+    return {"has_ring_tile": has_ring, "band_ground_frac": round(ground_frac, 4), "skyline_row_range_px": rng,
+            "pass": has_ring and ground_frac >= 0.9 and rng >= 3}
 
 
 def auto_scores(m):
@@ -337,7 +362,9 @@ def auto_scores(m):
         geo += 10.0 * min(1.0, g["coverage_pct"] / 95.0)
     if g["landmark_err_pct"] is not None:
         geo += 7.0 * max(0.0, 1.0 - max(0.0, g["landmark_err_pct"] - 3.0) / 10.0)
-    geo += 4.0 if g["dem_files"] else 0.0  # skyline credit needs DEM; road alignment scored by Evaluator
+    sk = m["preview_checks"]["skyline"]
+    geo += 1.0 if g["dem_files"] else 0.0  # hero DEM terrain
+    geo += 3.0 if sk["pass"] else 0.0  # skyline: ring tile + ground under the horizon (#18); roads by Evaluator
     readme = os.path.exists(os.path.join(ROOT, "README.md")) and os.path.exists(os.path.join(ROOT, "ASSETS.md"))
     data_driven = all(os.path.exists(os.path.join(ROOT, "data", f)) for f in
                       ("aoi.json", "landmarks.json", "splines.json", "lighting.json", "cameras.json", "facade.json"))

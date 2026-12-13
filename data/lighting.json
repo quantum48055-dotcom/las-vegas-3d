@@ -1,5 +1,5 @@
 {
-  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). sky_strength: Blender sky texture background strength (sun disc off; the lamp is the sun).",
+  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). sky_strength: Blender sky texture background strength (sun disc off; the lamp is the sun). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon.",
   "presets": {
     "day": {
       "sun_elevation": 55,
@@ -40,7 +40,14 @@
         0.035
       ],
       "exposure": 1.0,
-      "haze": 0.2
+      "haze": 0.2,
+      "moon_elevation": 35,
+      "moon_azimuth": 120,
+      "moon_color": [
+        0.75,
+        0.82,
+        1.0
+      ]
     }
   }
 }

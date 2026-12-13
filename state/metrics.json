@@ -1,53 +1,53 @@
 {
-  "loop": 3,
+  "loop": 4,
   "G1": {
     "pass": true,
     "build": {
-      "tiles": 4,
-      "rebuilt": 4,
-      "build_s": 1.83
+      "tiles": 5,
+      "rebuilt": 5,
+      "build_s": 1.41
     },
-    "build_s": 2.08,
+    "build_s": 1.57,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
-          "objects": 8,
-          "render_s": 3.01,
+          "objects": 9,
+          "render_s": 2.11,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
-          "objects": 8,
-          "render_s": 1.5,
+          "objects": 9,
+          "render_s": 0.55,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
-          "objects": 8,
-          "render_s": 1.62,
+          "objects": 9,
+          "render_s": 1.27,
           "path": "state/previews/latest/night_high_aerial.png"
         }
       ]
     },
-    "preview_s": 7.24,
+    "preview_s": 4.82,
     "errors": []
   },
   "G2": {
     "pass": true,
     "mode": "static (no Chromium)",
     "issues": [],
-    "validated_tiles": 4,
+    "validated_tiles": 5,
     "three_local": "0.187.0"
   },
   "G3": {
     "pass": true,
-    "initial_mb": 2.923,
+    "initial_mb": 4.424,
     "three_lib_mb": 2.293,
-    "max_tile_mb": 0.1857,
-    "draw_calls": 8,
-    "tris": 21008,
+    "max_tile_mb": 1.5,
+    "draw_calls": 10,
+    "tris": 73440,
     "measured": "estimated from GLB primitives",
     "budget": {
       "initial_mb": 12.0,
@@ -75,11 +75,11 @@
     "glsl_missing_uniforms": [],
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.69
+    "secs": 0.55
   },
   "determinism": {
     "pass": true,
-    "digest": "01978b7922ec2f22"
+    "digest": "b8c6627051b57456"
   },
   "functions_only": {
     "pass": true,
@@ -87,7 +87,7 @@
   },
   "geo": {
     "osm_files": 0,
-    "real_tiles": 4,
+    "real_tiles": 5,
     "buildings": 0,
     "coverage_pct": null,
     "landmark_err_pct": 0.0,
@@ -113,9 +113,15 @@
     "ground_rgb": [
       163,
       152,
-      141
+      140
     ],
     "ground_warm": true,
+    "skyline": {
+      "has_ring_tile": true,
+      "band_ground_frac": 0.9928,
+      "skyline_row_range_px": 6,
+      "pass": true
+    },
     "pass": true
   },
   "auto_subscores": {
@@ -123,6 +129,6 @@
     "code_health": 14.0
   },
   "gates_automated_pass": true,
-  "tiles": 4,
-  "eval_s": 14.2
+  "tiles": 5,
+  "eval_s": 10.3
 }

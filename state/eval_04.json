@@ -1,0 +1,71 @@
+{
+  "loop": 4,
+  "score": 23,
+  "subscores": {
+    "geo": 5,
+    "day": 6,
+    "night": 0,
+    "web": 0,
+    "code": 12
+  },
+  "gates": {
+    "G1": {
+      "pass": true,
+      "note": "Build of 5 tiles (4 hero + ring_far, all rebuilt) in 1.41 s, then a pip-bpy 5.3.1 preview of 3 cameras (9 objects each, render 0.55-2.11 s), errors []. Re-ran the full eval in a throwaway copy (/tmp/lv4): same gates, same geometry digest b8c6627051b57456, and a --force rebuild gives byte-identical build/raw and web/tiles GLBs."
+    },
+    "G2": {
+      "pass": true,
+      "note": "PROVISIONAL static mode (no Chromium, BLOCKERS L1). 5/5 tiles pass the glTF validator, main.js passes node --check, and the import map pins 0.187.0 = local three. The camera far plane (200 km) and logarithmicDepthBuffer cover the 53 km ring. The viewer runtime and console are still unverified, and there is no viewer screenshot."
+    },
+    "G3": {
+      "pass": true,
+      "note": "Initial load 4.424 MB (three 2.293 MB + 5 tiles 2.13 MB), max tile 1.50 MB (ring_far, 1,500,020 B, under the 2 MB cap), 10 draw calls, 73,440 tris (estimated from GLB primitives, not renderer.info)."
+    },
+    "G4": {
+      "pass": true,
+      "note": "Automated scan: 0 findings, and the GLBs embed no images. Visual check on all 3 latest previews: the untextured lathe massing of the observation tower on plain tan DEM terrain, with a low terrain skyline and sky. No logos, signage, marquee art, typography, screens, show content, vehicles or liveries. Geodata: USGS 3DEP only (hero 10 m + ring 30 m, both listed in ASSETS.md). The OSM credit is present but unused so far."
+    }
+  },
+  "acceptance": [
+    {
+      "check": "1. ring tile (kind ring) <= 2 MB; vertices = ring DEM - datum within 1 m away from the hole; hole edge = hero DEM within 1 m",
+      "pass": true,
+      "evidence": "Independent check (/tmp/evalchk: own GLB reader, rasterio + pyproj sampling, not geo.terrain). ring_far.glb is 1,500,208 B raw / 1,500,020 B web. Grid primitive 26,343 verts / 51,632 tris, plus a skirt of 816 verts. All 25,935 grid vertices outside the hole rectangle match the bilinear ring DEM - 620 within 0.00012 m. The 400 hole-edge vertices sit at the hero 10 m step and coincide exactly (0.0 m) with the 400 outer-edge vertices of the 4 hero tiles, so the seam is watertight. Open triangle edges exist only on the hole rectangle and within 1.5 km of the outer extent (the UTM nodata wedges, dropped on purpose). Note: a nearest-pixel sample differs by up to 35 m (p99 8 m), so the 1 m match depends on using the same bilinear kernel."
+    },
+    {
+      "check": "2. ring max y within 60 m of 3012 m; extent >= 35 km west of origin",
+      "pass": false,
+      "evidence": "FAIL on the height threshold. The max y is 2937.9 m at (-47500, 16000), which is 74.1 m short of 3012, outside the 60 m allowance. The DEM summit (3627 m, local -47321, 16109, 0.4 km from the Mount Charleston anchor -47690, 15910) lies about 210 m from the nearest 500 m node, and nothing preserves the peak. The extent passes: solid vertices reach -52.5 km at n = 0 and -53 km at n >= 16 km, with 5,223 vertices west of -35 km."
+    },
+    {
+      "check": "3. day_aerial: >= 90 % ground in rows y 47-170, and a terrain skyline above the flat horizon that varies across columns",
+      "pass": true,
+      "evidence": "Measured on rows 47-170 (the harness uses 60-170): 99.0 % of pixels are non-bluish (B-R <= 3), and 0 % are near the loop-3 navy. The remaining 1 % is the tower shaft (x 310-330) plus a below-horizon blue strip at x 580-640, y 46-52 (e.g. (165,177,193) at (620,48)). Measured with a luminance threshold (< 185), the skyline row varies from y 31 to 48 across columns (left ridge y 31-41, centre y 44-47). The harness's reported 6 px range is wrong: it measures the sky gradient, not the terrain (see harness)."
+    },
+    {
+      "check": "4. LV_moon to-moon vector = main.js night light direction (< 1 deg)",
+      "pass": true,
+      "evidence": "Runtime readback: apply_night_rig() in pip bpy, then matrix_world @ (0,0,1) gives scene (0.70941, 0.57358, 0.40958). main.js applyPreset('night') evaluated in node vm with a THREE stub gives (0.70941, 0.57358, 0.40958), intensity 0.05. The angle is 0.0 deg, and both follow lighting.json (el 35, az 120, colour 0.75/0.82/1.0). The night_high_aerial moon shadow falls to the upper left (WNW, 235-310, 165-205), consistent with az 120."
+    },
+    {
+      "check": "5. Gates G1-G4 pass; initial load <= 12 MB",
+      "pass": true,
+      "evidence": "All 4 gates pass, with G2 provisional (static). Initial load is 4.424 MB."
+    }
+  ],
+  "reasons": {
+    "geo": "5/25 (auto 11, -6). Coverage 0/10 (OSM blocked). Landmarks 2/7, unchanged: 1 of 21 is modelled, and landmark_err_pct stays self-referential (#16). Roads 0/4 (OSM). Skyline 3/4 (was 1): the real 30 m ring DEM is on a 500 m grid, crack-free against the hero tiles, and reaches 53 km west past Mount Charleston. It is visible in day_aerial with 17 px of relief. -1: the summit is undershot by 74 m (acceptance 2 fails, nothing preserves the peak), and no preview or tour point faces west, so the Spring Mountains are never seen.",
+    "day": "6/15 (was 3). Gain: the below-horizon void is gone (best day_aerial y 48-170 navy -> latest (164,155,147) ground to the horizon), and the hero plate edges no longer show. Deductions: -3, no haze or aerial perspective: the far ridge at day_aerial (0-640, 31-48) is (166,155,145), identical to the foreground at y 300 (164,155,147), so the mountains do not read as distant and the skyline barely registers. -1, the horizon sky band y 20-37 is a near-white (210-213, 214-216, 214-217) flat strip with a hard edge on the ridge. -1, artifact: a below-horizon blue strip at day_aerial (580-640, 46-52), where the sky's lower half shows past the ring's NE edge. -2, flat PBR: the shaft reads blue-white (310-330, 125-225), and the ground is one uniform beige with no soil variation. -2, no scale or context: a lone tower on an empty plain.",
+    "night": "0/20. night_street: the pod (300-338, 72-118) is still unlit glass, and the only light is a 1-2 px glint at (329,94). The ring terrain now adds a dark ridge silhouette at y 305-325. night_high_aerial: near-black terrain (mean luma 12.7, max 34 on the pod) lit only by moonlight, with the moon shadow to the WNW. No windows, neon or LED, trails or bloom. The moon direction is fixed, which counts under code, not look.",
+    "web": "0/25. main.js only gained logarithmicDepthBuffer and the moon preset. It still does a Promise.all load of every tile, has one fixed camera with no controls, and ignores manifest.tour. No time-of-day, streaming/LOD, hotspots or panos. Runtime is unverified.",
+    "code": "12/15 (auto 14, -2; was 11). Functions-only 3. Data-driven 2: the moon now comes from lighting.json in both renderers and common.sun_direction is deleted. But main.js still hardcodes the day background (0.55,0.68,0.85), sun x0.75, and the sun elevation clamp at 5. Its HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6) also stays on at night, 12x the 0.05 moon, so the viewer's night is far brighter than Blender's. Deterministic 3 (byte-identical rebuild). Parity 1 (GLSL is still a string match; Blender parity uses the Position path). README+ASSETS 3: the tile kinds and ring are documented, dem_ring_km is corrected to [91,74] (DEM 91.3 x 73.7 km), the sun.py 'one convention' claim is now true, and ASSETS lists both DEMs. Still open, as a hygiene item worth 0 pts: every eval rewrites the tracked state/previews/latest, and the PNGs are not bit-identical across runs."
+  },
+  "harness": {
+    "skyline_check": "PARTLY VACUOUS. Mutation tests ran on a temp ROOT (/tmp/skymut). These correctly fail: loop-3 best day_aerial (band 0.0026), black, flat grey, flat sky-blue, and the real image with the ring removed from the manifest. But these PASS: (a) the real sky gradient over a perfectly flat ground at y 40 or at y 47 (the loop-3 horizon, no mountains); (b) the loop-3 best with only rows 60-170 repainted ground (the plate still floats over a void below y 170); (c) the latest image with the navy void pasted below y 170. Cause: sky = B-R > 3, and the near-horizon sky is neutral (B-R 0-3), so the 'first non-sky row' lands in the sky gradient (rows 27-33) and yields the 6 px range on any image with this sky. The band is also rows 60-170, not the 47-170 the acceptance names. The terrain skyline is real (31-48 px by luminance), so this loop's credit stands, but the check cannot catch a regression to a flat horizon.",
+    "sun_parity": "Moon now included in the math loop (real) and in the renderer link (still a string match, #17). Mutations that PASSED: main.js night light multiplyScalar(-10000) (moon from the opposite side), and rig_night adding pi to rotation_euler[2] after the correct call. My bpy plus node-vm readback shows they agree today.",
+    "preview_checks": "Unchanged from loop 3: it still passes vacuously with manifest.landmarks = [] (#15).",
+    "landmark_err_pct": "Unchanged: self-referential, auto credits 7 for 1/21 landmarks (#16). Credited 2/7."
+  },
+  "top_penalty": "Viewer has no tour playback, time-of-day or camera controls (8 pts, M, ratio 4.0). Next: neon/LED/trails/bloom (14 pts, L, 3.5), then window occupancy lighting (6 pts, M, 3.0).",
+  "notes": "Score 23 > best 17. The previews differ from best as expected: the void is replaced by ring terrain to the horizon, and the night moon has moved to the ESE. Acceptance 2 missed its own numeric threshold by 14 m (74 vs 60). This is cheap to fix with peak-preserving vertices; see PENALTIES #7. The day camera faces NE, so the main mountain range (W) is never rendered; add a west-facing check view before the haze work. All tests ran in throwaway copies (/tmp/lv4, /tmp/skymut, /tmp/sunmut, /tmp/evalchk). Nothing in the repo was modified apart from eval_04.json and PENALTIES.md; state/previews/latest is untouched (md5 unchanged)."
+}

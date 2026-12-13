@@ -21,7 +21,8 @@ from geo.project import ROOT, load_json
 RAW_DIR = os.path.join(ROOT, "build", "raw")
 OUT_DIR = os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
-DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif"]  # per-tile geometry inputs
+DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif",
+               "data/dem/ring_30m.tif"]  # per-tile geometry inputs
 GROUND = {"name": "desert_ground", "pbrMetallicRoughness":
           {"baseColorFactor": [0.38, 0.25, 0.14, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}  # linear (sRGB ~165,137,105)
 
@@ -93,7 +94,15 @@ def landmark_report(manifest_tiles):
     return out
 
 
-BUILDERS = {"placeholder": build_placeholder, "hero": build_hero}
+def build_ring(tile, raw_path):
+    """Far terrain ring: the 30 m ring DEM on a coarse grid, holed where finer tiles exist (P1 #2)."""
+    from geo.terrain import ring_patch
+    finer = [t for t in load_json("data/aoi.json")["tiles"] if t["kind"] not in ("ring",)]
+    return write_glb(raw_path, [(tile["id"] + "_terrain", ring_patch(tile, finer, material=0))], [GROUND],
+                     extras={"tile": tile["id"], "kind": tile["kind"]})
+
+
+BUILDERS = {"placeholder": build_placeholder, "hero": build_hero, "ring": build_ring}
 
 
 def finalize(raw_path, out_path):
@@ -140,7 +149,9 @@ def build_all(force=False):
         cx, cn = tile["center_en"]
         manifest["tiles"].append({"id": tile["id"], "url": "tiles/" + tile["id"] + ".glb",
                                   "kind": tile["kind"], "center": [cx, 0.0, -cn],
-                                  "size_m": tile["size_m"], "hash": h, **st})
+                                  "size_m": tile["size_m"], "hash": h, **st,
+                                  **({"extent_en": tile["extent_en"], "step_m": tile["step_m"]}
+                                     if tile["kind"] == "ring" else {})})
     manifest["landmarks"] = landmark_report(manifest["tiles"])
     manifest["landmark_err_pct"] = max((x["err_pct"] for x in manifest["landmarks"]), default=None)
     with open(os.path.join(OUT_DIR, "manifest.json"), "w") as f:
