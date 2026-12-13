@@ -1,11 +1,8 @@
 {
-  "loop": 9,
-  "lock": {
-    "loop": 9,
-    "at": "2026-12-13T20:45:15Z"
-  },
-  "last_kept": 36,
-  "best": 36,
+  "loop": 10,
+  "lock": null,
+  "last_kept": 37,
+  "best": 37,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -14,9 +11,10 @@
     "loop-05": "70b09e6",
     "loop-06": "72b19ae",
     "loop-07": "9b615a2",
-    "loop-08": "391602b"
+    "loop-08": "391602b",
+    "loop-09": "208077e"
   },
-  "next_hint": "Loop 9: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Viewer now has time-of-day slider, tour, camera buttons, orbit (#1 remainder needs a browser run). Cheapest gains: #23 carpet remainder (S), #3 window occupancy lighting (M), #5 landmark massing (M, P2 items not blocked by OSM). Harness #30: viewer check is string match + tautological tour test. Container clock may run ahead of real time: judge an old lock by loops.csv, not age alone.",
-  "best_loop": 8,
+  "next_hint": "Loop 10: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 9 built 5 of 21 landmarks (Sphere, wheel, lattice replica, pyramid + STRAT); no scored camera or tour frames them yet. Cheapest gains: #3 window occupancy lighting (M; now pod + pyramid facades), #23 carpet remainder (S), remaining OSM-free landmarks (welcome sign, canopy on the approximate centreline). Consider routing the tour past the new landmarks. Harness #33/#34: visibility ring inside large landmarks; eval radius differs from assemble.tiles_near.",
+  "best_loop": 9,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
