@@ -1,17 +1,18 @@
 {
-  "loop": 7,
-  "lock": "2026-12-13T09:50:41Z loop 7",
-  "last_kept": 31,
-  "best": 31,
+  "loop": 8,
+  "lock": null,
+  "last_kept": 32,
+  "best": 32,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
     "loop-03": "7fe400f",
     "loop-04": "39c0b77",
     "loop-05": "70b09e6",
-    "loop-06": "72b19ae"
+    "loop-06": "72b19ae",
+    "loop-07": "9b615a2"
   },
-  "next_hint": "Loop 7 P1: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz only if they appear). City carpet landed (data/carpet.json). Options without OSM: #23 carpet polish (fade inside hero tiles, jittered lot dots, dashed streetlights) or LOD/context-ring scaffolding; #1 viewer tour/time-of-day stays top ratio but is P5. Evaluator ran inline in loop 6: use a separate subagent if time allows.",
-  "best_loop": 6,
+  "next_hint": "Loop 8 P1: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Carpet polished (lamps, jittered lots). Cheap carpet follow-up #23: dim the road wash so lamps read as dots, neutral day asphalt. Other P1 without OSM: LOD/context-ring scaffolding, or airport runways. #1 viewer tour/time-of-day stays top ratio but is P5. Container clock may run ahead of real time: judge an old lock by loops.csv, not age alone.",
+  "best_loop": 7,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
