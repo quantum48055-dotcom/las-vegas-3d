@@ -1,0 +1,75 @@
+{
+  "loop": 3,
+  "score": 17,
+  "subscores": {
+    "geo": 3,
+    "day": 3,
+    "night": 0,
+    "web": 0,
+    "code": 11
+  },
+  "gates": {
+    "G1": {
+      "pass": true,
+      "note": "Build of 4 hero tiles (all rebuilt) in 1.83 s, then a pip-bpy 5.3.1 preview of 3 cameras (8 objects each, render 1.5-3.0 s), errors []."
+    },
+    "G2": {
+      "pass": true,
+      "note": "PROVISIONAL static mode (no Chromium, BLOCKERS L1). 4/4 tiles pass the glTF validator, main.js passes node --check, and the import map pins 0.187.0 = local three. The viewer runtime and console are still unverified, and there is no viewer screenshot."
+    },
+    "G3": {
+      "pass": true,
+      "note": "Initial load 2.923 MB (three 2.293 MB + 4 tiles 0.62 MB), max tile 0.186 MB, 8 draw calls, 21,008 tris (estimated from GLB primitives, not renderer.info)."
+    },
+    "G4": {
+      "pass": true,
+      "note": "Automated scan: 0 findings, and the GLBs embed no images. Visual check on all 3 latest previews: one untextured lathe massing of the observation tower (concrete shaft, glass pod, steel mast) on a plain tan DEM plate, with sky. No logos, signage, marquee art, typography, screens, show content, vehicles or liveries. The massing is generic architectural massing (radii are estimates), as SPEC allows for landmarks. Geodata: USGS 3DEP only. The OSM credit is present but unused so far."
+    }
+  },
+  "acceptance": [
+    {
+      "check": "1. The tower's tile holds the strat_tower massing from data/landmarks.json",
+      "pass": true,
+      "evidence": "h_2_6.glb has the meshes strat_tower__shaft/pod/roof/mast (1,008 tris). The anchor projects to local e 1490.6, n 3102.4, inside h_2_6, and the base sits on the DEM at y 0.856. Caveat: the anchor is 9.4 m from the tile's east edge, so the 22 m base radius pokes 14.6 m into h_3_6 (bbox max x 1514.6)."
+    },
+    {
+      "check": "2. DEM terrain patch from hero_10m.tif",
+      "pass": true,
+      "evidence": "4 hero tiles, each a 51x51 bilinear grid at 10 m (5,000 tris) on a shared metre lattice. Relief over this 1 km2 is under 2 m, so nothing shows in the previews."
+    },
+    {
+      "check": "3. GLB -> viewer",
+      "pass": true,
+      "evidence": "PROVISIONAL. The static G2 passes, and main.js drops vertexColors at load. Runtime is unverified (no Chromium)."
+    },
+    {
+      "check": "4. Blender preview shows the landmark in all 3 cameras",
+      "pass": true,
+      "evidence": "preview_checks.visible is true for all 3. Confirmed by eye: day_aerial centre (305-330, 108-225), night_street centre silhouette, night_high_aerial (313-327, 152-208)."
+    },
+    {
+      "check": "5. Cheap fixes #9 COLOR_0 and #10 sun azimuth",
+      "pass": true,
+      "evidence": "#9: day ground (163,152,141), R-B = 22, was grey (172,170,169). #10: an independent check projects the pod-top shadow (h 290 m, sun el 55 deg az 160 deg) to pixel (264,211) in day_aerial, and the rendered shadow blob ends there. The Blender sun now matches main.js."
+    },
+    {
+      "check": "6. NEEDS-YOU skeleton screenshot",
+      "pass": false,
+      "evidence": "No viewer screenshot is possible without Chromium (a known blocker, not this loop's fault). The Blender previews stand in."
+    }
+  ],
+  "reasons": {
+    "geo": "3/25 (auto 11, -8). Coverage 0/10 (OSM blocked). Landmarks 2/7: 1 of 21 landmarks is modelled, at the correct anchor and on the DEM base. But landmark_err_pct = 0 is self-referential: the profile's last row is hard-coded to height_m (350.2), so the metric only proves the GLB export preserves the profile. Auto gives the full 7 for 1/21. Roads 0/4 (OSM). Skyline 1/4: hero DEM terrain is real and crack-free, but the ring DEM is unused and the day_aerial horizon (y about 47) is a flat line with no mountains. Auto still gives 4 for DEM files alone (harness #18).",
+    "day": "3/15 (was 0). Gains: warm ground, a readable tower massing with a correct sun shadow (day_aerial 255-320, 205-225). Deductions: -4, day_aerial band y 48-170 (full width, above the plate) is the dark navy (about 20,35,60) below-horizon sky, so the plate floats over a void and its hard edges show. -3, no haze or aerial perspective, no mountains. -1, horizon band y 30-47 is nearly white with a hard edge. -2, flat PBR factors: the shaft reads blue-white (sky fill), the plate is uniform. -2, no scale or context: a lone tower on a 1 km plate.",
+    "night": "0/20. night_street: pod (300-338, 72-118) is unlit glass. The only light is a 1-2 px specular glint at (337,100). The ground band y 325-360 is black. night_high_aerial: a dark plate lit only by moonlight, with a moon shadow toward the lower left. No windows, neon or LED, trails or bloom. The facade_type 1 pod has COLOR_0 seeds, but no material uses LV_Facade.",
+    "web": "0/25. main.js is unchanged apart from vertexColors=false. It does a Promise.all load of every tile, has a fixed camera with no controls, and ignores manifest.tour. No time-of-day, streaming/LOD, hotspots or panos. Runtime is unverified.",
+    "code": "11/15 (auto 14, -3). Functions-only 3. Data-driven 2: rig_day now reads sky_strength and exposure, but main.js still hardcodes the background, sun x0.75, night 0.05 and the hemisphere light. rig_night also hardcodes the moon (el 35, az 120, colour) through the old common.sun_direction, which puts it at compass az 60, while main.js puts the night light at az 250. Deterministic 3 (digest stable across a --force rebuild). Parity 1: GLSL is still a string match, and Blender parity uses the Position path. README+ASSETS 2: the README layout is now current, but eval still rewrites the tracked previews/latest, aoi.grid.dem_ring_km = 80 is stale, and the README says sun.py is 'the one convention', which rig_night does not use."
+  },
+  "harness": {
+    "preview_checks": "MEANINGFUL but has one hole. Tested on a temp copy: loop-2 best images (no tower) -> fail. Black frames -> fail. Flat sky-colour frames -> fail. Desaturated day frame -> ground_warm false -> fail. measured_m doubled -> fail. But with manifest.landmarks = [] it PASSES vacuously, even on black frames, because it iterates the built manifest, not the expected landmarks.json list. It also does not check height (measured_m halved still passes), and ground_warm is one pixel with R-B >= 10.",
+    "sun_parity": "PARTLY TAUTOLOGICAL. The math check is real: lamp_to_sun_blender applies the XYZ rotations independently of sun_lamp_euler, and monkeypatching the old (el,0,az) Euler -> 65.2 deg -> fail. But the link to the renderers is a string match. All of these PASSED in the test: rig_day ignoring the Euler (string kept in a comment), swapped arguments, Sky sun_rotation = 180-az, and main.js applying az+180. The night moon is not checked (skipped because elev <= 0) and is in fact mismatched. The renders agree today, which I verified independently via the shadow position.",
+    "landmark_err_pct": "Measured from the shipped GLB against the same height_m the profile's top row was written from, so it cannot fail unless the export pipeline breaks. It proves export integrity, not fidelity. It covers 1/21 landmarks and takes a max over 1. Credited 2/7 (auto 7)."
+  },
+  "top_penalty": "Viewer has no tour playback, time-of-day or camera controls (8 pts, M, ratio 4.0). Next: the mountain skyline plus the below-horizon void in day_aerial (7 pts, M, 3.5), then the night content (14 pts, L, 3.5).",
+  "notes": "Score 17 > best 13. Previews differ from best as expected (tower added, ground now tan). Git tree is clean. The anchor near the tile edge means the tower straddles h_2_6/h_3_6: once streaming lands, assign landmarks by footprint or allow overhang. Tiles are uncompressed f32 (meshopt is due in P5). Harness tests ran in /tmp/lvh (a throwaway copy). Nothing in the repo was modified apart from eval_03.json and PENALTIES.md."
+}
