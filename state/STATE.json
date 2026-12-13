@@ -1,16 +1,17 @@
 {
-  "loop": 6,
-  "lock": "2026-12-13T04:45:38Z loop-06",
-  "last_kept": 26,
-  "best": 26,
+  "loop": 7,
+  "lock": null,
+  "last_kept": 31,
+  "best": 31,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
     "loop-03": "7fe400f",
     "loop-04": "39c0b77",
-    "loop-05": "70b09e6"
+    "loop-05": "70b09e6",
+    "loop-06": "72b19ae"
   },
-  "next_hint": "Loop 6 P1: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz only if they appear). Top ratios (PENALTIES.md): #1 viewer tour/time-of-day/OrbitControls (8, M); within P1 without OSM: #9 below-horizon strip at day_aerial 595-640 x 44-52 (sharpen the world horizon mask / far apron) + neutral haze colour; harness holes #15/#16 (skyline bump passes, haze_parity string checks, NaN dropped). Landmark massing (#5) is P2 but needs no OSM.",
-  "best_loop": 5,
+  "next_hint": "Loop 7 P1: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz only if they appear). City carpet landed (data/carpet.json). Options without OSM: #23 carpet polish (fade inside hero tiles, jittered lot dots, dashed streetlights) or LOD/context-ring scaffolding; #1 viewer tour/time-of-day stays top ratio but is P5. Evaluator ran inline in loop 6: use a separate subagent if time allows.",
+  "best_loop": 6,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
