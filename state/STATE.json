@@ -1,6 +1,9 @@
 {
   "loop": 8,
-  "lock": null,
+  "lock": {
+    "loop": 8,
+    "started_utc": "2026-12-13T15:45:00Z"
+  },
   "last_kept": 32,
   "best": 32,
   "kept_commits": {
