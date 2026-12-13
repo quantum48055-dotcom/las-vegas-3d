@@ -25,6 +25,7 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 - 1 unit = 1 m. Local frame = UTM 11N (EPSG:32611) minus the origin in `data/aoi.json`.
 - glTF / three.js axes: x = east, y = up, z = −north. Blender's glTF importer maps these to x east, y north, z up.
 - Scene y = elevation − `datum_m` (620 m valley floor).
+- Tile kinds: `hero` (500 m, DEM 10 m + landmarks), `ring` (far terrain + mountain skyline, always loaded by both renderers), `placeholder`.
 - Sun azimuth = compass degrees clockwise from north, elevation above horizon; `blender/sun.py` holds the one
   convention (Blender lamp Euler, Sky Texture rotation, three.js `sunVector()`), checked by `eval/run_eval.py`.
 - Camera `fov_deg` is vertical in both renderers.
@@ -38,7 +39,7 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 | dir | contents |
 |---|---|
 | `data/` | aoi, landmarks, splines, lighting, cameras, facade JSON; cached `osm/`, `dem/` inputs |
-| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid), `terrain.py` (DEM patches, bilinear, crack-free), `landmarks.py` (profiled landmark massing); roads/buildings/... arrive in P1 |
+| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid), `terrain.py` (DEM patches, bilinear, crack-free; far `ring` tile from the 30 m ring DEM on a 500 m grid, holed under finer tiles with a zipper seam), `landmarks.py` (profiled landmark massing); roads/buildings/... arrive in P1 |
 | `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
 | `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free); panos/cinematic in P6 |
 | `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |

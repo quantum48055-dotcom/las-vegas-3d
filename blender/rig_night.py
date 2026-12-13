@@ -1,7 +1,8 @@
 """Night rig from data/lighting.json: dark sky + faint moon. Emissive city lights come in P4."""
 import bpy
 
-from common import load_json, sun_direction
+from common import load_json
+from sun import sun_lamp_euler
 
 
 def apply_night_rig(scene, preset_name="night"):
@@ -14,9 +15,8 @@ def apply_night_rig(scene, preset_name="night"):
     scene.world = world
     moon = bpy.data.lights.new("LV_moon", "SUN")
     moon.energy = p["moon_strength"]
-    moon.color = (0.75, 0.82, 1.0)
+    moon.color = p["moon_color"]
     ob = bpy.data.objects.new("LV_moon", moon)
-    el, az = sun_direction(35, 120)
-    ob.rotation_euler = (el, 0.0, az)
+    ob.rotation_euler = sun_lamp_euler(p["moon_elevation"], p["moon_azimuth"])
     scene.collection.objects.link(ob)
     return ob

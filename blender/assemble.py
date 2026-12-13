@@ -11,6 +11,9 @@ def tiles_near(cam_pos_scene, radius_m):
     man = load_json("web/tiles/manifest.json")
     out = []
     for t in man["tiles"]:
+        if t["kind"] == "ring":  # far terrain + mountain skyline: every camera sees it
+            out.append(t)
+            continue
         c = t["center"]
         d = math.hypot(c[0] - cam_pos_scene[0], c[2] - cam_pos_scene[2])
         if d - t["size_m"] * 0.71 <= radius_m:

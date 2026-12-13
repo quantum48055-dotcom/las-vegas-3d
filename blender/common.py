@@ -1,6 +1,5 @@
 """Shared Blender helpers (functions only). Works with pip bpy and the Blender binary (5.2/5.3)."""
 import json
-import math
 import os
 
 import bpy
@@ -28,6 +27,3 @@ def look_at(obj, target):
     d = Vector(target) - obj.location
     obj.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
 
-
-def sun_direction(elev_deg, az_deg):
-    return math.radians(90.0 - elev_deg), math.radians(az_deg)
