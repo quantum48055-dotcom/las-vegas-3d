@@ -10,6 +10,8 @@ Geodata: © OpenStreetMap contributors (ODbL) · USGS 3DEP (public domain). See 
 
 ```bash
 bash scripts/bootstrap.sh           # geo stack, Blender (binary or pip bpy), gltf-transform, Playwright
+python3 -m geo.dem_fetch            # one-off: cache USGS 3DEP DEMs in data/dem/ (skips existing)
+python3 -m geo.aoi_grid             # data/aoi.json corridor -> hero/context grid_tiles
 python3 -m geo.build_tiles          # data/ -> web/tiles/*.glb + manifest.json (content-hash cache)
 python3 blender/preview.py          # 3 fixed preview cameras -> state/previews/latest (pip bpy)
 python3 eval/run_eval.py --loop N   # gates G1-G4, parity, determinism -> state/metrics.json
@@ -33,7 +35,8 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 | dir | contents |
 |---|---|
 | `data/` | aoi, landmarks, splines, lighting, cameras, facade JSON; cached `osm/`, `dem/` inputs |
-| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer); terrain/roads/buildings/... arrive in P1 |
+| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid); terrain/roads/buildings/... arrive in P1 |
+| `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
 | `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`; panos/cinematic in P6 |
 | `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
 | `web/` | three.js viewer (import map pins three 0.187.0), `facade.glsl`, `config.json`, `tiles/` (build output) |

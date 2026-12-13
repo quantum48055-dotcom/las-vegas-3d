@@ -1,5 +1,5 @@
 {
-  "_note": "Seeded from the run spec's reference anchors; status 'spec' = not yet independently verified (Loop 2 verifies, adds sources).",
+  "_note": "Loop 2: verified against cited sources (see ref/brief.md). height_m = architectural height (overrides OSM). lat/lon = published coordinates; resort-tower points are the listing's point, snap to the OSM footprint containing/nearest it. Labels are plain-text place names (allowed in hotspot labels only, never as signage).",
   "landmarks": [
     {
       "id": "strat_tower",
@@ -7,18 +7,33 @@
       "lat": 36.147386,
       "lon": -115.155389,
       "height_m": 350.2,
+      "height_ft": 1149,
       "kind": "observation_tower",
-      "status": "spec"
+      "massing": "shaft + pod + mast",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ],
+      "note": "Coordinates 36°8′50.59″N 115°9′19.40″W match the spec anchor."
     },
     {
       "id": "sphere",
       "label": "Sphere",
-      "lat": 36.12056,
-      "lon": -115.16139,
+      "lat": 36.12111,
+      "lon": -115.16194,
       "height_m": 112.0,
+      "height_ft": 366,
       "width_m": 157.0,
+      "width_ft": 516,
+      "led_pucks": 1230000,
+      "puck_spacing_m": 0.2,
       "kind": "led_sphere",
-      "status": "spec"
+      "massing": "truncated sphere",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Sphere_(venue)"
+      ],
+      "note": "Spec anchor 36.12056 N 115.16139 W is ~80 m SE of the published 36°07′16″N 115°09′43″W; using the published value until the OSM footprint centroid confirms. Exterior content must be original generative only."
     },
     {
       "id": "high_roller",
@@ -26,33 +41,307 @@
       "lat": 36.117402,
       "lon": -115.168127,
       "height_m": 167.6,
+      "height_ft": 550,
       "diameter_m": 158.5,
+      "diameter_ft": 520,
       "cabins": 28,
       "kind": "wheel",
-      "status": "spec"
+      "massing": "rim + spokes + 28 cabins",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/High_Roller_(Ferris_wheel)"
+      ]
     },
     {
       "id": "welcome_sign",
       "label": "Welcome to Fabulous Las Vegas sign (1959)",
       "lat": 36.082056,
       "lon": -115.17278,
+      "height_m": 7.6,
+      "height_ft": 25,
       "kind": "sign",
-      "status": "spec"
+      "massing": "diamond sign on twin posts in the Boulevard median",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Las_Vegas_sign"
+      ],
+      "note": "Designer intended it as public domain; spec allows modelling it."
     },
     {
       "id": "fremont_canopy",
       "label": "Fremont Street canopy",
+      "lat": 36.1706,
+      "lon": -115.1446,
       "length_m": 419.1,
+      "length_ft": 1375,
       "height_m": 27.4,
+      "height_ft": 90,
       "width_m": 27.4,
+      "width_ft": 90,
       "kind": "canopy",
+      "massing": "barrel vault on columns",
       "extent": "Main St to 4th St",
-      "status": "spec"
+      "status": "partly_verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Fremont_Street_Experience"
+      ],
+      "note": "Length and peak height verified; width (~90 ft) is the spec value, not stated in the source. Centre coordinate approximate: snap to the OSM Fremont St centreline between Main St and 4th St. Canopy content must be original generative only."
+    },
+    {
+      "id": "pyramid",
+      "label": "Luxor pyramid",
+      "lat": 36.0956,
+      "lon": -115.1758,
+      "height_m": 106.7,
+      "height_ft": 350,
+      "kind": "pyramid",
+      "massing": "square pyramid, glass; beam of light at apex",
+      "status": "verified",
+      "sources": [
+        "https://www.skyscrapercenter.com/building/luxor-pyramid/13708",
+        "https://en.wikipedia.org/wiki/Luxor_Las_Vegas"
+      ],
+      "note": "CTBUH gives 106.7 m (350 ft); Wikipedia gives 357 ft (109 m), 2.1% apart. Using CTBUH. Sphinx (32 m) = low-detail silhouette only."
+    },
+    {
+      "id": "lattice_tower_replica",
+      "label": "Eiffel Tower replica at Paris Las Vegas",
+      "lat": 36.112467,
+      "lon": -115.172286,
+      "height_m": 165.0,
+      "height_ft": 540,
+      "kind": "lattice_tower",
+      "massing": "half-scale four-leg lattice, procedural",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "fontainebleau",
+      "label": "Fontainebleau Las Vegas",
+      "lat": 36.137769,
+      "lon": -115.159422,
+      "height_m": 224.0,
+      "height_ft": 735,
+      "floors": 67,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "resorts_world",
+      "label": "Resorts World Las Vegas",
+      "lat": 36.133353,
+      "lon": -115.166008,
+      "height_m": 205.0,
+      "height_ft": 673,
+      "floors": 59,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "palazzo",
+      "label": "The Palazzo",
+      "lat": 36.124081,
+      "lon": -115.167875,
+      "height_m": 196.0,
+      "height_ft": 642,
+      "floors": 53,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "encore",
+      "label": "Encore",
+      "lat": 36.129556,
+      "lon": -115.1647,
+      "height_m": 192.0,
+      "height_ft": 631,
+      "floors": 49,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "trump_tower",
+      "label": "Trump International Hotel & Tower",
+      "lat": 36.129711,
+      "lon": -115.172575,
+      "height_m": 190.0,
+      "height_ft": 622,
+      "floors": 57,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "wynn",
+      "label": "Wynn",
+      "lat": 36.126453,
+      "lon": -115.165708,
+      "height_m": 187.0,
+      "height_ft": 614,
+      "floors": 45,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "cosmopolitan",
+      "label": "The Cosmopolitan (twin towers)",
+      "lat": 36.109847,
+      "lon": -115.173925,
+      "height_m": 184.0,
+      "height_ft": 610,
+      "floors": 52,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "aria",
+      "label": "Aria Resort & Casino",
+      "lat": 36.107819,
+      "lon": -115.177058,
+      "height_m": 183.0,
+      "height_ft": 600,
+      "floors": 48,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "vdara",
+      "label": "Vdara",
+      "lat": 36.10945,
+      "lon": -115.177961,
+      "height_m": 174.0,
+      "height_ft": 570,
+      "floors": 54,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "waldorf_astoria",
+      "label": "Waldorf Astoria Las Vegas",
+      "lat": 36.1062,
+      "lon": -115.174397,
+      "height_m": 171.0,
+      "height_ft": 560,
+      "floors": 46,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "new_york_new_york",
+      "label": "New York-New York (tallest tower)",
+      "lat": 36.102239,
+      "lon": -115.174314,
+      "height_m": 161.0,
+      "height_ft": 529,
+      "floors": 44,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ],
+      "note": "Skyline-replica massing incl. statue = low-detail silhouette only."
+    },
+    {
+      "id": "bellagio",
+      "label": "Bellagio",
+      "lat": 36.1131,
+      "lon": -115.176533,
+      "height_m": 155.0,
+      "height_ft": 508,
+      "floors": 35,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "mandalay_bay",
+      "label": "Mandalay Bay",
+      "lat": 36.0918,
+      "lon": -115.174783,
+      "height_m": 146.0,
+      "height_ft": 480,
+      "floors": 43,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
+    },
+    {
+      "id": "circa",
+      "label": "Circa Resort & Casino",
+      "lat": 36.171667,
+      "lon": -115.145556,
+      "height_m": 146.0,
+      "height_ft": 480,
+      "floors": 35,
+      "kind": "resort_tower",
+      "massing": "osm_footprint_extrude",
+      "status": "verified",
+      "sources": [
+        "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
+      ]
     }
   ],
   "terrain": {
     "valley_floor_m": 620,
+    "strip_floor_m_dem": [
+      621,
+      663
+    ],
     "mount_charleston_m": 3632,
-    "mount_charleston_label": "Mount Charleston"
+    "mount_charleston_label": "Mount Charleston",
+    "mount_charleston_lat": 36.2716,
+    "mount_charleston_lon": -115.6956,
+    "mount_charleston_dem_m": 3627.0,
+    "sources": [
+      "USGS 3DEP 1 arc-second (data/dem/ring_30m.tif)"
+    ]
   }
 }

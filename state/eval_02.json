@@ -1,0 +1,65 @@
+{
+  "loop": 2,
+  "score": 13,
+  "subscores": {
+    "geo": 2,
+    "day": 0,
+    "night": 0,
+    "web": 0,
+    "code": 11
+  },
+  "gates": {
+    "G1": {
+      "pass": true,
+      "note": "build 1 tile 0.28 s + pip-bpy 5.3.1 preview of 3 cameras, rc=0, errors []."
+    },
+    "G2": {
+      "pass": true,
+      "note": "PROVISIONAL static mode (no Chromium): 1 tile validates, import-map pin 0.187.0. Runtime unverified."
+    },
+    "G3": {
+      "pass": true,
+      "note": "initial 2.303 MB, max tile 1.5 kB, 1 draw call, 2 tris (estimated)."
+    },
+    "G4": {
+      "pass": true,
+      "note": "Automated scan: 0 findings. A grep of web/, blender/, geo/ finds no brand names, logos, fonts or text geometry. landmarks.json labels are plain-text place names, and no renderer reads them. Previews show only a flat quad and the sky. Geodata: USGS 3DEP only (GeoTIFF tags give prd-tnm.s3 URLs). OSM is planned, nothing else. No photoreal tiles or imagery anywhere."
+    }
+  },
+  "acceptance": [
+    {
+      "check": "1. ref/brief.md exists, cites a source for every landmark height/coordinate it changes",
+      "pass": true,
+      "evidence": "Brief cites Wikipedia/CTBUH per landmark. The one coordinate change (Sphere, ~80 m from the spec anchor) is cited. The pyramid's 2.1% source conflict is documented. Terrain samples come from the cached DEM."
+    },
+    {
+      "check": "2. landmarks.json: height_m + non-empty sources for all; >=10 incl. pyramid + lattice replica; status not 'spec'",
+      "pass": true,
+      "evidence": "21 entries, all with height_m and >=1 source. Includes pyramid 106.7 m and lattice_tower_replica 165 m. Statuses: 20 verified, 1 partly_verified (canopy width = spec value, flagged)."
+    },
+    {
+      "check": "3. aoi.json >=40 hero 500 m tiles over the 1 km corridor buffer (sign->Fremont + Sphere/wheel), 1 km context tiles for the 3 km buffer, deterministic ids",
+      "pass": true,
+      "evidence": "133 hero + 92 context tiles. Hero union leaves 0.12 m2 of the hero buffer uncovered (polygon approximation), context 0 m2. The 1 km disc at the sign and Fremont/Main and the 500 m discs at the Sphere/wheel are covered. build_grid run twice == stored grid_tiles. Caveat: the corridor polyline is hand-approximated (status approx)."
+    },
+    {
+      "check": "4. >=2 GeoTIFFs EPSG:32611 (hero ~10 m, ring ~30 m incl. Charleston), data/ <=60 MB, ring max within 3% of 3632, origin within 40 m of 620",
+      "pass": true,
+      "evidence": "hero_10m.tif 1022x1684 @10 m and ring_30m.tif 3043x2458 @30 m, both EPSG:32611, float32 deflate, nodata -9999. data/ = 6.3 MB. Ring max 3627.0 m at 36.2718,-115.6959 (-0.14%). Origin sample 640.75 m (+20.75). No nodata inside the 3 km context buffer."
+    },
+    {
+      "check": "5. G1-G4 pass; OSM status logged in BLOCKERS.md",
+      "pass": true,
+      "evidence": "metrics.json gates_automated_pass true, plus the evaluator's G4 visual check. BLOCKERS L2 logs the OSM 403s (overpass, geofabrik, api, planet, kumi mirror) with NEEDS-YOU -> ref/osm_fetch.md."
+    }
+  ],
+  "reasons": {
+    "geo": "2/25 (auto 4, -2). DEMs are cached and validated, and landmark heights are verified, but nothing is built from them. No terrain, no skyline (day_aerial.png shows one flat quad, no horizon band), no buildings (OSM blocked), no roads, landmark_err null. Auto gives the skyline's 4 points for files alone, so the evaluator credits half for validated inputs.",
+    "day": "0/15: day_aerial.png is unchanged vs best (mean |delta| 0.03). Centre quad is neutral grey (172,170,169), not desert tan (COLOR_0). Sky top is navy (87,112,141), with no haze or mountains.",
+    "night": "0/20: night_street.png lower half is black (1,1,3). night_high_aerial.png centre quad is black (0,0,1). No windows, neon, LED, trails or bloom.",
+    "web": "0/25: viewer unchanged. No streaming/LOD, tour, time-of-day, hotspots or panos.",
+    "code": "11/15 (auto 14, -3). Functions-only 3: new geo modules are function-only. Data-driven 2: new code reads aoi.json, but the main.js/rig_day hardcodes remain. Deterministic 3: grid ids verified stable. Parity 1: GLSL check is still string-only. README+ASSETS 2: ASSETS lists the DEM sources and the README quick start adds dem_fetch/aoi_grid, but the README geo layout row is stale and eval still rewrites tracked previews/latest."
+  },
+  "top_penalty": "Viewer has no tour playback or time-of-day control (8 pts, M, ratio 4.0); next: landmark massing from the now-verified landmarks.json (7 pts, M, 3.5, no longer blocked)",
+  "notes": "Previews latest == best within 1 LSB (geometry unchanged, as expected). S fixes #9 COLOR_0 and #10 sun azimuth (suggested in STATE next_hint) not done. OSM blocked: needs the user to fetch the 2 extracts (ref/osm_fetch.md). New files are untracked (geo/aoi_grid.py, geo/dem_fetch.py, ref/, data/dem/*.tif, state/loop_02.md) and must be added at commit or a fresh clone loses the DEMs. Resort-tower coordinates/heights look plausible on spot checks but could not be re-verified offline."
+}

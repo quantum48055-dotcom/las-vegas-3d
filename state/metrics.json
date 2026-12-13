@@ -1,37 +1,37 @@
 {
-  "loop": 1,
+  "loop": 2,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 1,
       "rebuilt": 1,
-      "build_s": 0.33
+      "build_s": 0.28
     },
-    "build_s": 0.52,
+    "build_s": 0.46,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 1,
-          "render_s": 1.83,
+          "render_s": 0.74,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 1,
-          "render_s": 1.62,
+          "render_s": 0.61,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 1,
-          "render_s": 1.33,
+          "render_s": 0.43,
           "path": "state/previews/latest/night_high_aerial.png"
         }
       ]
     },
-    "preview_s": 5.57,
+    "preview_s": 2.46,
     "errors": []
   },
   "G2": {
@@ -75,7 +75,7 @@
     "glsl_missing_uniforms": [],
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.76
+    "secs": 0.57
   },
   "determinism": {
     "pass": true,
@@ -91,13 +91,13 @@
     "buildings": 0,
     "coverage_pct": null,
     "landmark_err_pct": null,
-    "dem_files": 0
+    "dem_files": 2
   },
   "auto_subscores": {
-    "geo_fidelity": 0.0,
+    "geo_fidelity": 4.0,
     "code_health": 14.0
   },
   "gates_automated_pass": true,
   "tiles": 1,
-  "eval_s": 8.0
+  "eval_s": 4.4
 }

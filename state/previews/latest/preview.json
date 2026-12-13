@@ -4,19 +4,19 @@
     {
       "camera": "day_aerial",
       "objects": 1,
-      "render_s": 1.79,
+      "render_s": 0.74,
       "path": "state/previews/latest/day_aerial.png"
     },
     {
       "camera": "night_street",
       "objects": 1,
-      "render_s": 1.64,
+      "render_s": 0.61,
       "path": "state/previews/latest/night_street.png"
     },
     {
       "camera": "night_high_aerial",
       "objects": 1,
-      "render_s": 1.37,
+      "render_s": 0.43,
       "path": "state/previews/latest/night_high_aerial.png"
     }
   ]
