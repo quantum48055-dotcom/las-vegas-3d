@@ -1,16 +1,14 @@
 {
-  "loop": 3,
-  "lock": {
-    "loop": 3,
-    "at": "2026-12-13T01:45:43Z"
-  },
-  "last_kept": 13,
-  "best": 13,
+  "loop": 4,
+  "lock": null,
+  "last_kept": 17,
+  "best": 17,
   "kept_commits": {
     "loop-01": "2019255",
-    "loop-02": "fabbd2f"
+    "loop-02": "fabbd2f",
+    "loop-03": "7fe400f"
   },
-  "next_hint": "Loop 3 P0 walking skeleton: the tower's tile (contains landmarks strat_tower) extruded as landmark massing from data/landmarks.json + DEM terrain patch from data/dem/hero_10m.tif -> GLB -> viewer + Blender preview -> scored; NEEDS-YOU skeleton screenshot. Cheap S fixes: COLOR_0 albedo (#9), sun azimuth (#10). OSM still blocked unless data/osm/raw/*.osm.json.gz appear (ref/osm_fetch.md); do not retry OSM hosts.",
-  "best_loop": 2,
+  "next_hint": "Loop 4 P1 geo base: DEM terrain ring + mountain skyline (ring_30m.tif as low-res far terrain tiles around the hero block; fixes the below-horizon void, PENALTIES #2). Cheap S items next: preview_checks must fail when manifest lists no landmarks; night moon direction mismatch. OSM still absent unless data/osm/raw/*.osm.json.gz appear (ref/osm_fetch.md); do not retry OSM hosts.",
+  "best_loop": 3,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
