@@ -100,7 +100,7 @@ def gate_g2(manifest):
                                  env={**os.environ, "NODE_PATH": os.path.join(TOOLS, "node_modules")})
         probe = tagged_json(out, "PROBE_JSON")
         # Loop 12: tiles stream by view, so the start view's wanted set must be resident (not every tile).
-        ok = rc == 0 and probe is not None and not probe.get("errors") and probe["tilesLoaded"] >= probe["tilesWanted"]
+        ok = rc == 0 and probe is not None and not probe.get("errors") and probe.get("wantedMissing", 1) == 0
         return {"pass": ok, "mode": "playwright", "probe": probe, "stderr": err[-500:]}
     # Static fallback: every tile referenced exists and parses, main.js parses, import map pinned and resolvable.
     issues = []

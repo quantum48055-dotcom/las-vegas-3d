@@ -436,6 +436,7 @@ function streamUpdate() {
   const byId = Object.fromEntries(manifest.tiles.map((t) => [t.id, t]));
   const pending = step.load.map((id) => loadTile(byId[id]));
   metrics.tilesWanted = step.wanted;
+  metrics.wantedMissing = step.wantedIds.filter((id) => !(id in streamState.resident) && !(id in streamState.failed)).length;
   metrics.tilesLoaded = Object.keys(streamState.resident).length;
   metrics.tilesStreamed = everLoaded.size;
   const hud = document.getElementById('hud');
@@ -449,8 +450,7 @@ async function settleTiles() {
   metrics.tilesTotal = manifest.tiles.length;
   for (let i = 0; i <= manifest.tiles.length; i += 1) {
     await streamUpdate();
-    const want = metrics.tilesWanted;
-    if (Object.keys(streamState.inflight).length === 0 && metrics.tilesLoaded + Object.keys(streamState.failed).length >= want) break;
+    if (Object.keys(streamState.inflight).length === 0 && metrics.wantedMissing === 0) break;  // #44: by id, not count
   }
 }
 

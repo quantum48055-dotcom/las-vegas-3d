@@ -78,7 +78,7 @@ export function streamStep(state, tiles, views, params, now) {
   let over = evictableCount - params.max_resident;
   while (over > 0 && keep.length) { unload.push(keep.shift()); over -= 1; }
   for (const id of load) state.inflight[id] = 1;
-  return { load, unload, wanted: Object.keys(want).length };
+  return { load, unload, wanted: Object.keys(want).length, wantedIds: Object.keys(want) };
 }
 
 export function markLoaded(state, id, now) { delete state.inflight[id]; state.resident[id] = now; }
