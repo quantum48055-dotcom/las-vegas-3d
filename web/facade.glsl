@@ -6,17 +6,22 @@ uniform float uWinW;      // window_w_m
 uniform float uWinH;      // window_h_m
 uniform float uSill;      // sill_m
 uniform float uHashKu;    // hash_ku
-uniform float uHashKv;    // hash_kv
+uniform float uHashSeed;  // hash_seed
 uniform float uHashK2;    // hash_k2
+uniform float uCoolShare; // cool_share
 
-// Sine-free hash so GPU, Cycles and numpy agree: p = fract(cu*ku + cv*kv + seed); h = fract(p*(p+k2)).
+// 2-D sine-free hash (loop 10) so GPU, Cycles and numpy agree (data/facade.json _hash):
+// a = fract(pu*k), b = fract(pv*k); d = a*(b+k2) + b*(a+k2) + a*(a+k2); h = fract((a+b+2d)*(a+d)).
 float lv_hash(vec2 cell, float seed) {
-  float q = fract(cell.x * uHashKu + cell.y * uHashKv + seed);
-  return fract(q * (q + uHashK2));
+  vec2 pc = cell + seed * uHashSeed;
+  float a = fract(pc.x * uHashKu);
+  float b = fract(pc.y * uHashKu);
+  float d = a * (b + uHashK2) + b * (a + uHashK2) + a * (a + uHashK2);
+  return fract((a + b + 2.0 * d) * (a + d));
 }
 
-// uvm: facade UV in metres (TEXCOORD_0); seed: COLOR_0.r. Returns (window, lit).
-vec2 lv_facade(vec2 uvm, float seed, float occupancy) {
+// uvm: facade UV in metres (TEXCOORD_0); seed: COLOR_0.r. Returns (window, lit, cool).
+vec3 lv_facade(vec2 uvm, float seed, float occupancy) {
   vec2 cellSize = vec2(uBayW, uFloorH);
   vec2 local = fract(uvm / cellSize) * cellSize;
   float halfGap = (uBayW - uWinW) * 0.5;
@@ -24,6 +29,8 @@ vec2 lv_facade(vec2 uvm, float seed, float occupancy) {
   float inV = step(uSill, local.y) * step(local.y, uSill + uWinH);
   float win = inU * inV;
   vec2 cell = floor(uvm / cellSize);
-  float lit = win * step(lv_hash(cell, seed), occupancy);
-  return vec2(win, lit);
+  float h = lv_hash(cell, seed);
+  float lit = win * step(h, occupancy);
+  float cool = lit * step(h, occupancy * uCoolShare);
+  return vec3(win, lit, cool);
 }

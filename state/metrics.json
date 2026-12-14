@@ -1,49 +1,49 @@
 {
-  "loop": null,
+  "loop": 10,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 9,
       "rebuilt": 9,
-      "build_s": 5.75
+      "build_s": 3.02
     },
-    "build_s": 6.22,
+    "build_s": 3.23,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 21,
-          "render_s": 11.03,
+          "render_s": 4.72,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 14,
-          "render_s": 5.49,
+          "render_s": 2.11,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 21,
-          "render_s": 11.43,
+          "render_s": 5.58,
           "path": "state/previews/latest/night_high_aerial.png"
         },
         {
           "camera": "west_skyline",
           "objects": 11,
-          "render_s": 7.89,
+          "render_s": 3.61,
           "path": "state/previews/latest/west_skyline.png"
         },
         {
           "camera": "strip_south",
           "objects": 23,
-          "render_s": 7.45,
+          "render_s": 4.25,
           "path": "state/previews/latest/strip_south.png"
         }
       ]
     },
-    "preview_s": 49.85,
+    "preview_s": 23.28,
     "errors": []
   },
   "G2": {
@@ -55,7 +55,7 @@
   },
   "G3": {
     "pass": true,
-    "initial_mb": 5.467,
+    "initial_mb": 5.471,
     "three_lib_mb": 2.334,
     "max_tile_mb": 1.5933,
     "draw_calls": 24,
@@ -79,15 +79,28 @@
       "pixels": 16800,
       "window_mismatch": 0.0,
       "lit_mismatch": 0.0,
+      "cool_mismatch": 0.0,
+      "occupancy": 0.45,
+      "lit_share_ref": 0.4505,
+      "cool_share_ref": 0.1127,
+      "occupancy_ok": true,
+      "neighbour_corr_max": 0.0034,
       "window_frac": 0.429,
-      "lit_frac": 0.201,
+      "lit_frac": 0.231,
       "pass": true
     },
     "glsl_structural": true,
     "glsl_missing_uniforms": [],
+    "glsl_compile": {
+      "pass": true,
+      "spirv_words": 1445,
+      "injected_lines": 2
+    },
+    "glsl_broken_self_test_fails": true,
+    "main_js_wired": true,
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.86
+    "secs": 0.63
   },
   "carpet_parity": {
     "blender_numeric": {
@@ -148,11 +161,11 @@
     "glsl_broken_self_test_fails": true,
     "main_js_wired": true,
     "pass": true,
-    "secs": 4.39
+    "secs": 3.0
   },
   "determinism": {
     "pass": true,
-    "digest": "a02ead58b9baad8b"
+    "digest": "2f39ef29600cce62"
   },
   "functions_only": {
     "pass": true,
@@ -272,5 +285,5 @@
   },
   "gates_automated_pass": true,
   "tiles": 9,
-  "eval_s": 74.0
+  "eval_s": 38.2
 }

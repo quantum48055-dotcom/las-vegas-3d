@@ -26,7 +26,9 @@
         0.75
       ],
       "carpet_emission": 0.0,
-      "hemi_strength": 0.6
+      "hemi_strength": 0.6,
+      "window_occupancy": 0.0,
+      "window_emission": 0.0
     },
     "golden": {
       "sun_elevation": 6,
@@ -53,7 +55,9 @@
         0.6
       ],
       "carpet_emission": 0.15,
-      "hemi_strength": 0.45
+      "hemi_strength": 0.45,
+      "window_occupancy": 0.2,
+      "window_emission": 1.0
     },
     "night": {
       "sun_elevation": -20,
@@ -86,11 +90,13 @@
         0.035
       ],
       "carpet_emission": 1.0,
-      "hemi_strength": 0.03
+      "hemi_strength": 0.03,
+      "window_occupancy": 0.45,
+      "window_emission": 2.0
     }
   },
   "time_of_day": {
-    "_note": "Viewer slider (loop 8): t in [0,1]; web/tod.js blends the two neighbouring presets linearly (numbers, colours, haze, carpet emission) and lerps the key light from sun to moon. Exactly the preset at each stop. hemi_strength (loop 8): three.js hemisphere fill per preset (viewer only).",
+    "_note": "Viewer slider (loop 8): t in [0,1]; web/tod.js blends the two neighbouring presets linearly (numbers, colours, haze, carpet emission) and lerps the key light from sun to moon. Exactly the preset at each stop. hemi_strength (loop 8): three.js hemisphere fill per preset (viewer only). Loop 10: window_occupancy / window_emission per preset drive the LV_Facade window lights in both renderers.",
     "stops": [
       {
         "t": 0.0,

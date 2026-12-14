@@ -60,6 +60,44 @@ function applyCarpet(material) {
   material.needsUpdate = true;
 }
 
+// Window lights (loop 10): web/facade.glsl (the LV_Facade function, parity-tested against Blender) on every facade
+// part, i.e. a mesh whose COLOR_0 carries (seed, facade_type / 255) with facade_type > 0 and TEXCOORD_0 = facade UV
+// in metres. Occupancy + emission come from the blended lighting preset (window_occupancy / window_emission).
+const facadeUniforms = {
+  uWinOcc: { value: 0.0 }, uWinEmission: { value: 0.0 },
+  uWinWarm: { value: new THREE.Color() }, uWinCool: { value: new THREE.Color() },
+};
+let facadeGLSL = '';
+const FACADE_UNIFORMS = { bay_w_m: 'uBayW', floor_h_m: 'uFloorH', window_w_m: 'uWinW', window_h_m: 'uWinH', sill_m: 'uSill',
+  hash_ku: 'uHashKu', hash_seed: 'uHashSeed', hash_k2: 'uHashK2', cool_share: 'uCoolShare' };
+
+function isFacadeMesh(o) {
+  const c = o.geometry && o.geometry.attributes.color;
+  return Boolean(c && o.geometry.attributes.uv && c.itemSize >= 2 && c.count > 0 && c.getY(0) > 0.001);
+}
+
+function applyFacade(o) {
+  const g = o.geometry;
+  // Own attribute names so three.js never treats them as albedo colour or a texture UV.
+  g.setAttribute('lvFacadeUV', g.attributes.uv);
+  g.setAttribute('lvFacadeCol', g.attributes.color);
+  const material = o.material.clone();  // facade meshes only; other meshes keep the shared material
+  material.name = o.material.name + '__facade';
+  const fp = manifest.facade;
+  material.onBeforeCompile = (sh) => {
+    for (const [k, u] of Object.entries(FACADE_UNIFORMS)) sh.uniforms[u] = { value: fp[k] };
+    Object.assign(sh.uniforms, facadeUniforms);
+    sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nvarying vec2 vLvSeed;\n' +
+      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV;\nvLvSeed = lvFacadeCol.xy;');
+    sh.fragmentShader = 'varying vec2 vLvUV;\nvarying vec2 vLvSeed;\nuniform float uWinOcc;\nuniform float uWinEmission;\n' +
+      'uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\n' + facadeGLSL + '\n' +
+      sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
+        'vec3 lvF = lv_facade(vLvUV, vLvSeed.x, uWinOcc);\n' +
+        'totalEmissiveRadiance += step(0.001, vLvSeed.y) * uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);');
+  };
+  o.material = material;
+}
+
 // Gradient sky dome (loop 5): zenith -> haze_color at the horizon -> haze_color below it, so the
 // viewer never shows lower sky past the far terrain (matches blender/haze.py below_horizon_world).
 const skyUniforms = { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } };
@@ -111,6 +149,8 @@ function applyTime(t) {
   const L = blendLight(lightFor(presets[seg.a]), lightFor(presets[seg.b]), seg.w);
   applyHaze(p);
   carpetUniforms.uCarpetEmission.value = p.carpet_emission || 0.0;
+  facadeUniforms.uWinOcc.value = p.window_occupancy || 0.0;
+  facadeUniforms.uWinEmission.value = p.window_emission || 0.0;
   hemi.intensity = p.hemi_strength;
   sun.color = new THREE.Color(...L.color);
   sun.intensity = L.intensity;
@@ -219,7 +259,12 @@ async function loadTiles() {
   await Promise.all(manifest.tiles.map((t) => loader.loadAsync(t.url).then((g) => {
     g.scene.name = t.id;
     // COLOR_0 carries the facade seed/type (see geo/export.py), never albedo.
-    g.scene.traverse((o) => { if (o.isMesh && o.material) { o.material.vertexColors = false; applyCarpet(o.material); } });
+    g.scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      o.material.vertexColors = false;
+      applyCarpet(o.material);
+      if (isFacadeMesh(o)) applyFacade(o);
+    });
     scene.add(g.scene);
     metrics.tilesLoaded += 1;
   }).catch((e) => metrics.errors.push(`${t.id}: ${e.message || e}`))));
@@ -229,6 +274,9 @@ async function main() {
   const cfg = await (await fetch('config.json')).json();
   manifest = await (await fetch(cfg.manifest)).json();
   carpetGLSL = await (await fetch('carpet.glsl')).text();
+  facadeGLSL = await (await fetch('facade.glsl')).text();
+  facadeUniforms.uWinWarm.value.setRGB(...manifest.facade.window_warm);
+  facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
   await loadTiles();
   buildUI();
   setCamera(cfg.start_camera);

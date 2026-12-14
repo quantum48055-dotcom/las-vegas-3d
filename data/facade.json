@@ -1,14 +1,24 @@
 {
-  "_note": "Single source of truth for the facade window function. web/facade.glsl and blender/facade_nodes.py must match these (eval parity test).",
+  "_note": "Single source of truth for the facade window function. web/facade.glsl and blender/facade_nodes.py must match these (eval parity test). Loop 10: occupancy and emission per lighting preset (data/lighting.json window_occupancy / window_emission); a lit window whose hash h < occupancy*cool_share takes window_cool, else window_warm.",
   "window_w_m": 1.8,
   "window_h_m": 2.2,
   "bay_w_m": 3.0,
   "floor_h_m": 3.5,
   "sill_m": 0.6,
-  "occupancy_day": 0.0,
-  "occupancy_night": 0.45,
   "hash_ku": 0.1031,
   "hash_kv": 0.11369,
   "hash_k2": 33.33,
-  "_hash": "p = fract(cu*hash_ku + cv*hash_kv + seed); h = fract(p*(p+hash_k2)); sine-free so CPU/GPU/Cycles agree"
+  "_hash": "Window hash (loop 10, 2-D, sine-free): pc = cell + seed*hash_seed; a = fract(pc.u*hash_ku), b = fract(pc.v*hash_ku); d = a*(b+hash_k2) + b*(a+hash_k2) + a*(a+hash_k2); h = fract((a+b+2d)*(a+d)). Replaces the loop-1 1-D hash fract(q*(q+k2)) of q = cu*ku+cv*kv+seed, which lit windows in diagonal stripes. hash_kv is used only by the carpet.",
+  "cool_share": 0.25,
+  "window_warm": [
+    1.0,
+    0.7,
+    0.4
+  ],
+  "window_cool": [
+    0.75,
+    0.85,
+    1.0
+  ],
+  "hash_seed": 97.0
 }
