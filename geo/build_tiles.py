@@ -154,6 +154,8 @@ def build_all(force=False):
                                      if tile["kind"] == "ring" else {})})
     manifest["landmarks"] = landmark_report(manifest["tiles"])
     manifest["landmark_err_pct"] = max((x["err_pct"] for x in manifest["landmarks"]), default=None)
+    from geo.hotspots import build_hotspots
+    manifest["hotspots"] = build_hotspots(manifest["landmarks"])
     with open(os.path.join(OUT_DIR, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
     with open(CACHE, "w") as f:

@@ -1,5 +1,5 @@
 {
-  "_note": "Camera splines (local metres, scene axes). Loop 3: placeholder orbit around the STRAT; P5 replaces it with the night flyover. Loop 8: look_at (scene metres, the STRAT mid-height), duration_s per lap and time_of_day (slider t the tour plays at) drive the viewer's tour playback (web/tod.js tourPoint, uniform closed Catmull-Rom).",
+  "_note": "Camera splines (local metres, scene axes). Loop 3: placeholder orbit around the STRAT; P5 replaces it with the night flyover. Loop 8: look_at (scene metres, the STRAT mid-height), duration_s per lap and time_of_day (slider t the tour plays at) drive the viewer's tour playback (web/tod.js tourPoint, uniform closed Catmull-Rom). Loop 11: highlight_m (horizontal metres) lights the nearest hotspot marker while the tour plays.",
   "tour": {
     "id": "strat_orbit",
     "points": [
@@ -31,6 +31,7 @@
       -3102.4
     ],
     "duration_s": 60,
-    "time_of_day": 1.0
+    "time_of_day": 1.0,
+    "highlight_m": 900
   }
 }

@@ -1,0 +1,11 @@
+{
+  "_note": "Loop 11: viewer hotspot cards (P5) for the built landmarks. Labels come from data/landmarks.json (plain-text place names, spec allows them in hotspot labels); blurbs are original one-line text, facts only, no brand wording. Fly-to view per hotspot, computed by geo/hotspots.py: the camera sits azimuth_deg (compass, from the landmark toward the camera) at the horizontal distance where the landmark height fills `fill` of the vertical frame at fov_deg, cam_frac x height above the landmark base, aimed at target_frac x height. anchor_m: marker height above the measured top. pano: config.json panos key (P6 renders the Cycles equirect; empty until then).",
+  "defaults": {"fov_deg": 50, "fill": 0.55, "cam_frac": 0.35, "target_frac": 0.45, "anchor_m": 12.0, "preset": null},
+  "hotspots": [
+    {"id": "strat_tower", "azimuth_deg": 215, "fill": 0.6, "blurb": "Observation tower north of the Strip; the pod at about 255 to 290 m holds the observation levels.", "pano": "strat_deck"},
+    {"id": "sphere", "azimuth_deg": 150, "fill": 0.45, "blurb": "Spherical venue whose outer shell is covered in LED pucks; the viewer shows original generative content only.", "pano": "sphere_plaza"},
+    {"id": "high_roller", "azimuth_deg": 95, "fill": 0.55, "blurb": "Observation wheel with 28 cabins on one rim, east of the Strip behind a pedestrian promenade.", "pano": null},
+    {"id": "lattice_tower_replica", "azimuth_deg": 80, "fill": 0.6, "blurb": "Half-scale lattice tower replica on the east side of the Boulevard, with decks at about 29 m and 58 m.", "pano": null},
+    {"id": "pyramid", "azimuth_deg": 40, "fill": 0.5, "blurb": "Square glass pyramid at the south end of the Strip; the apex light beam arrives with the night pass.", "pano": null}
+  ]
+}
