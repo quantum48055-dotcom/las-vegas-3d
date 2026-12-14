@@ -99,7 +99,8 @@ def gate_g2(manifest):
         rc, out, err, secs = run(["node", "eval/probe.js", chrome], timeout=300,
                                  env={**os.environ, "NODE_PATH": os.path.join(TOOLS, "node_modules")})
         probe = tagged_json(out, "PROBE_JSON")
-        ok = rc == 0 and probe is not None and not probe.get("errors") and probe["tilesLoaded"] == probe["tilesTotal"]
+        # Loop 12: tiles stream by view, so the start view's wanted set must be resident (not every tile).
+        ok = rc == 0 and probe is not None and not probe.get("errors") and probe.get("wantedMissing", 1) == 0
         return {"pass": ok, "mode": "playwright", "probe": probe, "stderr": err[-500:]}
     # Static fallback: every tile referenced exists and parses, main.js parses, import map pinned and resolvable.
     issues = []
@@ -142,7 +143,8 @@ def gate_g2(manifest):
 
 def gate_g3(manifest, g2):
     web = os.path.join(ROOT, "web")
-    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "config.json", "facade.glsl", "carpet.glsl"))
+    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "hotspots.js", "stream.js",
+                                                                  "config.json", "facade.glsl", "carpet.glsl"))
     shell += os.path.getsize(os.path.join(web, "tiles", "manifest.json"))
     three_dir = os.path.join(TOOLS, "node_modules", "three")
     lib = 0
@@ -150,7 +152,11 @@ def gate_g3(manifest, g2):
                 "examples/jsm/utils/BufferGeometryUtils.js", "examples/jsm/controls/OrbitControls.js"):
         p = os.path.join(three_dir, rel)
         lib += os.path.getsize(p) if os.path.exists(p) else 0
-    tiles_bytes = sum(t["bytes"] for t in manifest["tiles"])  # Loop 1 viewer loads every tile at start
+    # Loop 12 (#7): the viewer streams tiles by view; the initial load is the start camera's wanted set
+    # (eval/stream_check.mjs runs web/stream.js on the built manifest). Falls back to every tile.
+    sc = stream_check()
+    all_bytes = sum(t["bytes"] for t in manifest["tiles"])
+    tiles_bytes = sc["start_tiles_mb"] * 1e6 if sc.get("start_tiles_mb") is not None else all_bytes
     max_tile = max((t["bytes"] for t in manifest["tiles"]), default=0)
     probe = g2.get("probe") or {}
     calls = probe.get("calls", sum(t["primitives"] for t in manifest["tiles"]))
@@ -158,9 +164,63 @@ def gate_g3(manifest, g2):
     initial_mb = (shell + lib + tiles_bytes) / 1e6
     ok = initial_mb <= BUDGET["initial_mb"] and max_tile / 1e6 <= BUDGET["tile_mb"] and \
         calls <= BUDGET["draw_calls"] and tris <= BUDGET["tris"]
-    return {"pass": ok, "initial_mb": round(initial_mb, 3), "three_lib_mb": round(lib / 1e6, 3),
+    return {"pass": ok, "initial_mb": round(initial_mb, 3), "initial_mb_all_tiles": round((shell + lib + all_bytes) / 1e6, 3),
+            "three_lib_mb": round(lib / 1e6, 3),
             "max_tile_mb": round(max_tile / 1e6, 4), "draw_calls": calls, "tris": tris,
             "measured": "probe" if probe else "estimated from GLB primitives", "budget": BUDGET}
+
+
+def stream_check():
+    """Tile streaming (loop 12, #7): web/stream.js run in Node against the built manifest (start sets per camera
+    and fly-to view vs projected visibility, tour simulation with pop-in, LRU stress, determinism, wiring)."""
+    node = shutil.which("node") or "node"
+    rc, out, err, secs = run([node, os.path.join(ROOT, "eval", "stream_check.mjs")], timeout=120)
+    return tagged_json(out, "STREAM_JSON") or {"pass": False, "error": err[-300:]}
+
+
+def flat_facade_check():
+    """Loop 12 (#40): flat facade parts (segments <= 8, e.g. the pyramid) carry planar u per face. Built through
+    geo/landmarks.py: per triangle the in-plane gradient of u must be horizontal (no vertical component, so window
+    columns stay vertical in the face), and each face's base edge spans a whole number of bays."""
+    sys.path.insert(0, ROOT)
+    import numpy as np
+    from geo.landmarks import landmark_meshes
+    from collections import defaultdict
+    bay = json.load(open(os.path.join(ROOT, "data", "facade.json")))["bay_w_m"]
+    rows = []
+    for lm in json.load(open(os.path.join(ROOT, "data", "landmarks.json")))["landmarks"]:
+        if "profile" not in lm or int(lm.get("segments", 48)) > 8:
+            continue
+        parts = {k for k, v in lm["parts"].items() if v.get("facade_type") is not None}
+        if not parts:
+            continue
+        meshes, _ = landmark_meshes(lm, defaultdict(int), 0.5)
+        for name, prims in meshes:
+            if name.split("__")[-1] not in parts:
+                continue
+            p = prims[0]
+            tri = p["positions"][p["indices"]].reshape(-1, 3, 3).astype(float)
+            u = p["uvs"][p["indices"], 0].reshape(-1, 3).astype(float)
+            e1, e2 = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+            du1, du2 = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]
+            # gradient of u in the triangle plane: g = a e1 + b e2 with g.e1 = du1, g.e2 = du2
+            g11, g12, g22 = (e1 * e1).sum(1), (e1 * e2).sum(1), (e2 * e2).sum(1)
+            det = g11 * g22 - g12 * g12
+            a = (du1 * g22 - du2 * g12) / det
+            b = (du2 * g11 - du1 * g12) / det
+            g = a[:, None] * e1 + b[:, None] * e2
+            vert = np.abs(g[:, 1]) / np.maximum(np.linalg.norm(g, axis=1), 1e-9)
+            base = tri[:, :, 1].min() + 1e-3
+            spans = []
+            for k in range(len(tri)):
+                at_base = tri[k, :, 1] <= base
+                if at_base.sum() == 2:
+                    spans.append(abs(u[k][at_base][0] - u[k][at_base][1]))
+            whole = [abs(s / bay - round(s / bay)) < 1e-3 for s in spans]
+            rows.append({"part": name, "triangles": int(len(tri)), "max_vertical_grad": round(float(vert.max()), 6),
+                         "face_spans_m": [round(s, 2) for s in spans], "whole_bays": all(whole),
+                         "pass": bool(vert.max() < 1e-3 and all(whole) and spans)})
+    return {"pass": bool(rows) and all(r["pass"] for r in rows), "parts": rows}
 
 
 def repo_files():
@@ -557,6 +617,8 @@ def main():
     m["preview_checks"] = preview_checks(manifest)
     m["viewer_controls"] = viewer_controls()
     m["hotspots"] = hotspot_check()
+    m["streaming"] = stream_check()
+    m["flat_facade_u"] = flat_facade_check()
     m["auto_subscores"] = auto_scores(m)
     m["gates_automated_pass"] = all([m["G1"]["pass"], m["G2"]["pass"], m["G3"]["pass"], m["G4"]["pass_automated"]])
     m["tiles"] = len(manifest["tiles"])
@@ -567,6 +629,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
+                      "streaming": m["streaming"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

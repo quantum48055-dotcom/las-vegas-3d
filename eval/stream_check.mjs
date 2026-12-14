@@ -1,0 +1,124 @@
+// Streaming check (loop 12, #7): runs web/stream.js in Node against web/tiles/manifest.json (build output).
+// Ground truth for "the tile is on screen" comes from web/hotspots.js projectPoint (a separate code path): a hero
+// tile counts as visible when any bbox corner (or the footprint centre at bbox mid-height) projects inside the
+// 640x360 frame in front of the camera and the tile is within load_m. Prints STREAM_JSON {...}.
+//  1 start sets: every camera in cameras.json and every hotspot fly-to view wants each visible tile; ring wanted.
+//  2 tour: 60 s lap at 30 fps, streamStep every update_s with the lookahead view, loads finish after a latency from
+//    the tile's bytes (0.15 s + bytes / 4 MB/s), max_inflight; pop-in = visible tile frames not yet resident.
+//  3 LRU stress: same tour, then every camera and fly-to view in turn, with max_resident 2: evictable residents
+//    never exceed max(cap, wanted), evictions happen, no reload within 1 s of an unload; second run identical.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const S = await import(pathToFileURL(join(ROOT, 'web', 'stream.js')).href);
+const { projectPoint, toScreen } = await import(pathToFileURL(join(ROOT, 'web', 'hotspots.js')).href);
+const { tourPoint } = await import(pathToFileURL(join(ROOT, 'web', 'tod.js')).href);
+const manifest = JSON.parse(readFileSync(join(ROOT, 'web', 'tiles', 'manifest.json'), 'utf8'));
+const js = readFileSync(join(ROOT, 'web', 'main.js'), 'utf8');
+const P = manifest.streaming;
+const tiles = manifest.tiles;
+const byId = Object.fromEntries(tiles.map((t) => [t.id, t]));
+const W = 640, H = 360, aspect = W / H;
+const always = (t) => P.always_kinds.includes(t.kind);
+
+function visibleTiles(view) {
+  const out = [];
+  for (const t of tiles) {
+    if (always(t)) continue;
+    const b = S.tileBox(t);
+    if (S.boxDistance(b, view.pos) > P.load_m) continue;
+    const pts = [];
+    for (const x of [b[0][0], b[1][0]]) for (const y of [b[0][1], b[1][1]]) for (const z of [b[0][2], b[1][2]]) pts.push([x, y, z]);
+    pts.push([(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2]);
+    if (pts.some((p) => toScreen(projectPoint(view, aspect, p), W, H).inside)) out.push(t.id);
+  }
+  return out;
+}
+
+// 1 start sets
+const views = [
+  ...manifest.cameras.cameras.map((c) => ({ id: 'camera:' + c.id, pos: c.pos, target: c.target, fov_deg: c.fov_deg, aspect })),
+  ...(manifest.hotspots || []).map((h) => ({ id: 'flyto:' + h.id, pos: h.view.pos, target: h.view.target, fov_deg: h.view.fov_deg, aspect })),
+];
+const startRows = views.map((v) => {
+  const want = S.wantedTiles(tiles, [v], P);
+  const vis = visibleTiles(v);
+  const missing = vis.filter((id) => !(id in want));
+  const extra = Object.keys(want).filter((id) => !always(byId[id]) && !vis.includes(id));
+  const bytes = Object.keys(want).reduce((s, id) => s + byId[id].bytes, 0);
+  const ringOk = tiles.filter(always).every((t) => t.id in want);
+  return { view: v.id, wanted: Object.keys(want).length, visible: vis.length, missing, extra_conservative: extra.length,
+    mb: +(bytes / 1e6).toFixed(3), pass: missing.length === 0 && ringOk };
+});
+const allBytes = tiles.reduce((s, t) => s + t.bytes, 0);
+
+// 2 + 3 simulation
+function simulate(params, extraViews = []) {
+  const st = S.newStreamState();
+  const pending = [];  // [finish_s, id]
+  const lastUnload = {};
+  const log = { frames: 0, visFrames: 0, popFrames: 0, loads: 0, unloads: 0, thrash: 0, maxEvictable: 0, capViolations: 0, seen: new Set(), visSeen: new Set() };
+  const fps = 30, dur = manifest.tour.duration_s;
+  let acc = params.update_s;
+  const seq = [];
+  for (let f = 0; f < dur * fps; f += 1) seq.push({ kind: 'tour', u: f / (dur * fps) });
+  for (const v of extraViews) for (let f = 0; f < 3 * fps; f += 1) seq.push({ kind: 'view', v });
+  seq.forEach((s, f) => {
+    const now = f / fps;
+    let view, views2;
+    if (s.kind === 'tour') {
+      const pos = tourPoint(manifest.tour.points, manifest.tour.closed, s.u);
+      view = { pos, target: manifest.tour.look_at, fov_deg: 50, aspect };
+      const ahead = tourPoint(manifest.tour.points, manifest.tour.closed, (s.u + params.lookahead_s / dur) % 1);
+      views2 = [view, { pos: ahead, target: manifest.tour.look_at, fov_deg: 50, aspect }];
+    } else { view = s.v; views2 = [s.v]; }
+    for (let i = pending.length - 1; i >= 0; i -= 1) {
+      if (pending[i][0] <= now) { S.markLoaded(st, pending[i][1], now); log.seen.add(pending[i][1]); pending.splice(i, 1); }
+    }
+    acc += 1 / fps;
+    if (acc >= params.update_s) {
+      acc = 0;
+      const step = S.streamStep(st, tiles, views2, params, now);
+      for (const id of step.unload) { S.markUnloaded(st, id); lastUnload[id] = now; log.unloads += 1; }
+      for (const id of step.load) {
+        if (lastUnload[id] !== undefined && now - lastUnload[id] < 1) log.thrash += 1;
+        pending.push([now + 0.15 + byId[id].bytes / 4e6, id]); log.loads += 1;
+      }
+      const evictable = Object.keys(st.resident).filter((id) => !always(byId[id])).length;
+      log.maxEvictable = Math.max(log.maxEvictable, evictable);
+      const wantedEvictable = Object.keys(S.wantedTiles(tiles, views2, params)).filter((id) => !always(byId[id])).length;
+      if (evictable > Math.max(params.max_resident, wantedEvictable)) log.capViolations += 1;
+    }
+    const vis = visibleTiles(view);
+    vis.forEach((id) => log.visSeen.add(id));
+    log.frames += 1; log.visFrames += vis.length;
+    log.popFrames += vis.filter((id) => !(id in st.resident)).length;
+  });
+  return { ...log, seen: [...log.seen].sort(), visSeen: [...log.visSeen].sort() };
+}
+
+const tour = simulate(P);
+const tourPop = tour.visFrames ? tour.popFrames / tour.visFrames : 0;
+const tourOk = tour.visSeen.every((id) => tour.seen.includes(id)) && tourPop <= 0.05 && tour.thrash === 0;
+const stressParams = { ...P, max_resident: 2 };
+const stressViews = views.map((v) => ({ ...v }));
+const s1 = simulate(stressParams, stressViews);
+const s2 = simulate(stressParams, stressViews);
+const det = JSON.stringify(s1) === JSON.stringify(s2);
+const stressOk = s1.capViolations === 0 && s1.unloads > 0 && s1.thrash === 0 && det;
+const wiring = ['streamStep(', 'markLoaded(', 'markUnloaded(', 'manifest.streaming', 'lookahead_s', 'settleTiles']
+  .filter((k) => !js.includes(k));
+const startCam = manifest.cameras.cameras.find((c) => c.id === JSON.parse(readFileSync(join(ROOT, 'web', 'config.json'), 'utf8')).start_camera);
+const startRow = startRows.find((r) => r.view === 'camera:' + startCam.id);
+const res = {
+  params: P, start: startRows, start_camera: startCam.id, start_tiles_mb: startRow.mb, all_tiles_mb: +(allBytes / 1e6).toFixed(3),
+  tour: { loads: tour.loads, unloads: tour.unloads, seen: tour.seen, visible_seen: tour.visSeen, pop_pct: +(100 * tourPop).toFixed(2),
+    vis_tile_frames: tour.visFrames, thrash: tour.thrash, pass: tourOk },
+  stress: { max_resident: 2, loads: s1.loads, unloads: s1.unloads, max_evictable: s1.maxEvictable, cap_violations: s1.capViolations,
+    thrash: s1.thrash, pop_pct: +(100 * (s1.visFrames ? s1.popFrames / s1.visFrames : 0)).toFixed(2), deterministic: det, pass: stressOk },
+  wiring_missing: wiring,
+};
+res.pass = startRows.every((r) => r.pass) && tourOk && stressOk && wiring.length === 0 && startRow.mb < res.all_tiles_mb;
+console.log('STREAM_JSON ' + JSON.stringify(res));

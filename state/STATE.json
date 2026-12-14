@@ -1,12 +1,8 @@
 {
-  "loop": 12,
-  "lock": {
-    "loop": 12,
-    "at": "2026-12-14T03:45:08Z",
-    "by": "loop-12 thread"
-  },
-  "last_kept": 43,
-  "best": 43,
+  "loop": 13,
+  "lock": null,
+  "last_kept": 46,
+  "best": 46,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -18,9 +14,10 @@
     "loop-08": "391602b",
     "loop-09": "208077e",
     "loop-10": "2504633",
-    "loop-11": "1802dd0"
+    "loop-11": "1802dd0",
+    "loop-12": "c8a2203"
   },
-  "next_hint": "Loop 12: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 11 added hotspot cards for the 5 built landmarks (manifest.hotspots, web/hotspots.js, Places list, fly-to, empty pano slot). Evaluator suggests #7 tile streaming (frustum + distance load, LRU unload, LOD crossfade if it fits) with a Node test of the streaming math, plus S rider #40 (pyramid flat faces: planar u per face so windows stop fanning to the apex).",
-  "best_loop": 11,
+  "next_hint": "Loop 13: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 12 added tile streaming (web/stream.js, data/streaming.json, tile bbox, eval/stream_check.mjs) and fixed the pyramid face u. Top unblocked items: #2 night neon/LED + bloom (8, L: start with original generative LED content on the Sphere shell or bloom), #5 welcome sign / Fremont canopy massing (4, M), plus S riders #44 (retry failed tiles with backoff) and #23 carpet night wash.",
+  "best_loop": 12,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

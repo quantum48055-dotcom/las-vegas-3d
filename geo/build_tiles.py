@@ -121,7 +121,11 @@ def tile_stats(path):
     g = read_glb_json(path)
     tris = sum(g["accessors"][p["indices"]]["count"] // 3 for m in g["meshes"] for p in m["primitives"])
     prims = sum(len(m["primitives"]) for m in g["meshes"])
-    return {"bytes": os.path.getsize(path), "tris": tris, "primitives": prims}
+    # Loop 12 (#7): world-space box from the POSITION accessor min/max (nodes carry no transforms), for streaming.
+    pa = [g["accessors"][p["attributes"]["POSITION"]] for m in g["meshes"] for p in m["primitives"]]
+    lo = [round(min(a["min"][i] for a in pa), 2) for i in range(3)]
+    hi = [round(max(a["max"][i] for a in pa), 2) for i in range(3)]
+    return {"bytes": os.path.getsize(path), "tris": tris, "primitives": prims, "bbox": [lo, hi]}
 
 
 def build_all(force=False):
@@ -134,7 +138,7 @@ def build_all(force=False):
                 "credits": ["© OpenStreetMap contributors", "USGS 3DEP"],
                 "facade": load_json("data/facade.json"), "carpet": load_json("data/carpet.json"), "lighting": load_json("data/lighting.json"),
                 "cameras": load_json("data/cameras.json"), "tour": load_json("data/splines.json")["tour"],
-                "tiles": []}
+                "streaming": load_json("data/streaming.json"), "tiles": []}
     rebuilt = 0
     for tile in aoi["tiles"]:
         h = tile_hash(tile)

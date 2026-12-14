@@ -27,6 +27,8 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 - Scene y = elevation − `datum_m` (620 m valley floor).
 - Haze: `data/lighting.json` presets carry `haze_density`, `haze_color` (linear) and `sky_zenith`; factor `1 - exp(-(density * view_z)^2)` in both renderers (main.js `THREE.FogExp2` + gradient sky dome; Blender `blender/haze.py`), checked by `eval/run_eval.py` haze_parity.
 - Tile kinds: `hero` (500 m, DEM 10 m + landmarks), `ring` (far terrain + mountain skyline, always loaded by both renderers), `placeholder`.
+- Streaming (loop 12): the viewer loads tiles by view and distance with `web/stream.js` (pure; `eval/stream_check.mjs` runs it in Node): near_m any direction, load_m inside the frustum (+margin_deg), unload past unload_m, max_inflight loads, LRU eviction past max_resident, tour lookahead_s; all in `data/streaming.json` → `manifest.streaming`; tiles carry a world `bbox`. The ring tile always stays.
+- Flat facade parts (segments ≤ 8, the pyramid) use planar u per face along the face's base edge in whole bays (`geo/landmarks.py planar_face_u`), so window columns stay vertical.
 - Sun azimuth = compass degrees clockwise from north, elevation above horizon; `blender/sun.py` holds the one
   convention (Blender lamp Euler, Sky Texture rotation, three.js `sunVector()`), checked by `eval/run_eval.py`.
 - Camera `fov_deg` is vertical in both renderers.
@@ -51,7 +53,7 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 | `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
 | `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free), `haze.py` (distance haze = three.js FogExp2 math on Camera Data View Z Depth, mixed onto every material; below-horizon world = haze colour); panos/cinematic in P6 |
 | `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
-| `web/` | three.js viewer (import map pins three 0.187.0), `tod.js` (time-of-day blend + tour spline, pure), `facade.glsl`, `carpet.glsl`, `config.json`, `tiles/` (build output). Controls: time-of-day slider (stops in data/lighting.json), Play tour (data/splines.json), camera buttons / keys 1–3, T toggles the tour, drag to orbit |
+| `web/` | three.js viewer (import map pins three 0.187.0), `tod.js` (time-of-day blend + tour spline, pure), `stream.js` (tile streaming, pure), `facade.glsl`, `carpet.glsl`, `config.json`, `tiles/` (build output). Controls: time-of-day slider (stops in data/lighting.json), Play tour (data/splines.json), camera buttons / keys 1–3, T toggles the tour, drag to orbit |
 | `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |
 | `state/` | spec, STATE, loops.csv, PENALTIES, BLOCKERS, per-loop notes, previews |
 

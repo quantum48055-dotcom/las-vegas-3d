@@ -4,8 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
+import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
-const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, loadMs: 0, errors: [], done: false };
+const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
+  unloads: 0, loadMs: 0, errors: [], done: false };
 window.__metrics = metrics;
 window.addEventListener('error', (e) => metrics.errors.push(String(e.message)));
 
@@ -190,7 +192,8 @@ function setCamera(id) {
   metrics.triangles = renderer.info.render.triangles;
   return { calls: metrics.calls, triangles: metrics.triangles };
 }
-window.__setCamera = setCamera;
+// Eval hook: set a camera, stream its tile set in, then render and report (probe.js screenshots after this).
+window.__setCamera = async (id) => { setCamera(id); await settleTiles(); return setCamera(id); };
 
 // Tour playback (loop 8): closed Catmull-Rom through data/splines.json tour.points, one lap per duration_s,
 // looking at tour.look_at, played at tour.time_of_day. Orbit controls are off while it plays.
@@ -367,13 +370,35 @@ function frame() {
   }
   skyDome.position.copy(camera.position);
   updateHotspots();
+  streamAcc += dt;
+  if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
   renderer.render(scene, camera);
 }
 
-async function loadTiles() {
-  const loader = new GLTFLoader();
-  metrics.tilesTotal = manifest.tiles.length;
-  await Promise.all(manifest.tiles.map((t) => loader.loadAsync(t.url).then((g) => {
+// Tile streaming (loop 12, #7): web/stream.js decides from the camera (plus the tour point lookahead_s ahead) which
+// tiles to load and unload, with data/streaming.json distances, an in-flight cap and LRU eviction; the far terrain
+// ring (always_kinds) loads at start and stays. main() waits only for the start camera's tile set.
+const streamState = newStreamState();
+const tileGroups = new Map();
+const everLoaded = new Set();
+let streamAcc = 0, streamClock = 0;
+const gltfLoader = new GLTFLoader();
+
+function currentViews() {
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const p = camera.position;
+  const views = [{ pos: [p.x, p.y, p.z], target: [p.x + dir.x, p.y + dir.y, p.z + dir.z], fov_deg: camera.fov, aspect: camera.aspect }];
+  if (tourOn) {
+    const tour = manifest.tour;
+    const ahead = tourPoint(tour.points, tour.closed, (tourU + manifest.streaming.lookahead_s / tour.duration_s) % 1);
+    views.push({ pos: ahead, target: tour.look_at, fov_deg: camera.fov, aspect: camera.aspect });
+  }
+  return views;
+}
+
+function loadTile(t) {
+  return gltfLoader.loadAsync(t.url).then((g) => {
     g.scene.name = t.id;
     // COLOR_0 carries the facade seed/type (see geo/export.py), never albedo.
     g.scene.traverse((o) => {
@@ -383,8 +408,50 @@ async function loadTiles() {
       if (isFacadeMesh(o)) applyFacade(o);
     });
     scene.add(g.scene);
-    metrics.tilesLoaded += 1;
-  }).catch((e) => metrics.errors.push(`${t.id}: ${e.message || e}`))));
+    tileGroups.set(t.id, g.scene);
+    markLoaded(streamState, t.id, streamClock);
+    everLoaded.add(t.id);
+    metrics.loads += 1;
+  }).catch((e) => { markFailed(streamState, t.id); metrics.errors.push(`${t.id}: ${e.message || e}`); });
+}
+
+function unloadTile(id) {
+  const g = tileGroups.get(id);
+  if (g) {
+    scene.remove(g);
+    g.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) m.dispose();
+    });
+    tileGroups.delete(id);
+  }
+  markUnloaded(streamState, id);
+  metrics.unloads += 1;
+}
+
+function streamUpdate() {
+  streamClock = performance.now() / 1000;
+  const step = streamStep(streamState, manifest.tiles, currentViews(), manifest.streaming, streamClock);
+  step.unload.forEach(unloadTile);
+  const byId = Object.fromEntries(manifest.tiles.map((t) => [t.id, t]));
+  const pending = step.load.map((id) => loadTile(byId[id]));
+  metrics.tilesWanted = step.wanted;
+  metrics.wantedMissing = step.wantedIds.filter((id) => !(id in streamState.resident) && !(id in streamState.failed)).length;
+  metrics.tilesLoaded = Object.keys(streamState.resident).length;
+  metrics.tilesStreamed = everLoaded.size;
+  const hud = document.getElementById('hud');
+  if (hud) hud.textContent = `${metrics.tilesLoaded}/${metrics.tilesTotal} tiles`;
+  return Promise.all(pending);
+}
+window.__stream = { state: () => JSON.parse(JSON.stringify(streamState)), update: streamUpdate, settle: () => settleTiles() };
+
+// Stream until the current view's wanted set is resident (bounded by tile count, in-flight cap per step).
+async function settleTiles() {
+  metrics.tilesTotal = manifest.tiles.length;
+  for (let i = 0; i <= manifest.tiles.length; i += 1) {
+    await streamUpdate();
+    if (Object.keys(streamState.inflight).length === 0 && metrics.wantedMissing === 0) break;  // #44: by id, not count
+  }
 }
 
 async function main() {
@@ -394,13 +461,12 @@ async function main() {
   facadeGLSL = await (await fetch('facade.glsl')).text();
   facadeUniforms.uWinWarm.value.setRGB(...manifest.facade.window_warm);
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
-  await loadTiles();
   buildUI();
   buildHotspots();
   setCamera(cfg.start_camera);
+  await settleTiles();
   metrics.loadMs = Math.round(performance.now() - t0);
   metrics.done = true;
-  document.getElementById('hud').textContent = `${metrics.tilesLoaded}/${metrics.tilesTotal} tiles`;
   renderer.setAnimationLoop(frame);
 }
 
