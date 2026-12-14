@@ -1,49 +1,49 @@
 {
-  "loop": 10,
+  "loop": 11,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 9,
       "rebuilt": 9,
-      "build_s": 3.02
+      "build_s": 3.52
     },
-    "build_s": 3.23,
+    "build_s": 3.78,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 21,
-          "render_s": 4.72,
+          "render_s": 5.07,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 14,
-          "render_s": 2.11,
+          "render_s": 2.35,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 21,
-          "render_s": 5.58,
+          "render_s": 5.94,
           "path": "state/previews/latest/night_high_aerial.png"
         },
         {
           "camera": "west_skyline",
           "objects": 11,
-          "render_s": 3.61,
+          "render_s": 3.48,
           "path": "state/previews/latest/west_skyline.png"
         },
         {
           "camera": "strip_south",
           "objects": 23,
-          "render_s": 4.25,
+          "render_s": 4.15,
           "path": "state/previews/latest/strip_south.png"
         }
       ]
     },
-    "preview_s": 23.28,
+    "preview_s": 24.36,
     "errors": []
   },
   "G2": {
@@ -55,7 +55,7 @@
   },
   "G3": {
     "pass": true,
-    "initial_mb": 5.471,
+    "initial_mb": 5.483,
     "three_lib_mb": 2.334,
     "max_tile_mb": 1.5933,
     "draw_calls": 24,
@@ -93,14 +93,14 @@
     "glsl_missing_uniforms": [],
     "glsl_compile": {
       "pass": true,
-      "spirv_words": 1445,
+      "spirv_words": 1823,
       "injected_lines": 2
     },
     "glsl_broken_self_test_fails": true,
     "main_js_wired": true,
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.63
+    "secs": 0.76
   },
   "carpet_parity": {
     "blender_numeric": {
@@ -161,11 +161,11 @@
     "glsl_broken_self_test_fails": true,
     "main_js_wired": true,
     "pass": true,
-    "secs": 3.0
+    "secs": 3.42
   },
   "determinism": {
     "pass": true,
-    "digest": "2f39ef29600cce62"
+    "digest": "559a803ce8daa79d"
   },
   "functions_only": {
     "pass": true,
@@ -279,11 +279,115 @@
     "pass": true,
     "tod_js_syntax": true
   },
+  "hotspots": {
+    "count": 5,
+    "built": 5,
+    "all_built_covered": true,
+    "rows": [
+      {
+        "id": "strat_tower",
+        "label_ok": true,
+        "anchor_above_top_m": 12,
+        "cam_above_ground_m": 119.93,
+        "base_px": [
+          320,
+          278
+        ],
+        "top_px": [
+          320,
+          64
+        ],
+        "height_frac": 0.596,
+        "in_frame": true,
+        "pass": true
+      },
+      {
+        "id": "sphere",
+        "label_ok": true,
+        "anchor_above_top_m": 12,
+        "cam_above_ground_m": 40.87,
+        "base_px": [
+          320,
+          253
+        ],
+        "top_px": [
+          320,
+          92
+        ],
+        "height_frac": 0.448,
+        "in_frame": true,
+        "pass": true
+      },
+      {
+        "id": "high_roller",
+        "label_ok": true,
+        "anchor_above_top_m": 12,
+        "cam_above_ground_m": 61.48,
+        "base_px": [
+          320,
+          270
+        ],
+        "top_px": [
+          320,
+          73
+        ],
+        "height_frac": 0.547,
+        "in_frame": true,
+        "pass": true
+      },
+      {
+        "id": "lattice_tower_replica",
+        "label_ok": true,
+        "anchor_above_top_m": 12,
+        "cam_above_ground_m": 62.74,
+        "base_px": [
+          320,
+          278
+        ],
+        "top_px": [
+          320,
+          64
+        ],
+        "height_frac": 0.596,
+        "in_frame": true,
+        "pass": true
+      },
+      {
+        "id": "pyramid",
+        "label_ok": true,
+        "anchor_above_top_m": 12,
+        "cam_above_ground_m": 42.79,
+        "base_px": [
+          320,
+          262
+        ],
+        "top_px": [
+          320,
+          82
+        ],
+        "height_frac": 0.498,
+        "in_frame": true,
+        "pass": true
+      }
+    ],
+    "start_visible": [
+      "strat_tower"
+    ],
+    "behind_hidden": true,
+    "tour_highlight": "strat_tower",
+    "wired": true,
+    "pass": true,
+    "js_syntax": {
+      "tod.js": true,
+      "hotspots.js": true,
+      "main.js": true
+    }
+  },
   "auto_subscores": {
     "geo_fidelity": 11.0,
     "code_health": 14.0
   },
   "gates_automated_pass": true,
   "tiles": 9,
-  "eval_s": 38.2
+  "eval_s": 40.8
 }

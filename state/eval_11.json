@@ -1,0 +1,9 @@
+{
+  "loop": 11,
+  "score": 43,
+  "subscores": {"geo": 7, "day": 9, "night": 7, "web": 7, "code": 13},
+  "gates": {"G1": true, "G2": true, "G3": true, "G4": true},
+  "acceptance": {"1": true, "2": true, "3": true, "4": true, "5": true},
+  "top_penalty": "#4 No OSM buildings (12 pts, BLOCKED: NEEDS-YOU); top unblocked: #2 no neon/LED, light trails or bloom and #7 no streaming/LOD (8 pts each, L)",
+  "next_suggestion": "P5 #7 tile streaming: frustum/distance-driven loading with LRU unload (and LOD crossfade if it fits), checked statically by a Node test of the streaming math; rider #40 (S): per-face planar u for flat landmark parts so the pyramid windows stop shearing in its fly-to view"
+}

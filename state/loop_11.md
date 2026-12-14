@@ -26,3 +26,18 @@ window edges filtered with fwidth, fading to the mean when a bay is under ~2 px.
 4. #37: facade.glsl gains lv_facade_aa (fwidth box filter + fade to mean); compiles through glslang with the
    injection main.js uses, broken copy fails; Blender numeric parity of lv_facade unchanged (mismatch ≤ 1 %).
 5. G1–G4 pass; G3 within budget; day previews within 2 LSB mean of best.
+
+## Student
+- data/hotspots.json (framing + original blurbs, pano keys) → geo/hotspots.py → manifest.hotspots (label from
+  landmarks.json, facts, anchor 12 m over the measured top, fly-to view sized by `fill`).
+- web/hotspots.js (pure projection, card lines, nearest hotspot); web/main.js markers, Places list, card with
+  Fly here + Panorama slot (config.json panos, empty until P6), tour highlight (tour.highlight_m); index.html UI.
+- #36: geo/landmarks.py facade_perimeter + lathe(u_span): smooth facade parts share one u span (STRAT pod 150 m, 50 bays).
+- #37: web/facade.glsl lv_facade_aa (fwidth box filter, fade to mean); main.js injects it; Cycles keeps lv_facade.
+- eval/hotspot_check.mjs + run_eval hotspot_check (node --check on every web/*.js).
+
+## Evaluator / Decide
+Separate evaluator subagent (artifacts + rubric only). Score 43 (geo 7, day 9, night 7, web 7, code 13), gates
+G1–G4 pass (G2 static). Acceptance 1–5 ✓ (5 hotspots framed at 0.45–0.60 of frame height; pod 37 warm blobs, no
+diagonal streaks, no clipping; day previews byte-identical to best). KEEP: 43 > 39. New penalties #40 (pyramid
+faces still shear to the apex), #41 (pano slot latent bugs), #42 (G4 scan skips hotspot text), #43 (segs > 8 hard-coded).
