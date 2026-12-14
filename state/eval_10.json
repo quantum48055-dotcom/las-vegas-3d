@@ -1,0 +1,19 @@
+{
+  "loop": 10,
+  "score": 39,
+  "subscores": {"geo": 7, "day": 9, "night": 6, "web": 4, "code": 13},
+  "gates": {"G1": true, "G2": true, "G3": true, "G4": true,
+            "G2_mode": "static (no Chromium)",
+            "G3_numbers": {"initial_mb": 5.471, "max_tile_mb": 1.5933, "draw_calls": 24, "tris": 102722},
+            "G4_visual": "all five previews checked: no logos, brand signage, casino typography or show content"},
+  "acceptance": {"1": true, "2": true, "3": true, "4": true},
+  "acceptance_evidence": {
+    "1": "parity re-run: window/lit/cool mismatch 0.0 on 16800 px; lit share 0.4505 vs occupancy 0.45; lit_frac 0.231 vs 0.45*0.429=0.193 (within 0.05); neighbour |corr| 0.0034",
+    "2": "glslang compile pass (1445 SPIR-V words), --self-test-broken fails; main.js isFacadeMesh/applyFacade + window_occupancy/window_emission wired",
+    "3": "night_street pod box x295-345 y65-125: 36 warm blobs (575 px), max 217 vs best 0 blobs max 63; 0 px at 255 in all previews; day_aerial/west_skyline/strip_south max diff 1 LSB",
+    "4": "G1-G4 pass; G3 identical to loop 9"
+  },
+  "decision": "KEEP (39 > last kept 37)",
+  "top_penalty": "#4 No OSM buildings (12 pts, L, BLOCKED NEEDS-YOU); top unblocked #6 No hotspots or panos (9 pts, L, ratio 2.25)",
+  "next": "Loop 11: #6 first half - viewer hotspot cards for the 5 built landmarks (OSM place names, data-driven from landmarks.json, wired to the tour/camera) with a static wiring check; fold in the S fixes #36 (one reference radius per lathe part so pod windows stop shearing) and #37 (fwidth-filtered window edges); keep #4 OSM extracts as NEEDS-YOU."
+}

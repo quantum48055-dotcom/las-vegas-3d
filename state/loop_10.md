@@ -20,3 +20,22 @@ in data/lighting.json (blended by the time-of-day slider) and a warm/cool window
 3. Blender night_street shows lit windows on the STRAT pod: ≥ 15 warm window blobs in the pod region, no new
    clipping (≤ 0.5 % pixels at 255); day previews unchanged within 2 LSB mean (day occupancy 0).
 4. G1–G4 pass; G3 numbers unchanged (no geometry change).
+
+## Student
+- data/facade.json: + cool_share, window_warm, window_cool, hash_seed; occupancy moved to the lighting presets.
+  New 2-D sine-free window hash (the loop-1 hash depended on one linear combination of the cell, so lit
+  windows formed diagonal stripes); the carpet keeps its own constants.
+- data/lighting.json: window_occupancy / window_emission per preset (day 0/0, golden 0.2/1.0, night 0.45/2.0).
+- blender/facade_nodes.py: LV_Facade gains a Cool output and the new hash; apply_windows() wires lit windows into
+  every facade material's emission (UV V flipped, seed from the colour attribute, gated on facade_type > 0);
+  called from rig_day / rig_night before the haze mix.
+- geo/export.py byte_exact(): facade seeds snapped to values that survive Blender's sRGB byte COLOR_0 import.
+- web/main.js: applyFacade() clones the material of each facade mesh and injects web/facade.glsl; uniforms from
+  manifest.facade + the blended preset.
+- eval: parity on window/lit/cool + occupancy share + neighbour independence; eval/glsl_facade_check.mjs compiles
+  facade.glsl with the lines main.js injects (broken copy must fail); run_eval wires both.
+
+## Evaluator / Decide
+Separate evaluator subagent (artifacts + rubric only). Score 39 (geo 7, day 9, night 6, web 4, code 13), gates
+G1–G4 pass (G2 static). Acceptance 1–4 ✓ (36 warm window blobs on the pod, no clipping, day previews within
+1 LSB). KEEP: gates pass, 39 > 37. New penalties #36–#39 (pod window shear, unfiltered window edges, …).
