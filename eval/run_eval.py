@@ -578,6 +578,62 @@ def hotspot_check():
     return res
 
 
+def led_bloom_check(manifest):
+    """Loop 13 (#2): LED parity (LV_LED node group vs eval/led_ref.py; glslang compile of web/led.glsl + the injected
+    line; a broken copy must fail) and preview checks: the Sphere shell in strip_night is >= 3x brighter than the night
+    ground with a hue spread >= 60 deg; night previews (bloom on) clip <= 0.5 % of pixels; day previews have no bloom."""
+    import colorsys
+    import numpy as np
+    from PIL import Image
+    rc, out, err, secs = run(blender_cmd("eval/parity_led.py"), timeout=300)
+    blender = tagged_json(out, "LED_PARITY_JSON")
+    node = shutil.which("node") or "node"
+    _, o2, _, _ = run([node, os.path.join(ROOT, "eval", "glsl_led_check.mjs")], timeout=120)
+    comp = tagged_json(o2, "GLSL_LED_JSON")
+    _, o3, _, _ = run([node, os.path.join(ROOT, "eval", "glsl_led_check.mjs"), "--self-test-broken"], timeout=120)
+    broken = tagged_json(o3, "GLSL_LED_JSON")
+    cams = {c["id"]: c for c in json.load(open(os.path.join(ROOT, "data", "cameras.json")))["cameras"]}
+    res = json.load(open(os.path.join(ROOT, "data", "cameras.json")))["resolution"]
+    presets = json.load(open(os.path.join(ROOT, "data", "lighting.json")))["presets"]
+    latest = os.path.join(ROOT, "state", "previews", "latest")
+    shell = {}
+    sph = next(x for x in manifest["landmarks"] if x["id"] == "sphere")
+    hs = next(x for x in manifest["hotspots"] if x["id"] == "sphere")
+    cam = cams.get("strip_night")
+    if cam and os.path.exists(os.path.join(latest, "strip_night.png")):
+        img = np.asarray(Image.open(os.path.join(latest, "strip_night.png")).convert("RGB"), float) / 255.0
+        c = [hs["anchor"][0], sph["base_y"] + 50.0, hs["anchor"][2]]
+        pc = project(cam, c, res)
+        pr = project(cam, [c[0], c[1] + 35.0, c[2]], res)
+        rad = abs(pc[1] - pr[1])
+        yy, xx = np.mgrid[0:res[1], 0:res[0]]
+        inside = (xx - pc[0]) ** 2 + (yy - pc[1]) ** 2 <= rad ** 2
+        lum = img @ np.array([0.2126, 0.7152, 0.0722])
+        ground = float(np.median(lum[res[1] // 2:, :]))
+        shell_lum = float(lum[inside].mean()) if inside.any() else 0.0
+        px = img[inside]
+        hues = [colorsys.rgb_to_hsv(*q)[0] * 360 for q in px if max(q) - min(q) > 0.08]
+        spread = 0.0
+        if hues:
+            h = np.sort(np.asarray(hues))
+            gaps = np.diff(np.concatenate([h, [h[0] + 360]]))
+            spread = float(360 - gaps.max())  # smallest arc holding every hue
+        shell = {"centre_px": [round(pc[0], 1), round(pc[1], 1)], "radius_px": round(rad, 1), "shell_lum": round(shell_lum, 3),
+                 "ground_lum_median": round(ground, 3), "ratio": round(shell_lum / max(ground, 1e-3), 2),
+                 "hue_spread_deg": round(spread, 1), "pass": shell_lum >= 3 * max(ground, 1e-3) and spread >= 60}
+    clip = {}
+    for cid, cm in cams.items():
+        f = os.path.join(latest, cid + ".png")
+        if os.path.exists(f) and presets[cm["preset"]].get("bloom_strength", 0) > 0:
+            img = np.asarray(Image.open(f).convert("RGB"))
+            clip[cid] = round(float(np.mean(np.all(img >= 254, axis=2))) * 100, 3)
+    day_bloom_off = all(presets[k].get("bloom_strength", 0) == 0 and presets[k].get("led_emission", 0) == 0 for k in ("day",))
+    ok = bool(blender and blender.get("pass")) and bool(comp and comp.get("pass")) and bool(broken) and not broken.get("pass") \
+        and bool(shell.get("pass")) and all(v <= 0.5 for v in clip.values()) and day_bloom_off
+    return {"blender_numeric": blender, "glsl_compile": comp, "glsl_broken_self_test_fails": bool(broken) and not broken.get("pass"),
+            "strip_night_shell": shell, "night_clipped_pct": clip, "day_bloom_led_off": day_bloom_off, "pass": ok, "secs": secs}
+
+
 def auto_scores(m):
     g = m["geo"]
     geo = 0.0
@@ -619,6 +675,7 @@ def main():
     m["hotspots"] = hotspot_check()
     m["streaming"] = stream_check()
     m["flat_facade_u"] = flat_facade_check()
+    m["led_bloom"] = led_bloom_check(manifest)
     m["auto_subscores"] = auto_scores(m)
     m["gates_automated_pass"] = all([m["G1"]["pass"], m["G2"]["pass"], m["G3"]["pass"], m["G4"]["pass_automated"]])
     m["tiles"] = len(manifest["tiles"])
@@ -629,7 +686,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"],
+                      "streaming": m["streaming"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

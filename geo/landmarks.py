@@ -146,8 +146,13 @@ def landmark_meshes(lm, material_index, seed):
             u_span = facade_perimeter(cx, cz, rows, segs, rot, bay_w)
         elif spec.get("facade_type") is not None:  # flat facade parts: planar u per face (#40)
             face_bay = bay_w
+        if spec.get("led"):  # LED parts (loop 13, #2): u = angle fraction 0..1, v = height fraction 0..1 (data/led.json)
+            u_span = 1.0
         pos, uv, idx = drop_degenerate(*lathe(cx, cz, base, rows, cap=gi == len(groups) - 1, segments=segs, rot=rot,
                                               u_span=u_span, face_bay=face_bay))
+        if spec.get("led"):
+            uv = uv.copy()
+            uv[:, 1] = uv[:, 1] / float(lm["height_m"])
         colors = None
         if spec.get("facade_type") is not None:
             colors = np.tile([byte_exact(seed), spec["facade_type"] / 255.0, 0.0, 1.0], (len(pos), 1))

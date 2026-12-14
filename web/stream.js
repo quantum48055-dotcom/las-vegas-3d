@@ -1,7 +1,8 @@
 // Tile streaming math (loop 12, #7): pure functions on plain arrays and objects, no three.js import, so
 // eval/stream_check.mjs runs the same code in Node that main.js runs every update_s in the browser.
 // A view is {pos, target, fov_deg (vertical), aspect}; a tile is a manifest tile with bbox [[x,y,z],[x,y,z]];
-// params is manifest.streaming (data/streaming.json); state is {resident: {id: lastWanted_s}, inflight: {id: 1}, failed: {id: 1}}.
+// params is manifest.streaming (data/streaming.json); state is {resident: {id: lastWanted_s}, inflight: {id: 1}, failed: {id: {n, retry_at}}}.
+// Loop 13 (#44): a failed tile retries at retry_at = failure time + retry_s * 2^(n-1); after retry_max failures it stays failed.
 
 const sub = (a, b) => a.map((x, i) => x - b[i]);
 const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
@@ -67,7 +68,7 @@ export function streamStep(state, tiles, views, params, now) {
   const byId = Object.fromEntries(tiles.map((t) => [t.id, t]));
   for (const id of Object.keys(state.resident)) if (id in want) state.resident[id] = now;
   const free = params.max_inflight - Object.keys(state.inflight).length;
-  const load = Object.keys(want).filter((id) => !(id in state.resident) && !(id in state.inflight) && !(id in state.failed))
+  const load = Object.keys(want).filter((id) => !(id in state.resident) && !(id in state.inflight) && !(id in state.failed && now < state.failed[id].retry_at))
     .sort((a, b) => want[a] - want[b] || (a < b ? -1 : 1)).slice(0, Math.max(0, free));
   const minDist = (id) => Math.min(...views.map((v) => boxDistance(tileBox(byId[id]), v.pos)));
   const evictable = Object.keys(state.resident).filter((id) => !(id in want) && !params.always_kinds.includes(byId[id].kind));
@@ -81,6 +82,13 @@ export function streamStep(state, tiles, views, params, now) {
   return { load, unload, wanted: Object.keys(want).length, wantedIds: Object.keys(want) };
 }
 
-export function markLoaded(state, id, now) { delete state.inflight[id]; state.resident[id] = now; }
+export function markLoaded(state, id, now) { delete state.inflight[id]; delete state.failed[id]; state.resident[id] = now; }
 export function markUnloaded(state, id) { delete state.resident[id]; }
-export function markFailed(state, id) { delete state.inflight[id]; state.failed[id] = 1; }
+export function markFailed(state, id, now = 0, params = {}) {
+  delete state.inflight[id];
+  const n = ((state.failed[id] && state.failed[id].n) || 0) + 1;
+  const retryS = params.retry_s ?? 2, max = params.retry_max ?? 3;
+  state.failed[id] = { n, retry_at: n >= max ? Infinity : now + retryS * 2 ** (n - 1) };
+}
+// A failed tile that will not retry (gave up); settle and the G2 probe stop waiting for it.
+export function gaveUp(state, id) { return id in state.failed && state.failed[id].retry_at === Infinity; }

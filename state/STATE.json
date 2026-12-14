@@ -1,8 +1,8 @@
 {
-  "loop": 13,
-  "lock": "2026-12-14T16:45:14Z loop-13",
-  "last_kept": 46,
-  "best": 46,
+  "loop": 14,
+  "lock": null,
+  "last_kept": 48,
+  "best": 48,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -15,9 +15,10 @@
     "loop-09": "208077e",
     "loop-10": "2504633",
     "loop-11": "1802dd0",
-    "loop-12": "c8a2203"
+    "loop-12": "c8a2203",
+    "loop-13": "28a63c9"
   },
-  "next_hint": "Loop 13: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 12 added tile streaming (web/stream.js, data/streaming.json, tile bbox, eval/stream_check.mjs) and fixed the pyramid face u. Top unblocked items: #2 night neon/LED + bloom (8, L: start with original generative LED content on the Sphere shell or bloom), #5 welcome sign / Fremont canopy massing (4, M), plus S riders #44 (retry failed tiles with backoff) and #23 carpet night wash.",
-  "best_loop": 12,
+  "next_hint": "Loop 14: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 13 added Sphere LED content (data/led.json, web/led.glsl, blender/led_nodes.py, eval/parity_led.py) and bloom (blender/bloom.py, UnrealBloomPass), check camera strip_night, failed-tile retry. Top unblocked items: #5 welcome sign / Fremont canopy massing (4, M), #46 bloom reads as a veil: raise threshold / tighten radius so bright sources get halos without lifting dark ground (2, S), #47 LED dot structure, #44 remainder: settle should wait for retrying tiles (web/main.js wantedMissing).",
+  "best_loop": 13,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

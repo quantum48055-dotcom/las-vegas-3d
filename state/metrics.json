@@ -1,49 +1,55 @@
 {
-  "loop": 12,
+  "loop": 13,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 9,
       "rebuilt": 9,
-      "build_s": 3.9
+      "build_s": 2.74
     },
-    "build_s": 4.11,
+    "build_s": 2.9,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 21,
-          "render_s": 7.03,
+          "render_s": 4.89,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 14,
-          "render_s": 3.45,
+          "render_s": 2.1,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 21,
-          "render_s": 7.89,
+          "render_s": 5.55,
           "path": "state/previews/latest/night_high_aerial.png"
         },
         {
           "camera": "west_skyline",
           "objects": 11,
-          "render_s": 5.2,
+          "render_s": 3.38,
           "path": "state/previews/latest/west_skyline.png"
         },
         {
           "camera": "strip_south",
           "objects": 23,
-          "render_s": 5.93,
+          "render_s": 4.04,
           "path": "state/previews/latest/strip_south.png"
+        },
+        {
+          "camera": "strip_night",
+          "objects": 21,
+          "render_s": 4.63,
+          "path": "state/previews/latest/strip_night.png"
         }
       ]
     },
-    "preview_s": 32.84,
+    "preview_s": 27.89,
     "errors": []
   },
   "G2": {
@@ -55,8 +61,8 @@
   },
   "G3": {
     "pass": true,
-    "initial_mb": 4.61,
-    "initial_mb_all_tiles": 5.495,
+    "initial_mb": 4.616,
+    "initial_mb_all_tiles": 5.502,
     "three_lib_mb": 2.334,
     "max_tile_mb": 1.5933,
     "draw_calls": 24,
@@ -101,7 +107,7 @@
     "main_js_wired": true,
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.78
+    "secs": 0.58
   },
   "carpet_parity": {
     "blender_numeric": {
@@ -162,11 +168,11 @@
     "glsl_broken_self_test_fails": true,
     "main_js_wired": true,
     "pass": true,
-    "secs": 3.38
+    "secs": 3.01
   },
   "determinism": {
     "pass": true,
-    "digest": "b963965ab0975d46"
+    "digest": "43d4c820764f71cb"
   },
   "functions_only": {
     "pass": true,
@@ -207,6 +213,11 @@
         "high_roller": true,
         "lattice_tower_replica": true,
         "pyramid": true
+      },
+      "strip_night": {
+        "sphere": true,
+        "high_roller": true,
+        "lattice_tower_replica": true
       }
     },
     "ground_rgb": [
@@ -387,7 +398,7 @@
   },
   "streaming": {
     "params": {
-      "_note": "Loop 12 (#7): viewer tile streaming, read by web/stream.js (main.js and eval/stream_check.mjs). Distances in metres from the camera to the tile's world bbox (manifest tiles[].bbox). A tile loads when it is within near_m (any direction, so orbiting does not pop) or within load_m and inside the view frustum widened by margin_deg. Resident tiles that are no longer wanted unload once farther than unload_m (hysteresis against load_m), or least-recently-wanted first when more than max_resident evictable tiles are resident. Kinds in always_kinds (the far terrain ring) load at start and never unload. During the tour the camera lookahead_s ahead also counts as a view, so tiles load before they enter the frame.",
+      "_note": "Loop 12 (#7): viewer tile streaming, read by web/stream.js (main.js and eval/stream_check.mjs). Distances in metres from the camera to the tile's world bbox (manifest tiles[].bbox). A tile loads when it is within near_m (any direction, so orbiting does not pop) or within load_m and inside the view frustum widened by margin_deg. Resident tiles that are no longer wanted unload once farther than unload_m (hysteresis against load_m), or least-recently-wanted first when more than max_resident evictable tiles are resident. Kinds in always_kinds (the far terrain ring) load at start and never unload. During the tour the camera lookahead_s ahead also counts as a view, so tiles load before they enter the frame. Loop 13 (#44): a tile whose load fails retries after retry_s, then 2x, 4x...; after retry_max failures it stays failed (settle stops waiting for it).",
       "near_m": 700,
       "load_m": 6000,
       "unload_m": 7500,
@@ -398,7 +409,9 @@
       "lookahead_s": 4,
       "always_kinds": [
         "ring"
-      ]
+      ],
+      "retry_s": 2,
+      "retry_max": 3
     },
     "start": [
       {
@@ -439,6 +452,15 @@
       },
       {
         "view": "camera:strip_south",
+        "wanted": 5,
+        "visible": 4,
+        "missing": [],
+        "extra_conservative": 0,
+        "mb": 2.478,
+        "pass": true
+      },
+      {
+        "view": "camera:strip_night",
         "wanted": 5,
         "visible": 4,
         "missing": [],
@@ -529,8 +551,31 @@
       "max_evictable": 7,
       "cap_violations": 0,
       "thrash": 0,
-      "pop_pct": 1.81,
+      "pop_pct": 1.63,
       "deterministic": true,
+      "pass": true
+    },
+    "retry": {
+      "recover_after_2": {
+        "victim": "h_2_5",
+        "attempts": 3,
+        "gaps": [
+          2,
+          4
+        ],
+        "loaded": true,
+        "gave_up": false
+      },
+      "never_recover": {
+        "victim": "h_2_5",
+        "attempts": 3,
+        "gaps": [
+          2,
+          4
+        ],
+        "loaded": false,
+        "gave_up": true
+      },
       "pass": true
     },
     "wiring_missing": [],
@@ -554,11 +599,49 @@
       }
     ]
   },
+  "led_bloom": {
+    "blender_numeric": {
+      "pixels": 25600,
+      "max_abs_err": 4.6e-05,
+      "seam_err": 0.0,
+      "hue_p5_p95": [
+        190.5,
+        328.2
+      ],
+      "pass": true
+    },
+    "glsl_compile": {
+      "pass": true,
+      "spirv_words": 845,
+      "wiring_missing": []
+    },
+    "glsl_broken_self_test_fails": true,
+    "strip_night_shell": {
+      "centre_px": [
+        347.3,
+        189.9
+      ],
+      "radius_px": 20.3,
+      "shell_lum": 0.56,
+      "ground_lum_median": 0.077,
+      "ratio": 7.25,
+      "hue_spread_deg": 139.9,
+      "pass": true
+    },
+    "night_clipped_pct": {
+      "night_street": 0.0,
+      "night_high_aerial": 0.0,
+      "strip_night": 0.0
+    },
+    "day_bloom_led_off": true,
+    "pass": true,
+    "secs": 0.66
+  },
   "auto_subscores": {
     "geo_fidelity": 11.0,
     "code_health": 14.0
   },
   "gates_automated_pass": true,
   "tiles": 9,
-  "eval_s": 52.8
+  "eval_s": 44.7
 }

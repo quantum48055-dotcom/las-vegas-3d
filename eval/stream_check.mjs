@@ -108,7 +108,33 @@ const s1 = simulate(stressParams, stressViews);
 const s2 = simulate(stressParams, stressViews);
 const det = JSON.stringify(s1) === JSON.stringify(s2);
 const stressOk = s1.capViolations === 0 && s1.unloads > 0 && s1.thrash === 0 && det;
-const wiring = ['streamStep(', 'markLoaded(', 'markUnloaded(', 'manifest.streaming', 'lookahead_s', 'settleTiles']
+// Loop 13 (#44): retry with backoff. One hero tile fails `failures` times, then the host recovers. Step every update_s;
+// record when each load attempt starts. Attempts must be spaced retry_s, 2x, 4x...; after retry_max failures, no more.
+function retrySim(failures) {
+  const st = S.newStreamState();
+  const cam = manifest.cameras.cameras.find((c) => c.id === 'day_aerial');
+  const view = { pos: cam.pos, target: cam.target, fov_deg: cam.fov_deg, aspect: 16 / 9 };
+  const victim = Object.keys(S.wantedTiles(manifest.tiles, [view], P)).filter((id) => !P.always_kinds.includes(manifest.tiles.find((t) => t.id === id).kind)).sort()[0];
+  const attempts = [];
+  let fails = 0;
+  for (let i = 0; i <= 200; i += 1) {
+    const now = i * P.update_s;
+    const step = S.streamStep(st, manifest.tiles, [view], P, now);
+    for (const id of step.load) {
+      if (id !== victim) { S.markLoaded(st, id, now); continue; }
+      attempts.push(now);
+      if (fails < failures) { fails += 1; S.markFailed(st, id, now, P); } else S.markLoaded(st, id, now);
+    }
+  }
+  const gaps = attempts.slice(1).map((t, j) => +(t - attempts[j]).toFixed(3));
+  return { victim, attempts: attempts.length, gaps, loaded: victim in st.resident, gave_up: S.gaveUp(st, victim) };
+}
+const r2 = retrySim(2), rAll = retrySim(99);
+const expGap = (n) => P.retry_s * 2 ** n;
+const gapsOk = (g) => g.every((x, j) => x >= expGap(j) - 1e-9 && x <= expGap(j) + P.update_s + 1e-9);
+const retryOk = r2.attempts === 3 && r2.loaded && gapsOk(r2.gaps) && rAll.attempts === P.retry_max && !rAll.loaded && rAll.gave_up
+  && gapsOk(rAll.gaps) && JSON.stringify(retrySim(2)) === JSON.stringify(r2);
+const wiring = ['streamStep(', 'markLoaded(', 'markUnloaded(', 'markFailed(streamState, t.id, streamClock, manifest.streaming)', 'manifest.streaming', 'lookahead_s', 'settleTiles']
   .filter((k) => !js.includes(k));
 const startCam = manifest.cameras.cameras.find((c) => c.id === JSON.parse(readFileSync(join(ROOT, 'web', 'config.json'), 'utf8')).start_camera);
 const startRow = startRows.find((r) => r.view === 'camera:' + startCam.id);
@@ -118,7 +144,8 @@ const res = {
     vis_tile_frames: tour.visFrames, thrash: tour.thrash, pass: tourOk },
   stress: { max_resident: 2, loads: s1.loads, unloads: s1.unloads, max_evictable: s1.maxEvictable, cap_violations: s1.capViolations,
     thrash: s1.thrash, pop_pct: +(100 * (s1.visFrames ? s1.popFrames / s1.visFrames : 0)).toFixed(2), deterministic: det, pass: stressOk },
+  retry: { recover_after_2: r2, never_recover: rAll, pass: retryOk },
   wiring_missing: wiring,
 };
-res.pass = startRows.every((r) => r.pass) && tourOk && stressOk && wiring.length === 0 && startRow.mb < res.all_tiles_mb;
+res.pass = startRows.every((r) => r.pass) && tourOk && stressOk && retryOk && wiring.length === 0 && startRow.mb < res.all_tiles_mb;
 console.log('STREAM_JSON ' + JSON.stringify(res));

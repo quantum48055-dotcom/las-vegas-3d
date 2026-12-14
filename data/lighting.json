@@ -28,7 +28,9 @@
       "carpet_emission": 0.0,
       "hemi_strength": 0.6,
       "window_occupancy": 0.0,
-      "window_emission": 0.0
+      "window_emission": 0.0,
+      "led_emission": 0.0,
+      "bloom_strength": 0.0
     },
     "golden": {
       "sun_elevation": 6,
@@ -57,7 +59,9 @@
       "carpet_emission": 0.15,
       "hemi_strength": 0.45,
       "window_occupancy": 0.2,
-      "window_emission": 1.0
+      "window_emission": 1.0,
+      "led_emission": 0.6,
+      "bloom_strength": 0.25
     },
     "night": {
       "sun_elevation": -20,
@@ -92,7 +96,9 @@
       "carpet_emission": 1.0,
       "hemi_strength": 0.03,
       "window_occupancy": 0.45,
-      "window_emission": 2.0
+      "window_emission": 2.0,
+      "led_emission": 1.6,
+      "bloom_strength": 0.6
     }
   },
   "time_of_day": {
@@ -115,5 +121,11 @@
       }
     ],
     "start": 0.0
+  },
+  "bloom": {
+    "_note": "Loop 13 (#2): bloom in both renderers on the linear HDR image before the AgX view transform: three.js UnrealBloomPass (strength = preset bloom_strength, radius, threshold) + OutputPass; Blender compositor Glare type Bloom (Strength = bloom_strength, Threshold, Size). Off when bloom_strength is 0 (day). led_emission: LED part emission scale per preset (data/led.json).",
+    "threshold": 0.9,
+    "radius": 0.45,
+    "blender_size": 0.6
   }
 }

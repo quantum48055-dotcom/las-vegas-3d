@@ -14,7 +14,7 @@
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
       ],
-      "note": "Coordinates 36\u00b08\u203250.59\u2033N 115\u00b09\u203219.40\u2033W match the spec anchor.",
+      "note": "Coordinates 36°8′50.59″N 115°9′19.40″W match the spec anchor.",
       "profile_note": "Massing only (spec: architectural-massing fidelity). Rows [h_m above DEM base, radius_m, lobe, part]: three-lobed tapering shaft, flared pod (observation levels ~255-290 m), roof drum, mast to the verified 350.2 m. Radii are massing estimates, not surveyed.",
       "profile": [
         [
@@ -135,7 +135,7 @@
       "sources": [
         "https://en.wikipedia.org/wiki/Sphere_(venue)"
       ],
-      "note": "Spec anchor 36.12056 N 115.16139 W is ~80 m SE of the published 36\u00b007\u203216\u2033N 115\u00b009\u203243\u2033W; using the published value until the OSM footprint centroid confirms. Exterior content must be original generative only.",
+      "note": "Spec anchor 36.12056 N 115.16139 W is ~80 m SE of the published 36°07′16″N 115°09′43″W; using the published value until the OSM footprint centroid confirms. Exterior content must be original generative only.",
       "profile": [
         [
           0.0,
@@ -242,10 +242,11 @@
       ],
       "parts": {
         "shell": {
-          "material": "led_shell"
+          "material": "led_shell",
+          "led": true
         }
       },
-      "profile_note": "Loop 9: truncated sphere, radius = width/2 (78.5 m), centre 33.5 m above the DEM base so the top is the verified 112 m; the cut at grade gives a ~142 m footprint. Shell stays dark until P4 adds original generative LED content."
+      "profile_note": "Loop 9: truncated sphere, radius = width/2 (78.5 m), centre 33.5 m above the DEM base so the top is the verified 112 m; the cut at grade gives a ~142 m footprint. Shell stays dark until P4 adds original generative LED content. Loop 13: shell part has led: true -> TEXCOORD_0 = (angle fraction, height fraction) and original generative content from data/led.json in both renderers."
     },
     {
       "id": "high_roller",
