@@ -71,9 +71,30 @@ def facade_perimeter(cx, cz, rows, segments, rot, bay_w):
     return max(1, round(longest / bay_w)) * bay_w
 
 
-def lathe(cx, cz, base_y, rows, cap=True, segments=SEGMENTS, rot=0.0, u_span=None):
+def planar_face_u(pos, cx, cz, rows, segments, rot, bay_w):
+    """Loop 12 (#40): u for flat lathe faces (unshared triangles from flatten). Each triangle belongs to the face of
+    its centroid angle; u = face start + distance along that face's base edge (widest ring), each edge snapped to whole
+    bays, so window columns stay vertical in the face plane instead of fanning to an r = 0 apex."""
+    widest = max(rows, key=lambda row: row[1])
+    base, _ = ring(cx, cz, 0.0, widest[1], widest[2], segments, rot)
+    edges = base[1:] - base[:-1]
+    lengths = np.linalg.norm(edges[:, [0, 2]], axis=1)
+    snapped = np.maximum(1, np.round(lengths / bay_w)) * bay_w
+    start = np.concatenate([[0.0], np.cumsum(snapped)[:-1]])
+    dirs = edges[:, [0, 2]] / np.maximum(lengths, 1e-9)[:, None]
+    tri = pos.reshape(-1, 3, 3)
+    cen = tri.mean(axis=1)
+    ang = np.mod(np.arctan2(-(cen[:, 2] - cz), cen[:, 0] - cx) - rot, 2.0 * math.pi)
+    face = np.minimum((ang / (2.0 * math.pi / segments)).astype(int), segments - 1)
+    rel = tri[:, :, [0, 2]] - base[face][:, None, :][:, :, [0, 2]]
+    along = np.einsum("tvk,tk->tv", rel, dirs[face])
+    return (start[face][:, None] + along * (snapped / lengths)[face][:, None]).ravel()
+
+
+def lathe(cx, cz, base_y, rows, cap=True, segments=SEGMENTS, rot=0.0, u_span=None, face_bay=None):
     """rows: [[h, r, lobe], ...] bottom to top. Returns positions, uvs, indices (CCW outward).
-    u_span: when set, u = (arc fraction of the ring) * u_span on every ring instead of the ring's own arc length."""
+    u_span: when set, u = (arc fraction of the ring) * u_span on every ring instead of the ring's own arc length.
+    face_bay: flat lathes (segments <= 8) only; when set, u is planar per face (planar_face_u) in whole bays."""
     k = segments + 1
     pos, uv = [], []
     for h, r, lobe in rows:
@@ -98,7 +119,11 @@ def lathe(cx, cz, base_y, rows, cap=True, segments=SEGMENTS, rot=0.0, u_span=Non
         for i in range(segments):
             idx += [j * k + i, j * k + i + 1, top]
     if segments <= 8:
-        return flatten(pos, uv, idx)
+        pos, uv, idx = flatten(pos, uv, idx)
+        if face_bay is not None:
+            uv = uv.copy()
+            uv[:, 0] = planar_face_u(pos, cx, cz, rows, segments, rot, face_bay)
+        return pos, uv, idx
     return pos, uv, np.asarray(idx, np.uint32)
 
 
@@ -116,11 +141,13 @@ def landmark_meshes(lm, material_index, seed):
     bay_w = load_json("data/facade.json")["bay_w_m"]
     for gi, (part, rows) in enumerate(groups):
         spec = lm["parts"][part]
-        u_span = None
-        if spec.get("facade_type") is not None and segs > 8:  # smooth facade parts only; flat (<= 8) keep arc u
+        u_span = face_bay = None
+        if spec.get("facade_type") is not None and segs > 8:  # smooth facade parts: one u span per part (#36)
             u_span = facade_perimeter(cx, cz, rows, segs, rot, bay_w)
+        elif spec.get("facade_type") is not None:  # flat facade parts: planar u per face (#40)
+            face_bay = bay_w
         pos, uv, idx = drop_degenerate(*lathe(cx, cz, base, rows, cap=gi == len(groups) - 1, segments=segs, rot=rot,
-                                              u_span=u_span))
+                                              u_span=u_span, face_bay=face_bay))
         colors = None
         if spec.get("facade_type") is not None:
             colors = np.tile([byte_exact(seed), spec["facade_type"] / 255.0, 0.0, 1.0], (len(pos), 1))

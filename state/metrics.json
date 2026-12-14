@@ -1,49 +1,49 @@
 {
-  "loop": 11,
+  "loop": 12,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 9,
       "rebuilt": 9,
-      "build_s": 3.52
+      "build_s": 3.9
     },
-    "build_s": 3.78,
+    "build_s": 4.11,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 21,
-          "render_s": 5.07,
+          "render_s": 7.03,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 14,
-          "render_s": 2.35,
+          "render_s": 3.45,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 21,
-          "render_s": 5.94,
+          "render_s": 7.89,
           "path": "state/previews/latest/night_high_aerial.png"
         },
         {
           "camera": "west_skyline",
           "objects": 11,
-          "render_s": 3.48,
+          "render_s": 5.2,
           "path": "state/previews/latest/west_skyline.png"
         },
         {
           "camera": "strip_south",
           "objects": 23,
-          "render_s": 4.15,
+          "render_s": 5.93,
           "path": "state/previews/latest/strip_south.png"
         }
       ]
     },
-    "preview_s": 24.36,
+    "preview_s": 32.84,
     "errors": []
   },
   "G2": {
@@ -55,7 +55,8 @@
   },
   "G3": {
     "pass": true,
-    "initial_mb": 5.483,
+    "initial_mb": 4.61,
+    "initial_mb_all_tiles": 5.495,
     "three_lib_mb": 2.334,
     "max_tile_mb": 1.5933,
     "draw_calls": 24,
@@ -100,7 +101,7 @@
     "main_js_wired": true,
     "glsl_runtime": "pending (needs headless Chromium)",
     "pass": true,
-    "secs": 0.76
+    "secs": 0.78
   },
   "carpet_parity": {
     "blender_numeric": {
@@ -161,11 +162,11 @@
     "glsl_broken_self_test_fails": true,
     "main_js_wired": true,
     "pass": true,
-    "secs": 3.42
+    "secs": 3.38
   },
   "determinism": {
     "pass": true,
-    "digest": "559a803ce8daa79d"
+    "digest": "b963965ab0975d46"
   },
   "functions_only": {
     "pass": true,
@@ -379,9 +380,179 @@
     "pass": true,
     "js_syntax": {
       "tod.js": true,
+      "stream.js": true,
       "hotspots.js": true,
       "main.js": true
     }
+  },
+  "streaming": {
+    "params": {
+      "_note": "Loop 12 (#7): viewer tile streaming, read by web/stream.js (main.js and eval/stream_check.mjs). Distances in metres from the camera to the tile's world bbox (manifest tiles[].bbox). A tile loads when it is within near_m (any direction, so orbiting does not pop) or within load_m and inside the view frustum widened by margin_deg. Resident tiles that are no longer wanted unload once farther than unload_m (hysteresis against load_m), or least-recently-wanted first when more than max_resident evictable tiles are resident. Kinds in always_kinds (the far terrain ring) load at start and never unload. During the tour the camera lookahead_s ahead also counts as a view, so tiles load before they enter the frame.",
+      "near_m": 700,
+      "load_m": 6000,
+      "unload_m": 7500,
+      "margin_deg": 8,
+      "max_resident": 24,
+      "max_inflight": 2,
+      "update_s": 0.25,
+      "lookahead_s": 4,
+      "always_kinds": [
+        "ring"
+      ]
+    },
+    "start": [
+      {
+        "view": "camera:day_aerial",
+        "wanted": 5,
+        "visible": 4,
+        "missing": [],
+        "extra_conservative": 0,
+        "mb": 2.215,
+        "pass": true
+      },
+      {
+        "view": "camera:night_street",
+        "wanted": 5,
+        "visible": 4,
+        "missing": [],
+        "extra_conservative": 0,
+        "mb": 2.215,
+        "pass": true
+      },
+      {
+        "view": "camera:night_high_aerial",
+        "wanted": 5,
+        "visible": 4,
+        "missing": [],
+        "extra_conservative": 0,
+        "mb": 2.215,
+        "pass": true
+      },
+      {
+        "view": "camera:west_skyline",
+        "wanted": 5,
+        "visible": 1,
+        "missing": [],
+        "extra_conservative": 3,
+        "mb": 2.215,
+        "pass": true
+      },
+      {
+        "view": "camera:strip_south",
+        "wanted": 5,
+        "visible": 4,
+        "missing": [],
+        "extra_conservative": 0,
+        "mb": 2.478,
+        "pass": true
+      },
+      {
+        "view": "flyto:strat_tower",
+        "wanted": 5,
+        "visible": 4,
+        "missing": [],
+        "extra_conservative": 0,
+        "mb": 2.215,
+        "pass": true
+      },
+      {
+        "view": "flyto:sphere",
+        "wanted": 7,
+        "visible": 5,
+        "missing": [],
+        "extra_conservative": 1,
+        "mb": 2.795,
+        "pass": true
+      },
+      {
+        "view": "flyto:high_roller",
+        "wanted": 4,
+        "visible": 2,
+        "missing": [],
+        "extra_conservative": 1,
+        "mb": 2.332,
+        "pass": true
+      },
+      {
+        "view": "flyto:lattice_tower_replica",
+        "wanted": 3,
+        "visible": 1,
+        "missing": [],
+        "extra_conservative": 1,
+        "mb": 2.141,
+        "pass": true
+      },
+      {
+        "view": "flyto:pyramid",
+        "wanted": 2,
+        "visible": 1,
+        "missing": [],
+        "extra_conservative": 0,
+        "mb": 1.74,
+        "pass": true
+      }
+    ],
+    "start_camera": "day_aerial",
+    "start_tiles_mb": 2.215,
+    "all_tiles_mb": 3.1,
+    "tour": {
+      "loads": 8,
+      "unloads": 0,
+      "seen": [
+        "h_0_-1",
+        "h_0_-2",
+        "h_1_0",
+        "h_2_5",
+        "h_2_6",
+        "h_3_5",
+        "h_3_6",
+        "ring_far"
+      ],
+      "visible_seen": [
+        "h_0_-1",
+        "h_0_-2",
+        "h_1_0",
+        "h_2_5",
+        "h_2_6",
+        "h_3_5",
+        "h_3_6"
+      ],
+      "pop_pct": 0.82,
+      "vis_tile_frames": 8811,
+      "thrash": 0,
+      "pass": true
+    },
+    "stress": {
+      "max_resident": 2,
+      "loads": 20,
+      "unloads": 17,
+      "max_evictable": 7,
+      "cap_violations": 0,
+      "thrash": 0,
+      "pop_pct": 1.81,
+      "deterministic": true,
+      "pass": true
+    },
+    "wiring_missing": [],
+    "pass": true
+  },
+  "flat_facade_u": {
+    "pass": true,
+    "parts": [
+      {
+        "part": "pyramid__glass",
+        "triangles": 4,
+        "max_vertical_grad": 1e-06,
+        "face_spans_m": [
+          180.0,
+          180.0,
+          180.0,
+          180.0
+        ],
+        "whole_bays": true,
+        "pass": true
+      }
+    ]
   },
   "auto_subscores": {
     "geo_fidelity": 11.0,
@@ -389,5 +560,5 @@
   },
   "gates_automated_pass": true,
   "tiles": 9,
-  "eval_s": 40.8
+  "eval_s": 52.8
 }

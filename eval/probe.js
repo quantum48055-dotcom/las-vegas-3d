@@ -44,6 +44,12 @@ function serve() {
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => window.__metrics && window.__metrics.done, null, { timeout: 120000 });
   const metrics = await page.evaluate(() => window.__metrics);
+  // Loop 12 (#7): tiles stream by view; play the tour for one lap in 0.25 s steps so every tile it sees loads.
+  const tour = await page.evaluate(async () => {
+    const seen = new Set();
+    for (let u = 0; u < 1; u += 0.01) { window.__tourAt(u); await window.__stream.settle(); Object.keys(window.__stream.state().resident).forEach((id) => seen.add(id)); }
+    return [...seen];
+  });
   const cams = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cameras.json'))).cameras;
   const shots = [];
   for (const c of cams) {
@@ -54,7 +60,7 @@ function serve() {
   }
   const maxCalls = Math.max(...shots.map((s) => s.calls));
   const maxTris = Math.max(...shots.map((s) => s.triangles));
-  console.log('PROBE_JSON ' + JSON.stringify({ ...metrics, calls: maxCalls, triangles: maxTris,
+  console.log('PROBE_JSON ' + JSON.stringify({ ...metrics, tourTiles: tour, calls: maxCalls, triangles: maxTris,
     errors: [...metrics.errors, ...consoleErrors], shots }));
   await browser.close();
   srv.close();
