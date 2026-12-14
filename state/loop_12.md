@@ -24,3 +24,13 @@ columns stay vertical instead of fanning to the apex.
    in each face (apex vertex u = face start + half its span), checked in eval/run_eval.py from the built GLB.
 5. G1–G4 pass; G3 initial load now counts only the start camera's tile set (from stream_check) and drops;
    day_aerial/west_skyline previews within 2 LSB mean of best; node --check on every web/*.js.
+
+## Student
+- data/streaming.json, per-tile bbox (geo/build_tiles.py tile_stats), web/stream.js, main.js streaming + settleTiles + window.__stream,
+  probe.js tour settle, eval/stream_check.mjs, run_eval stream_check + G3 start set + flat_facade_check, README.
+- #40: geo/landmarks.py planar_face_u for flat facade parts.
+
+## Evaluator / Decide
+Separate evaluator subagent (artifacts + rubric only). Score 46 (geo 7, day 9, night 7, web 10, code 13), gates G1–G4 pass
+(G2 static). Acceptance 1–5 ✓. KEEP: 46 > 43. Code commit c8a2203. New #44 (settle by count, failed tiles never retry; settle
+part fixed after scoring, not re-scored), #45 (stream_check harness limits).
