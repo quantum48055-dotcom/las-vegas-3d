@@ -34,6 +34,13 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 - Facade: `TEXCOORD_0` = facade UV in metres, `COLOR_0.r` = seed (never albedo: both renderers drop the vertex-colour multiply on import). The window function lives in
   `web/facade.glsl` and `blender/facade_nodes.py`, both parameterised by `data/facade.json`;
   `eval/parity_blender.py` checks the Blender node group pixel-for-pixel against `eval/facade_ref.py`.
+- Window lights (loop 10): every facade part (`COLOR_0.g` = facade_type / 255 > 0) emits from its lit windows in
+  both renderers (`apply_windows` in `blender/facade_nodes.py`, `applyFacade` in `web/main.js`). Occupancy and
+  strength are per lighting preset (`window_occupancy`, `window_emission` in `data/lighting.json`, blended by the
+  time-of-day slider); a lit window is cool white when its hash h < occupancy × `cool_share`, else warm. The seed
+  is snapped to a byte-exact value because Blender imports `COLOR_0` as an sRGB byte colour, and Blender's UV V is
+  1 − v. Checks: per-pixel parity (window, lit, cool), occupancy share, neighbour independence of the 2-D hash, and
+  a glslang compile of the lines main.js injects (`eval/glsl_facade_check.mjs`).
 
 ## Layout
 

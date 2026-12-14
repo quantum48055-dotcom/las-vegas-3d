@@ -3,6 +3,7 @@ import bpy
 
 from common import load_json
 from carpet_nodes import apply_carpet
+from facade_nodes import apply_windows
 from haze import apply_haze, below_horizon_world
 from sun import sun_lamp_euler
 
@@ -46,6 +47,7 @@ def apply_day_rig(scene, preset_name="day"):
     nt.links.new(sky.outputs[0], bg.inputs[0])
     below_horizon_world(world, sky.outputs[0], p.get("sky_strength", 0.12), p)
     apply_carpet(p)  # city carpet albedo + night emission (loop 6), before the haze mix
+    apply_windows(p)  # occupancy window lights on facade parts (loop 10), before the haze mix
     apply_haze(p)
     scene.world = world
     scene.view_settings.exposure = p.get("exposure", 0.0)

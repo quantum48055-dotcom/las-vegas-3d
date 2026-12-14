@@ -3,6 +3,8 @@
 Facade convention (shared with web/facade.glsl and blender/facade_nodes.py):
   TEXCOORD_0 = facade UV in metres (u along the footprint perimeter, v up).
   COLOR_0    = (seed, facade_type / 255, 0, 1) so both renderers draw identical window grids.
+  The seed is snapped to a byte-exact value (loop 10): Blender's glTF importer stores COLOR_0 as an sRGB byte
+  colour, so only values linear(k / 255) survive the round trip unchanged and both renderers hash the same seed.
 """
 import json
 import struct
@@ -12,6 +14,22 @@ import numpy as np
 
 def _pad4(b, fill=b"\x00"):
     return b + fill * ((4 - len(b) % 4) % 4)
+
+
+def srgb_to_linear(c):
+    c = np.asarray(c, np.float64)
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def linear_to_srgb(v):
+    v = np.asarray(v, np.float64)
+    return np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(np.maximum(v, 0.0), 1.0 / 2.4) - 0.055)
+
+
+def byte_exact(v):
+    """Nearest value that survives linear -> sRGB byte -> linear unchanged (Blender BYTE_COLOR import)."""
+    k = np.clip(np.round(linear_to_srgb(v) * 255.0), 0, 255)
+    return float(np.float32(srgb_to_linear(k / 255.0)))
 
 
 def mesh_primitive(positions, indices, normals=None, uvs=None, colors=None, material=0):

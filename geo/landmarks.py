@@ -13,7 +13,7 @@ from itertools import groupby
 
 import numpy as np
 
-from geo.export import mesh_primitive
+from geo.export import byte_exact, mesh_primitive
 from geo.project import load_json, lonlat_to_local
 from geo.terrain import ground_y, vertex_normals
 
@@ -108,7 +108,7 @@ def landmark_meshes(lm, material_index, seed):
         spec = lm["parts"][part]
         colors = None
         if spec.get("facade_type") is not None:
-            colors = np.tile([seed, spec["facade_type"] / 255.0, 0.0, 1.0], (len(pos), 1))
+            colors = np.tile([byte_exact(seed), spec["facade_type"] / 255.0, 0.0, 1.0], (len(pos), 1))
         prim = mesh_primitive(pos, idx, normals=vertex_normals(pos, idx), uvs=uv, colors=colors,
                               material=material_index[spec["material"]])
         meshes.append((f"{lm['id']}__{part}", [prim]))
