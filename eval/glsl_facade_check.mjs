@@ -25,7 +25,7 @@ try {
   const mod = require('@webgpu/glslang/dist/node-devel/glslang.js')();
   const glslang = await new Promise((ok) => { mod.then((x) => { delete x.then; ok(x); }); });
   const spv = glslang.compileGLSL(shader, 'fragment', false);
-  res = { pass: spv.length > 0 && injected.includes('lv_facade('), spirv_words: spv.length, injected_lines: injected.split('\n').length };
+  res = { pass: spv.length > 0 && /lv_facade(_aa)?\(/.test(injected) && glsl.includes('vec3 lv_facade_aa('), spirv_words: spv.length, injected_lines: injected.split('\n').length };
 } catch (e) {
   res = { pass: false, error: String(e).slice(0, 400), injected_found: Boolean(injected) };
 }

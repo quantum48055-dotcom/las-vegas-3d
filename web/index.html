@@ -13,7 +13,22 @@
   #ui button { font: inherit; color: #cfd6e4; background: #1c2436; border: 1px solid #3a4660; border-radius: 4px;
                padding: 3px 8px; cursor: pointer; }
   #ui input[type=range] { width: 220px; }
-  #cams { display: flex; gap: 4px; flex-wrap: wrap; }
+  #cams, #places { display: flex; gap: 4px; flex-wrap: wrap; max-width: 420px; }
+  #spots { position: fixed; inset: 0; pointer-events: none; }
+  .spot { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; padding: 0;
+          border: 2px solid #f2f5fb; background: rgba(255,170,60,.85); box-shadow: 0 0 6px rgba(0,0,0,.6);
+          pointer-events: auto; cursor: pointer; }
+  .spot.open, .spot.near { background: #ffd27a; border-color: #ffd27a; box-shadow: 0 0 10px #ffd27a; }
+  #card { position: fixed; right: 8px; top: 8px; width: 280px; color: #e6ebf4; background: rgba(11,15,26,.86);
+          border: 1px solid #3a4660; border-radius: 8px; padding: 10px 12px; }
+  #card .title { font-size: 15px; font-weight: 600; margin-right: 20px; }
+  #card .facts { opacity: .8; margin: 4px 0 6px; }
+  #card .blurb { line-height: 1.35; }
+  #card .row { display: flex; gap: 6px; margin-top: 8px; }
+  #card button { font: inherit; color: #cfd6e4; background: #1c2436; border: 1px solid #3a4660; border-radius: 4px;
+                 padding: 3px 8px; cursor: pointer; }
+  #card button:disabled { opacity: .45; cursor: default; }
+  #card .close { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 16px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -26,8 +41,17 @@
 <div id="hud"></div>
 <div id="ui">
   <label>Time of day <input id="tod" type="range" min="0" max="1" step="0.001" value="0"> <span id="todLabel"></span></label>
-  <div><button id="tour">Play tour</button> <span style="opacity:.7">drag to orbit · T tour · 1–3 cameras</span></div>
+  <div><button id="tour">Play tour</button> <span style="opacity:.7">drag to orbit · T tour · 1–3 cameras · Esc close</span></div>
   <div id="cams"></div>
+  <div id="places"></div>
+</div>
+<div id="spots"></div>
+<div id="card" hidden>
+  <button class="close" aria-label="Close">×</button>
+  <div class="title"></div>
+  <div class="facts"></div>
+  <div class="blurb"></div>
+  <div class="row"><button class="fly">Fly here</button><button class="pano" disabled>Panorama</button></div>
 </div>
 <div id="credits">© OpenStreetMap contributors · USGS 3DEP</div>
 <script type="module" src="main.js"></script>

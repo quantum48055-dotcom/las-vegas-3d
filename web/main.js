@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
+import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, loadMs: 0, errors: [], done: false };
 window.__metrics = metrics;
@@ -92,7 +93,7 @@ function applyFacade(o) {
     sh.fragmentShader = 'varying vec2 vLvUV;\nvarying vec2 vLvSeed;\nuniform float uWinOcc;\nuniform float uWinEmission;\n' +
       'uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\n' + facadeGLSL + '\n' +
       sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
-        'vec3 lvF = lv_facade(vLvUV, vLvSeed.x, uWinOcc);\n' +
+        'vec3 lvF = lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc);\n' +
         'totalEmissiveRadiance += step(0.001, vLvSeed.y) * uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);');
   };
   o.material = material;
@@ -174,6 +175,7 @@ function applyPreset(name) {
 
 function setCamera(id) {
   stopTour();
+  exitPano();
   const cams = manifest.cameras;
   const c = cams.cameras.find((k) => k.id === id) || cams.cameras[0];
   camera.fov = c.fov_deg;
@@ -240,6 +242,120 @@ function buildUI() {
   applyTime(tod.start);
 }
 
+// Hotspots (loop 11, P5): manifest.hotspots (geo/hotspots.py from data/hotspots.json + landmarks.json) become
+// screen-space markers, a "Places" list and a card with facts, a fly-to view and a panorama slot. Marker
+// positions use web/hotspots.js projectPoint (the same math eval/hotspot_check.mjs runs). Text via textContent.
+let cfg = null, spotEls = [], openId = null, panoMesh = null;
+
+function hotspotById(id) { return manifest.hotspots.find((h) => h.id === id); }
+
+function flyTo(id) {
+  const h = hotspotById(id);
+  if (!h) return null;
+  stopTour();
+  exitPano();
+  camera.fov = h.view.fov_deg;
+  camera.position.set(...h.view.pos);
+  controls.target.set(...h.view.target);
+  camera.lookAt(controls.target);
+  camera.updateProjectionMatrix();
+  if (h.preset) applyPreset(h.preset);
+  return h.view;
+}
+
+function openCard(id) {
+  const h = hotspotById(id);
+  const card = document.getElementById('card');
+  if (!h) { card.hidden = true; openId = null; return null; }
+  openId = id;
+  const L = cardLines(h);
+  card.querySelector('.title').textContent = L.title;
+  card.querySelector('.facts').textContent = L.facts;
+  card.querySelector('.blurb').textContent = L.blurb;
+  const pano = card.querySelector('.pano');
+  const url = h.pano && cfg.panos ? cfg.panos[h.pano] : null;
+  pano.disabled = !url;
+  pano.title = url ? 'Open the 360° panorama' : 'Panorama arrives with the photoreal pass';
+  card.hidden = false;
+  spotEls.forEach((el) => el.classList.toggle('open', el.dataset.id === id));
+  return L;
+}
+
+function closeCard() { openCard(null); }
+
+// Panorama slot: config.json panos[key] = equirect image URL (P6 Cycles render). Shown on a back-faced sphere
+// around the hotspot's view position; orbiting turns in place. Exit restores the city.
+function showPano(id) {
+  const h = hotspotById(id);
+  const url = h && h.pano && cfg.panos ? cfg.panos[h.pano] : null;
+  if (!url) return false;
+  flyTo(id);
+  new THREE.TextureLoader().load(url, (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    exitPano();
+    panoMesh = new THREE.Mesh(new THREE.SphereGeometry(400, 64, 32),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthTest: false }));
+    panoMesh.position.copy(camera.position);
+    panoMesh.renderOrder = 10;
+    scene.add(panoMesh);
+    const dir = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+    controls.target.copy(camera.position).add(dir.multiplyScalar(1));
+    document.getElementById('card').querySelector('.pano').textContent = 'Exit panorama';
+  }, undefined, (e) => metrics.errors.push(`pano ${id}: ${e.message || e}`));
+  return true;
+}
+
+function exitPano() {
+  if (!panoMesh) return;
+  scene.remove(panoMesh);
+  panoMesh.geometry.dispose();
+  panoMesh.material.map.dispose();
+  panoMesh.material.dispose();
+  panoMesh = null;
+  document.getElementById('card').querySelector('.pano').textContent = 'Panorama';
+}
+
+function buildHotspots() {
+  const layer = document.getElementById('spots');
+  const list = document.getElementById('places');
+  for (const h of manifest.hotspots) {
+    const el = document.createElement('button');
+    el.className = 'spot';
+    el.dataset.id = h.id;
+    el.title = h.label;
+    el.addEventListener('click', () => openCard(h.id));
+    layer.appendChild(el);
+    spotEls.push(el);
+    const b = document.createElement('button');
+    b.textContent = h.label;
+    b.addEventListener('click', () => { openCard(h.id); flyTo(h.id); });
+    list.appendChild(b);
+  }
+  const card = document.getElementById('card');
+  card.querySelector('.close').addEventListener('click', closeCard);
+  card.querySelector('.fly').addEventListener('click', () => openId && flyTo(openId));
+  card.querySelector('.pano').addEventListener('click', () => (panoMesh ? exitPano() : openId && showPano(openId)));
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { exitPano(); closeCard(); } });
+}
+
+function updateHotspots() {
+  const cam = { pos: camera.position.toArray(), target: controls.target.toArray(), fov_deg: camera.fov };
+  const w = renderer.domElement.clientWidth, hgt = renderer.domElement.clientHeight;
+  const near = tourOn ? nearestHotspot(manifest.hotspots, cam.pos, manifest.tour.highlight_m || 900) : -1;
+  manifest.hotspots.forEach((h, i) => {
+    const s = toScreen(projectPoint(cam, camera.aspect, h.anchor), w, hgt);
+    const el = spotEls[i];
+    el.hidden = !s.inside || Boolean(panoMesh);
+    el.style.transform = `translate(${s.left.toFixed(1)}px, ${s.top.toFixed(1)}px)`;
+    el.classList.toggle('near', i === near);
+  });
+}
+
+window.__hotspots = {
+  ids: () => manifest.hotspots.map((h) => h.id), open: openCard, flyTo, showPano, close: closeCard,
+  screen: () => spotEls.map((el) => ({ id: el.dataset.id, hidden: el.hidden, transform: el.style.transform })),
+};
+
 const clock = new THREE.Clock();
 function frame() {
   const dt = clock.getDelta();
@@ -250,6 +366,7 @@ function frame() {
     controls.update();
   }
   skyDome.position.copy(camera.position);
+  updateHotspots();
   renderer.render(scene, camera);
 }
 
@@ -271,7 +388,7 @@ async function loadTiles() {
 }
 
 async function main() {
-  const cfg = await (await fetch('config.json')).json();
+  cfg = await (await fetch('config.json')).json();
   manifest = await (await fetch(cfg.manifest)).json();
   carpetGLSL = await (await fetch('carpet.glsl')).text();
   facadeGLSL = await (await fetch('facade.glsl')).text();
@@ -279,6 +396,7 @@ async function main() {
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
   await loadTiles();
   buildUI();
+  buildHotspots();
   setCamera(cfg.start_camera);
   metrics.loadMs = Math.round(performance.now() - t0);
   metrics.done = true;

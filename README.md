@@ -60,5 +60,19 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
   (pyramid, lattice tower replica silhouette; radius = corner distance, flat-shaded at <= 8 segments).
 - `wheel` spec (observation wheel): rim torus, hub, cable spokes, spherical cabins, one-sided A-frame; `diameter_m`
   is the outer diameter to the cabins. Estimates are marked in each landmark's `profile_note`.
+- Smooth facade parts (> 8 segments, e.g. the STRAT pod) use one u span per part (loop 11, #36): the largest
+  ring's perimeter snapped to whole bays, so window columns stay vertical where the radius changes.
 - Check camera `strip_south` (data/cameras.json, `check_landmarks: true`, `radius_m` widens its tile radius) frames the
   Sphere, wheel, lattice tower replica and pyramid; every built landmark must be visible in some checked camera.
+
+## Hotspots (loop 11; geo/hotspots.py, data/hotspots.json, web/hotspots.js)
+- One hotspot per built landmark: label from `data/landmarks.json`, original one-line blurb + framing in
+  `data/hotspots.json`; `geo/build_tiles.py` writes `manifest.hotspots` (anchor above the measured top, fly-to view
+  sized so the landmark fills `fill` of the frame, pano key).
+- Viewer: orange markers (projected each frame with `web/hotspots.js projectPoint`), a Places list, a card with
+  facts, Fly here and Panorama (enabled when `web/config.json panos[key]` names an equirect image; P6 renders them).
+  Esc closes the card. While the tour plays the nearest marker within `tour.highlight_m` lights up.
+  Hooks: `window.__hotspots.{ids, open, flyTo, showPano, close, screen}`.
+- `eval/hotspot_check.mjs` checks labels, anchors and that each fly-to view frames its landmark at 640x360.
+- Window edges in the viewer use `lv_facade_aa` (web/facade.glsl): fwidth box filter, fading to the cell mean
+  below ~2 px per bay (#37). Cycles keeps `lv_facade` (parity-tested).

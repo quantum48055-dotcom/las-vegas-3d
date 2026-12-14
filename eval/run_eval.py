@@ -506,6 +506,18 @@ def viewer_controls():
     return res
 
 
+def hotspot_check():
+    """Hotspot cards (loop 11, #6): web/hotspots.js run in Node against the built manifest (labels, anchors,
+    fly-to framing at 640x360, behind-camera culling) + viewer wiring; node --check on every web/*.js."""
+    node = shutil.which("node") or "node"
+    rc, out, err, secs = run([node, os.path.join(ROOT, "eval", "hotspot_check.mjs")], timeout=60)
+    res = tagged_json(out, "HOTSPOT_JSON") or {"pass": False, "error": err[-300:]}
+    syntax = {os.path.basename(f): run([node, "--check", f])[0] == 0 for f in glob.glob(os.path.join(ROOT, "web", "*.js"))}
+    res["js_syntax"] = syntax
+    res["pass"] = bool(res.get("pass")) and all(syntax.values())
+    return res
+
+
 def auto_scores(m):
     g = m["geo"]
     geo = 0.0
@@ -544,6 +556,7 @@ def main():
     m["haze_parity"] = haze_parity()
     m["preview_checks"] = preview_checks(manifest)
     m["viewer_controls"] = viewer_controls()
+    m["hotspots"] = hotspot_check()
     m["auto_subscores"] = auto_scores(m)
     m["gates_automated_pass"] = all([m["G1"]["pass"], m["G2"]["pass"], m["G3"]["pass"], m["G4"]["pass_automated"]])
     m["tiles"] = len(manifest["tiles"])
@@ -553,7 +566,7 @@ def main():
     print(json.dumps({"gates_automated_pass": m["gates_automated_pass"], "G1": m["G1"]["pass"], "G2": m["G2"]["pass"],
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
-                      "viewer_controls": m["viewer_controls"]["pass"],
+                      "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

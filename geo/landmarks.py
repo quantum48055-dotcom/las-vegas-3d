@@ -64,12 +64,22 @@ def drop_degenerate(pos, uv, idx, eps=1e-9):
     return pos[used], uv[used], remap[tri].astype(np.uint32).ravel()
 
 
-def lathe(cx, cz, base_y, rows, cap=True, segments=SEGMENTS, rot=0.0):
-    """rows: [[h, r, lobe], ...] bottom to top. Returns positions, uvs, indices (CCW outward)."""
+def facade_perimeter(cx, cz, rows, segments, rot, bay_w):
+    """Loop 11 (#36): one u span for every ring of a smooth facade part, the largest ring's perimeter snapped to
+    whole bays, so window columns stay vertical where the radius changes (no per-ring bay count)."""
+    longest = max(ring(cx, cz, 0.0, r, lobe, segments, rot)[1][-1] for _, r, lobe in rows)
+    return max(1, round(longest / bay_w)) * bay_w
+
+
+def lathe(cx, cz, base_y, rows, cap=True, segments=SEGMENTS, rot=0.0, u_span=None):
+    """rows: [[h, r, lobe], ...] bottom to top. Returns positions, uvs, indices (CCW outward).
+    u_span: when set, u = (arc fraction of the ring) * u_span on every ring instead of the ring's own arc length."""
     k = segments + 1
     pos, uv = [], []
     for h, r, lobe in rows:
         pts, u = ring(cx, cz, base_y + h, r, lobe, segments, rot)
+        if u_span is not None:
+            u = u / u[-1] * u_span if u[-1] > 0 else np.linspace(0.0, u_span, len(u))
         pos.append(pts)
         uv.append(np.stack([u, np.full_like(u, h)], 1))
     pos, uv = np.concatenate(pos), np.concatenate(uv)
@@ -103,9 +113,14 @@ def landmark_meshes(lm, material_index, seed):
     prof = lm["profile"]
     groups = [(part, [r[:3] for r in rows]) for part, rows in groupby(prof, key=lambda r: r[3])]
     meshes = []
+    bay_w = load_json("data/facade.json")["bay_w_m"]
     for gi, (part, rows) in enumerate(groups):
-        pos, uv, idx = drop_degenerate(*lathe(cx, cz, base, rows, cap=gi == len(groups) - 1, segments=segs, rot=rot))
         spec = lm["parts"][part]
+        u_span = None
+        if spec.get("facade_type") is not None and segs > 8:  # smooth facade parts only; flat (<= 8) keep arc u
+            u_span = facade_perimeter(cx, cz, rows, segs, rot, bay_w)
+        pos, uv, idx = drop_degenerate(*lathe(cx, cz, base, rows, cap=gi == len(groups) - 1, segments=segs, rot=rot,
+                                              u_span=u_span))
         colors = None
         if spec.get("facade_type") is not None:
             colors = np.tile([byte_exact(seed), spec["facade_type"] / 255.0, 0.0, 1.0], (len(pos), 1))

@@ -1,12 +1,8 @@
 {
-  "loop": 11,
-  "lock": {
-    "loop": 11,
-    "at": "2026-12-14T02:45:08Z",
-    "by": "loop-11 thread"
-  },
-  "last_kept": 39,
-  "best": 39,
+  "loop": 12,
+  "lock": null,
+  "last_kept": 43,
+  "best": 43,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -17,9 +13,10 @@
     "loop-07": "9b615a2",
     "loop-08": "391602b",
     "loop-09": "208077e",
-    "loop-10": "2504633"
+    "loop-10": "2504633",
+    "loop-11": "1802dd0"
   },
-  "next_hint": "Loop 11: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 10 wired occupancy window lights (pod + pyramid; every OSM building will reuse applyFacade/apply_windows). Evaluator suggests #6 first half: viewer hotspot cards for the 5 built landmarks (OSM place names from landmarks.json, wired to tour/cameras) plus S fixes #36 (pod window shear: one reference radius per lathe part) and #37 (fwidth-filtered window edges in the viewer). Tour still does not pass the new landmarks.",
-  "best_loop": 10,
+  "next_hint": "Loop 12: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 11 added hotspot cards for the 5 built landmarks (manifest.hotspots, web/hotspots.js, Places list, fly-to, empty pano slot). Evaluator suggests #7 tile streaming (frustum + distance load, LRU unload, LOD crossfade if it fits) with a Node test of the streaming math, plus S rider #40 (pyramid flat faces: planar u per face so windows stop fanning to the apex).",
+  "best_loop": 11,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

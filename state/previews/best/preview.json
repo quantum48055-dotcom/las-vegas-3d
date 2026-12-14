@@ -4,31 +4,31 @@
     {
       "camera": "day_aerial",
       "objects": 21,
-      "render_s": 4.72,
+      "render_s": 5.07,
       "path": "state/previews/latest/day_aerial.png"
     },
     {
       "camera": "night_street",
       "objects": 14,
-      "render_s": 2.11,
+      "render_s": 2.35,
       "path": "state/previews/latest/night_street.png"
     },
     {
       "camera": "night_high_aerial",
       "objects": 21,
-      "render_s": 5.58,
+      "render_s": 5.94,
       "path": "state/previews/latest/night_high_aerial.png"
     },
     {
       "camera": "west_skyline",
       "objects": 11,
-      "render_s": 3.61,
+      "render_s": 3.48,
       "path": "state/previews/latest/west_skyline.png"
     },
     {
       "camera": "strip_south",
       "objects": 23,
-      "render_s": 4.25,
+      "render_s": 4.15,
       "path": "state/previews/latest/strip_south.png"
     }
   ]
