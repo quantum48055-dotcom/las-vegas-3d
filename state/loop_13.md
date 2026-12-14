@@ -22,3 +22,16 @@ lighting preset (led_emission), animated in the viewer only; plus bloom in both 
 4. #44: stream_check retry sim: a tile that fails retries after retry_s, then 2×, 4×…, stops after retry_max failures,
    loads once the host recovers; deterministic on a second run.
 5. G1–G4 pass; initial load and draw calls do not grow by more than 2 %.
+
+## Student
+- data/led.json, eval/led_ref.py, web/led.glsl, blender/led_nodes.py (LV_LED + apply_led in both rigs), geo/landmarks.py LED uv
+  (angle fraction, height fraction), manifest.led + led_materials; blender/bloom.py (Glare Bloom, CPU compositor: the default GPU
+  device aborts headless without EGL), web/main.js EffectComposer + UnrealBloomPass + OutputPass and LED material injection;
+  lighting presets led_emission / bloom_strength + bloom block; check camera strip_night.
+- #44: web/stream.js markFailed with retry_at backoff, gaveUp; data/streaming.json retry_s / retry_max; stream_check retry sim.
+- Checks: eval/parity_led.py, eval/glsl_led_check.mjs, run_eval led_bloom_check.
+
+## Evaluator / Decide
+Separate evaluator subagent (artifacts + rubric only). Score 48 (geo 7, day 9, night 9, web 11, code 12), gates G1–G4 pass
+(G2 static). Acceptance 1–5 pass. KEEP: 48 > 46. README section added after scoring (#49), not re-scored. New #46 bloom reads as a
+veil (no halo), #47 LED pattern soft pastel stripes, #48 viewer code never run in a browser.

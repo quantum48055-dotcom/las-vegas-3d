@@ -78,3 +78,15 @@ With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/previe
 - `eval/hotspot_check.mjs` checks labels, anchors and that each fly-to view frames its landmark at 640x360.
 - Window edges in the viewer use `lv_facade_aa` (web/facade.glsl): fwidth box filter, fading to the cell mean
   below ~2 px per bay (#37). Cycles keeps `lv_facade` (parity-tested).
+
+## LED content + bloom (loop 13)
+- LED parts (`landmarks.json` parts with `led: true`, now the Sphere shell) carry `TEXCOORD_0` = (angle fraction 0..1,
+  height fraction 0..1). One original generative function (abstract drifting colour bands, `data/led.json`) lives in
+  `web/led.glsl` (animated by time), `blender/led_nodes.py` (LV_LED node group, t = 0) and `eval/led_ref.py`;
+  `eval/parity_led.py` checks Blender against numpy, `eval/glsl_led_check.mjs` compiles the GLSL. Emission per preset:
+  `led_emission` in `data/lighting.json`.
+- Bloom on the linear image before AgX: three.js `UnrealBloomPass` + `OutputPass` (web/main.js `draw()`), Blender
+  compositor Glare "Bloom" on the CPU compositor (`blender/bloom.py`). Strength per preset (`bloom_strength`, 0 by day),
+  threshold/radius/size in `data/lighting.json` `bloom`.
+- Check camera `strip_night` (night) frames the Sphere for the LED and bloom checks (`eval/run_eval.py led_bloom_check`).
+- Streaming (#44): a failed tile retries after `retry_s`, then doubling, up to `retry_max` failures (`data/streaming.json`).

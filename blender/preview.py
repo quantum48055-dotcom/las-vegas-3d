@@ -14,6 +14,7 @@ import bpy  # noqa: E402
 
 from assemble import assemble_for_camera  # noqa: E402
 from common import ROOT, load_json, look_at, reset_scene, scene_to_blender  # noqa: E402
+from bloom import apply_bloom  # noqa: E402
 from facade_nodes import build_facade_group  # noqa: E402
 from rig_day import apply_day_rig  # noqa: E402
 from rig_night import apply_night_rig  # noqa: E402
@@ -56,6 +57,7 @@ def add_camera(scene, cam):
 def render_mask(scene, path):
     """Geometry alpha mask (1 spp, transparent film): sky = 0, terrain/buildings = 1. Feeds the skyline checks."""
     scene.render.film_transparent = True
+    scene.render.use_compositing = False  # geometry alpha only, no bloom
     scene.cycles.samples = 1
     scene.cycles.use_denoising = False
     scene.render.image_settings.color_mode = "RGBA"
@@ -69,6 +71,7 @@ def render_camera(cam, res, outdir):
     build_facade_group()
     names = assemble_for_camera(cam, cam.get("radius_m", 3000.0))
     (apply_night_rig if cam["preset"] == "night" else apply_day_rig)(scene, cam["preset"])
+    apply_bloom(scene, load_json("data/lighting.json")["presets"][cam["preset"]])  # loop 13: off by day
     add_camera(scene, cam)
     setup_render(scene, res)
     path = os.path.join(outdir, cam["id"] + ".png")

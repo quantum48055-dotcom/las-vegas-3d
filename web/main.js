@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
@@ -24,6 +28,19 @@ const sun = new THREE.DirectionalLight(0xffffff, 3);
 const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6);
 scene.add(sun, hemi);
 const controls = new OrbitControls(camera, renderer.domElement);
+
+// Bloom (loop 13, #2): RenderPass (linear HDR, half float) -> UnrealBloomPass -> OutputPass (AgX + sRGB), the same order
+// as Blender's compositor Glare "Bloom" before the view transform (blender/bloom.py). Strength per lighting preset
+// (bloom_strength), radius/threshold from data/lighting.json bloom; strength 0 (day) draws without the composer.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.45, 0.9);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+function draw() {
+  if (bloomPass.strength > 0) composer.render();
+  else renderer.render(scene, camera);
+}
 controls.enableDamping = true;
 
 let manifest = null;
@@ -101,6 +118,34 @@ function applyFacade(o) {
   o.material = material;
 }
 
+// LED content (loop 13, #2): web/led.glsl (the LV_LED function, parity-tested against Blender) on every LED part
+// (landmarks.json parts with led: true, matched by glTF material name; TEXCOORD_0 = angle fraction, height fraction).
+// Emission per blended preset (led_emission); the bands drift with uLedTime (Cycles renders t = 0).
+const ledUniforms = { uLedEmission: { value: 0.0 }, uLedTime: { value: 0.0 }, uLedA: { value: new THREE.Color() }, uLedB: { value: new THREE.Color() } };
+let ledGLSL = '';
+let ledMaterialNames = new Set();
+const LED_UNIFORMS = { k1: 'uLedK1', q1: 'uLedQ1', w1: 'uLedW1', k2: 'uLedK2', q2: 'uLedQ2', w2: 'uLedW2', p2: 'uLedP2', base: 'uLedBase' };
+
+function isLedMesh(o) {
+  return Boolean(o.geometry && o.geometry.attributes.uv && ledMaterialNames.has(o.material.name));
+}
+
+function applyLed(o) {
+  const material = o.material.clone();
+  material.name = o.material.name + '__led';
+  const lp = manifest.led;
+  material.onBeforeCompile = (sh) => {
+    for (const [k, u] of Object.entries(LED_UNIFORMS)) sh.uniforms[u] = { value: lp[k] };
+    Object.assign(sh.uniforms, ledUniforms);
+    sh.vertexShader = 'varying vec2 vLvLed;\n' +
+      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvLed = uv;');
+    sh.fragmentShader = 'varying vec2 vLvLed;\nuniform float uLedEmission;\n' + ledGLSL + '\n' +
+      sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
+        'totalEmissiveRadiance += uLedEmission * lv_led(vLvLed.x, vLvLed.y, uLedTime);');
+  };
+  o.material = material;
+}
+
 // Gradient sky dome (loop 5): zenith -> haze_color at the horizon -> haze_color below it, so the
 // viewer never shows lower sky past the far terrain (matches blender/haze.py below_horizon_world).
 const skyUniforms = { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } };
@@ -154,6 +199,8 @@ function applyTime(t) {
   carpetUniforms.uCarpetEmission.value = p.carpet_emission || 0.0;
   facadeUniforms.uWinOcc.value = p.window_occupancy || 0.0;
   facadeUniforms.uWinEmission.value = p.window_emission || 0.0;
+  ledUniforms.uLedEmission.value = p.led_emission || 0.0;
+  bloomPass.strength = p.bloom_strength || 0.0;
   hemi.intensity = p.hemi_strength;
   sun.color = new THREE.Color(...L.color);
   sun.intensity = L.intensity;
@@ -370,9 +417,10 @@ function frame() {
   }
   skyDome.position.copy(camera.position);
   updateHotspots();
+  ledUniforms.uLedTime.value += dt;
   streamAcc += dt;
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
-  renderer.render(scene, camera);
+  draw();
 }
 
 // Tile streaming (loop 12, #7): web/stream.js decides from the camera (plus the tour point lookahead_s ahead) which
@@ -406,13 +454,14 @@ function loadTile(t) {
       o.material.vertexColors = false;
       applyCarpet(o.material);
       if (isFacadeMesh(o)) applyFacade(o);
+      else if (isLedMesh(o)) applyLed(o);
     });
     scene.add(g.scene);
     tileGroups.set(t.id, g.scene);
     markLoaded(streamState, t.id, streamClock);
     everLoaded.add(t.id);
     metrics.loads += 1;
-  }).catch((e) => { markFailed(streamState, t.id); metrics.errors.push(`${t.id}: ${e.message || e}`); });
+  }).catch((e) => { markFailed(streamState, t.id, streamClock, manifest.streaming); metrics.errors.push(`${t.id}: ${e.message || e}`); });
 }
 
 function unloadTile(id) {
@@ -459,6 +508,12 @@ async function main() {
   manifest = await (await fetch(cfg.manifest)).json();
   carpetGLSL = await (await fetch('carpet.glsl')).text();
   facadeGLSL = await (await fetch('facade.glsl')).text();
+  ledGLSL = await (await fetch('led.glsl')).text();
+  ledUniforms.uLedA.value.setRGB(...manifest.led.color_a);
+  ledUniforms.uLedB.value.setRGB(...manifest.led.color_b);
+  ledMaterialNames = new Set(manifest.led_materials || []);
+  bloomPass.threshold = manifest.lighting.bloom.threshold;
+  bloomPass.radius = manifest.lighting.bloom.radius;
   facadeUniforms.uWinWarm.value.setRGB(...manifest.facade.window_warm);
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
   buildUI();
@@ -474,6 +529,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
 });
 
 main().catch((e) => { metrics.errors.push(String(e)); metrics.done = true; });

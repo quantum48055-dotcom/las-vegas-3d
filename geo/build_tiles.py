@@ -136,7 +136,7 @@ def build_all(force=False):
     aoi = load_json("data/aoi.json")
     manifest = {"crs": aoi["crs"], "origin": aoi["origin"], "datum_m": aoi["datum_m"],
                 "credits": ["© OpenStreetMap contributors", "USGS 3DEP"],
-                "facade": load_json("data/facade.json"), "carpet": load_json("data/carpet.json"), "lighting": load_json("data/lighting.json"),
+                "facade": load_json("data/facade.json"), "led": load_json("data/led.json"), "led_materials": sorted({sp["material"] for lm in load_json("data/landmarks.json")["landmarks"] for sp in lm.get("parts", {}).values() if sp.get("led")}), "carpet": load_json("data/carpet.json"), "lighting": load_json("data/lighting.json"),
                 "cameras": load_json("data/cameras.json"), "tour": load_json("data/splines.json")["tour"],
                 "streaming": load_json("data/streaming.json"), "tiles": []}
     rebuilt = 0
