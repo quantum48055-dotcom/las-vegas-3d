@@ -1,11 +1,8 @@
 {
-  "loop": 10,
-  "lock": {
-    "loop": 10,
-    "at": "2026-12-14T01:45:14Z"
-  },
-  "last_kept": 37,
-  "best": 37,
+  "loop": 11,
+  "lock": null,
+  "last_kept": 39,
+  "best": 39,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -15,9 +12,10 @@
     "loop-06": "72b19ae",
     "loop-07": "9b615a2",
     "loop-08": "391602b",
-    "loop-09": "208077e"
+    "loop-09": "208077e",
+    "loop-10": "2504633"
   },
-  "next_hint": "Loop 10: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 9 built 5 of 21 landmarks (Sphere, wheel, lattice replica, pyramid + STRAT); no scored camera or tour frames them yet. Cheapest gains: #3 window occupancy lighting (M; now pod + pyramid facades), #23 carpet remainder (S), remaining OSM-free landmarks (welcome sign, canopy on the approximate centreline). Consider routing the tour past the new landmarks. Harness #33/#34: visibility ring inside large landmarks; eval radius differs from assemble.tiles_near.",
-  "best_loop": 9,
+  "next_hint": "Loop 11: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 10 wired occupancy window lights (pod + pyramid; every OSM building will reuse applyFacade/apply_windows). Evaluator suggests #6 first half: viewer hotspot cards for the 5 built landmarks (OSM place names from landmarks.json, wired to tour/cameras) plus S fixes #36 (pod window shear: one reference radius per lathe part) and #37 (fwidth-filtered window edges in the viewer). Tour still does not pass the new landmarks.",
+  "best_loop": 10,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
