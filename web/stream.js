@@ -9,6 +9,9 @@ const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
+// Distance limit of a tile: load_m / unload_m are one number or one per tile kind.
+const lim = (v, kind) => (typeof v === 'number' ? v : v[kind]);
+
 // World box of a tile; tiles without a bbox fall back to their square footprint, 0-400 m high.
 export function tileBox(t) {
   if (t.bbox) return t.bbox;
@@ -51,7 +54,7 @@ export function wantedTiles(tiles, views, params) {
     const box = tileBox(t);
     for (const v of views) {
       const d = boxDistance(box, v.pos);
-      if (d <= params.near_m || (d <= params.load_m && boxInView(box, v, params.margin_deg))) {
+      if (d <= params.near_m || (d <= lim(params.load_m, t.kind) && boxInView(box, v, params.margin_deg))) {
         want[t.id] = Math.min(want[t.id] ?? Infinity, d);
       }
     }
@@ -72,7 +75,7 @@ export function streamStep(state, tiles, views, params, now) {
     .sort((a, b) => want[a] - want[b] || (a < b ? -1 : 1)).slice(0, Math.max(0, free));
   const minDist = (id) => Math.min(...views.map((v) => boxDistance(tileBox(byId[id]), v.pos)));
   const evictable = Object.keys(state.resident).filter((id) => !(id in want) && !params.always_kinds.includes(byId[id].kind));
-  const unload = evictable.filter((id) => minDist(id) > params.unload_m);
+  const unload = evictable.filter((id) => minDist(id) > lim(params.unload_m, byId[id].kind));
   const keep = evictable.filter((id) => !unload.includes(id)).sort((a, b) => state.resident[a] - state.resident[b] || (a < b ? -1 : 1));
   const evictableCount = Object.keys(state.resident).filter((id) => !params.always_kinds.includes(byId[id].kind)).length
     - unload.length + load.filter((id) => !params.always_kinds.includes(byId[id].kind)).length;

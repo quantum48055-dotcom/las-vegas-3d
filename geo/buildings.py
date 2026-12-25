@@ -188,7 +188,7 @@ def buildings_primitive(blds, material):
         if r is None:
             continue
         pos, idx = r
-        P.append(pos), N.append(np.tile([0.0, 1.0, 0.0], (len(pos), 1))), U.append(pos[:, [0, 2]])
+        P.append(pos), N.append(np.tile([0.0, 1.0, 0.0], (len(pos), 1))), U.append(np.zeros((len(pos), 2)))
         C.append(np.tile([b["seed"], 0.0, 0.0, 1.0], (len(pos), 1)))
         I.append(idx + off)
         off += len(pos)

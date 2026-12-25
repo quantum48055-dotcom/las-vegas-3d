@@ -33,6 +33,58 @@
         37000.0
       ],
       "step_m": 500
+    },
+    {
+      "id": "far_0",
+      "kind": "far",
+      "size_m": 9000,
+      "center_en": [
+        1500.0,
+        -5000.0
+      ],
+      "cell_rows": [
+        -15,
+        -5
+      ]
+    },
+    {
+      "id": "far_1",
+      "kind": "far",
+      "size_m": 9000,
+      "center_en": [
+        1500.0,
+        -1000.0
+      ],
+      "cell_rows": [
+        -5,
+        1
+      ]
+    },
+    {
+      "id": "far_2",
+      "kind": "far",
+      "size_m": 9000,
+      "center_en": [
+        1500.0,
+        2000.0
+      ],
+      "cell_rows": [
+        1,
+        7
+      ]
+    },
+    {
+      "id": "far_3",
+      "kind": "far",
+      "size_m": 9000,
+      "center_en": [
+        1500.0,
+        6250.0
+      ],
+      "cell_rows": [
+        7,
+        18
+      ]
     }
   ],
   "dem": {
@@ -2680,8 +2732,9 @@
     "hero_area_km2": 25.04,
     "context_area_km2": 92.86
   },
-  "_tiles_note": "'tiles' holds the far terrain ring (ring_far, 500 m grid of ring_30m.tif over extent_en, holed under every finer tile). Loop 15: the build emits every grid_tiles entry whose kind is in build_kinds, with buildings from data/lidar.",
+  "_tiles_note": "'tiles' holds the far terrain ring (ring_far, 500 m grid of ring_30m.tif over extent_en, holed under every finer tile). Loop 15: the build emits every grid_tiles entry whose kind is in build_kinds, with buildings from data/lidar. Loop 17: far_0..3 = the always-loaded far city (geo/farcity.py), cell_rows = 500 m cell rows each covers.",
   "build_kinds": [
-    "hero"
+    "hero",
+    "context"
   ]
 }

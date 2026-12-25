@@ -42,7 +42,10 @@ def sample_dem(east, north, rel="data/dem/hero_10m.tif"):
 
 def ground_y(east, north):
     """Scene y of the terrain at local east/north."""
-    return sample_dem(east, north) - load_json("data/aoi.json")["datum_m"]
+    z = np.asarray(sample_dem(east, north))
+    if np.isnan(z).any():  # nodata corners of the reprojected hero DEM: the ring DEM covers them
+        z = np.where(np.isnan(z), sample_dem(east, north, rel="data/dem/ring_30m.tif"), z)
+    return z - load_json("data/aoi.json")["datum_m"]
 
 
 def vertex_normals(pos, idx):
@@ -57,7 +60,7 @@ def vertex_normals(pos, idx):
     return vn / np.where(ln == 0, 1, ln)
 
 
-def terrain_patch(tile, step_m=10.0, material=0, unit_uv=False):
+def terrain_patch(tile, step_m=10.0, material=0, unit_uv=False, cells=None):
     """Height-field primitive covering the tile on a step_m grid. UVs in metres (tile-local), or 0..1 with v down for textures."""
     cx, cn = tile["center_en"]
     s = tile["size_m"]
@@ -69,6 +72,9 @@ def terrain_patch(tile, step_m=10.0, material=0, unit_uv=False):
     pos = np.stack([E, Y, -N], -1).reshape(-1, 3)
     i, j = np.meshgrid(np.arange(k - 1), np.arange(k - 1))
     a = (j * k + i).ravel()
+    if cells is not None:  # only the 500 m cells this tile owns (context tiles beside hero tiles)
+        ce, cn_ = es[i.ravel()] + step_m / 2, ns[j.ravel()] + step_m / 2
+        a = a[[(int(e // 500), int(n // 500)) in cells for e, n in zip(ce, cn_)]]
     b, c, d = a + 1, a + k, a + k + 1
     idx = np.stack([a, b, c, b, d, c], 1).ravel()  # CCW seen from +y
     uv = np.stack([E - (cx - s / 2), N - (cn - s / 2)], -1).reshape(-1, 2)

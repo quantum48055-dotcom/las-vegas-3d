@@ -135,12 +135,13 @@ def webp(rgb8, quality):
 
 
 def tile_textures(e0, n0, size, px):
-    """(albedo webp, glow webp, lamps [[east, north, kind]]) for one square tile."""
+    """(albedo webp, glow webp, lamps [[east, north, kind]], linear 4 m thumbnail [n, n, albedo + glow]) for one square tile."""
     from PIL import Image
     g = load_json("data/ground.json")
     code = surface_window(e0, n0, size)
     s = slice(PAD, PAD + size)
-    alb = srgb8(albedo_map(code, g, abs(int(e0) * 73856093 ^ int(n0) * 19349663) % (2 ** 32)))[s, s]
+    lin = albedo_map(code, g, abs(int(e0) * 73856093 ^ int(n0) * 19349663) % (2 ** 32))[s, s]
+    alb = srgb8(lin)
     if px != size:
         alb = np.asarray(Image.fromarray(alb).resize((px, px), Image.LANCZOS if px < size else Image.BICUBIC))
     pts = streetlights(code, g)
@@ -148,4 +149,6 @@ def tile_textures(e0, n0, size, px):
     gp = max(64, px // 2)
     gl8 = np.asarray(Image.fromarray(srgb8(gl)).resize((gp, gp), Image.BICUBIC))
     lamps = [[round(x - PAD + e0, 1), round(y - PAD + n0, 1), k] for x, y, k in pts if PAD <= x < PAD + size and PAD <= y < PAD + size]
-    return webp(alb, g["webp_quality"]), webp(gl8, 70), lamps
+    mean = lambda a, k: a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, 3).mean((1, 3))  # noqa: E731
+    thumb = np.concatenate([mean(lin, 4), mean(gl, 2)], -1).astype(np.float32)
+    return webp(alb, g["webp_quality"]), webp(gl8, 70), lamps, thumb

@@ -28,7 +28,7 @@ function visibleTiles(view) {
   for (const t of tiles) {
     if (always(t)) continue;
     const b = S.tileBox(t);
-    if (S.boxDistance(b, view.pos) > P.load_m) continue;
+    if (S.boxDistance(b, view.pos) > (P.load_m[t.kind] ?? P.load_m)) continue;
     const pts = [];
     for (const x of [b[0][0], b[1][0]]) for (const y of [b[0][1], b[1][1]]) for (const z of [b[0][2], b[1][2]]) pts.push([x, y, z]);
     pts.push([(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2]);
