@@ -13,7 +13,9 @@ import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows,
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
-import { newProps, parseProps, updateProps, propUniforms } from './props.js';
+import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
+import { patchZones, setZones } from './zones.js';
+import { newTraffic, updateTraffic } from './traffic.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
@@ -240,6 +242,9 @@ function applyTime(t) {
   groundGlow = p.ground_glow || 0.0;
   for (const m of groundMaterials) m.emissiveIntensity = groundGlow;
   propUniforms.uLampEmission.value = p.lamp_emission || 0.0;
+  setZones(manifest.zones, p.led_emission || 0, p.landmark_glow || 0);
+  trafficUniforms.uTrafficGlow.value = p.traffic_glow || 0;
+  trafficUniforms.uHaze.value = p.haze_density;
   landmarkGlow = p.landmark_glow || 0.0;
   for (const m of glowMaterials) m.emissiveIntensity = landmarkGlow;
   bloomPass.strength = (p.bloom_strength || 0.0) * manifest.lighting.bloom.viewer_scale;
@@ -287,7 +292,7 @@ function setCamera(id) {
   return { calls: metrics.calls, triangles: metrics.triangles };
 }
 // Eval hook: set a camera, stream its tile set in, then render and report (probe.js screenshots after this).
-window.__setCamera = async (id) => { setCamera(id); await settleTiles(); return setCamera(id); };
+window.__setCamera = async (id) => { trafficT = 0; ledUniforms.uLedTime.value = 0; setCamera(id); await settleTiles(); return setCamera(id); };
 
 // Tour playback (loop 8): closed Catmull-Rom through data/splines.json tour.points, one lap per duration_s,
 // looking at tour.look_at, played at tour.time_of_day. Orbit controls are off while it plays.
@@ -469,6 +474,8 @@ function frame() {
   streamAcc += dt;
   updateFades(dt);
   updateProps(props, camera.position, false);
+  trafficT += dt;
+  updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
   draw();
 }
@@ -479,6 +486,13 @@ function frame() {
 const streamState = newStreamState();
 const tileGroups = new Map();
 const everLoaded = new Set();
+// Traffic (loop 24): loaded after the start view, a pure function of trafficT.
+const trafficUniforms = { uTrafficGlow: { value: 0 }, uHaze: { value: 0 } };
+let traffic = null, trafficT = 0;
+async function loadTraffic() {
+  const data = await (await fetch(manifest.traffic.url)).json();
+  traffic = newTraffic(data, scene, trafficUniforms, bodyMesh(manifest.props, 'traffic_car', 900));
+}
 let props = null;  // instanced trees, streetlights, rooftop units (loop 20, web/props.js)
 let streamAcc = 0, streamClock = 0;
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -523,6 +537,7 @@ function loadTile(t) {
       o.receiveShadow = true;
       if (isFacadeMesh(o)) applyFacade(o);
       else if (isLedMesh(o)) applyLed(o);
+      if (t.kind !== 'ring' && !patched.has(o.material) && !o.material.name.endsWith('__led')) patchMaterial(o.material, 'zones', patchZones);
       if (t.kind !== 'ring' && !patched.has(o.material)) {
         patched.add(o.material);
         applyLod(o.material, t.kind === 'far', tileFade);
@@ -586,6 +601,7 @@ async function settleTiles() {
     if (Object.keys(streamState.inflight).length === 0 && metrics.wantedMissing === 0) break;  // #44: by id, not count
   }
   updateProps(props, camera.position, true);
+  updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
   updateFades(1e6);  // settled views show the final LOD, no dither
 }
 
@@ -611,6 +627,8 @@ async function main() {
   metrics.loadMs = Math.round(performance.now() - t0);
   metrics.done = true;
   renderer.setAnimationLoop(frame);
+  await loadTraffic();
+  metrics.trafficLanes = traffic.lanes.length;
 }
 
 window.addEventListener('resize', () => {

@@ -157,6 +157,8 @@ def shapes(cfg):
          "roof_unit": ([box((-1, 0, -0.7), (1, 0.86, 0.7), c["unit"]), stick((-0.45, 0.86, 0), (-0.45, 1, 0), 0.42, 0.42, c["unit_dark"], 8, cap=True),
                         stick((0.45, 0.86, 0), (0.45, 1, 0), 0.42, 0.42, c["unit_dark"], 8, cap=True)], [box((-1, 0, -0.7), (1, 0.95, 0.7), c["unit"])])}
     s["car"] = (car(c, True), car(c, False))
+    lamps = [box((x0, 0.38, z - 0.07), (x1, 0.52, z + 0.07), c[col], 1.0) for x0, x1, col in ((0.95, 0.985, "lamp_head"), (-1.0, -0.965, "lamp_tail")) for z in (-0.28, 0.28)]
+    s["traffic_car"] = (car(c, True) + lamps,) * 2
     s["lane_dash"] = (strip(0.06, c["paint"]),) * 2
     s["lane_line"] = (strip(0.012, c["paint"]),) * 2
     s["lane_yellow"] = (strip(0.012, c["paint_yellow"], (-0.03, 0.03)),) * 2

@@ -1,0 +1,11 @@
+{
+ "_note": "Loop 24: moving traffic on the real road lines (geo/traffic.py lanes, web/traffic.js, blender/traffic.py at t = 0). Per road class: gap_m mean distance between cars in a lane, speed m/s. streak: the light a car lays on the road, half length and half width in metres, linear RGB radiance of the beam ahead and the tail light trail behind; both scale with the preset's traffic_glow.",
+ "classes": {"0": {"gap_m": 48, "speed": 27}, "1": {"gap_m": 52, "speed": 15}, "2": {"gap_m": 110, "speed": 11}},
+ "min_width_m": {"0": 7, "1": 9, "2": 13},
+ "step_m": 20,
+ "min_chain_m": 90,
+ "ends_m": 14,
+ "far_m": 3200,
+ "car_m": 420,
+ "streak": {"half_len": 11.0, "half_wid": 1.25, "beam": [1.0, 0.86, 0.62], "tail": [1.0, 0.06, 0.02], "beam_l": 0.75, "tail_l": 1.5, "widen": 0.0011}
+}

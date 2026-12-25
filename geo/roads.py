@@ -89,6 +89,48 @@ def road_lines():
         return [(s[0], s[1] / 10.0, np.cumsum(np.asarray(s[2:], float).reshape(-1, 2), 0) / 10.0) for s in json.load(f)["segments"]]
 
 
+def chains():
+    """Road lines joined through junctions: at every shared raw endpoint the two straightest segments of one class become one line, so
+    traffic does not end at each crossing. [(class, width, points)]"""
+    lines = road_lines()
+    with gzip.open(RAW, "rt") as f:
+        raw = [decode(s) for s in json.load(f)["segments"]]
+    raw = [(c, p) for c, p in raw if resample(p) is not None]
+    ends = {}
+    for k, (c, p) in enumerate(raw):
+        for side, q, t in ((0, p[0], p[min(1, len(p) - 1)] - p[0]), (1, p[-1], p[max(0, len(p) - 2)] - p[-1])):
+            ends.setdefault((c, round(q[0], 1), round(q[1], 1)), []).append((k, side, t / max(np.hypot(*t), 1e-6)))
+    link = {}
+    for key in sorted(ends):
+        e = ends[key]
+        pairs = sorted((float(a[2] @ b[2]), a[0], a[1], b[0], b[1]) for x, a in enumerate(e) for b in e[x + 1:] if a[0] != b[0])
+        for dot, ka, sa, kb, sb in pairs:
+            if dot < -0.8 and (ka, sa) not in link and (kb, sb) not in link:
+                link[(ka, sa)], link[(kb, sb)] = (kb, sb), (ka, sa)
+    out, done = [], set()
+    for start in range(len(raw)):
+        if start in done:
+            continue
+        k, side, seen = start, 0, {start}
+        while (k, side) in link and link[(k, side)][0] not in seen:  # walk back to the chain's first segment
+            k, side = link[(k, side)]
+            side = 1 - side
+            seen.add(k)
+        run, side = [], side
+        while k not in done:
+            done.add(k)
+            p = lines[k][2]
+            run.append((lines[k][1] * len(p), len(p), p if side == 0 else p[::-1]))
+            nxt = link.get((k, 1 - side))
+            if nxt is None:
+                break
+            k, side = nxt
+        pts = np.concatenate([r[2] for r in run])
+        keep = np.r_[True, np.hypot(*np.diff(pts, axis=0).T) > 0.5]
+        out.append((raw[start][0], sum(r[0] for r in run) / sum(r[1] for r in run), pts[keep]))
+    return out
+
+
 @lru_cache(maxsize=1)
 def lane_paint():
     """Every lane marking of the area as (east, north, kind, yaw, half length): kind 7 dash, 8 white line, 9 double yellow."""

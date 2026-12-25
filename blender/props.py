@@ -37,7 +37,7 @@ def bake(name, shape, inst, mat, max_m, dist, tints=None):
     f = (0.72 + 0.56 * inst[:, 7:8])
     tint = np.asarray(tints)[np.minimum((inst[:, 7] * len(tints)).astype(int), len(tints) - 1)] if tints else f * [1, 1, 0.96]
     col = np.empty((k, nv, 4), np.float32)
-    col[..., :3], col[..., 3] = c[None, :, :3] * tint[:, None], c[:, 3]
+    col[..., :3], col[..., 3] = np.where(c[None, :, 3:] > 0, c[None, :, :3], c[None, :, :3] * tint[:, None]), c[:, 3]
     me = bpy.data.meshes.new(name)
     me.vertices.add(len(pos))
     me.vertices.foreach_set("co", pos.ravel())

@@ -146,6 +146,29 @@ def landmark_report(manifest_tiles):
     return out
 
 
+def light_zones(built):
+    """Glowing capsules of the big light sources (web/zones.js): the canopy vault, the sphere, the sign; colour = mean radiance at scale 1."""
+    led = load_json("data/led.json")
+    mean = [(a + b) / 2 * (led["base"] + (1 - led["base"]) * 0.375) for a, b in zip(led["color_a"], led["color_b"])]
+    lms, out = {x["id"]: x for x in load_json("data/landmarks.json")["landmarks"]}, []
+    from geo.landmarks import anchor
+    for b in built:
+        lm = lms[b["id"]]
+        e, n = anchor(lm)
+        if "vault" in lm:
+            x0, y0, x1, y1 = lm["vault"]["axis_en"]
+            y = b["base_y"] + b["measured_m"] - 5.0
+            out.append({"id": b["id"], "kind": "led", "a": [x0, y, -y0], "b": [x1, y, -y1], "r": lm["vault"]["width_m"] / 2, "color": mean})
+        elif b["id"] == "sphere":
+            r = lm["diameter_m"] / 2 if "diameter_m" in lm else lm["width_m"] / 2
+            c = [round(e, 2), b["base_y"] + b["measured_m"] - r, round(-n, 2)]
+            out.append({"id": b["id"], "kind": "led", "a": c, "b": c, "r": r, "color": mean})
+        elif "sign" in lm:
+            c = [round(e, 2), b["base_y"] + b["measured_m"] * 0.6, round(-n, 2)]
+            out.append({"id": b["id"], "kind": "glow", "a": c, "b": c, "r": 2.2, "color": [0.4, 0.34, 0.27]})
+    return out
+
+
 def build_ring(tile, raw_path):
     """Far terrain ring: the 30 m ring DEM on a coarse grid, holed where finer tiles exist (P1 #2)."""
     from geo.terrain import ring_patch
@@ -259,6 +282,9 @@ def build_all(force=False):
     manifest["coverage_ref"] = "USGS 3DEP lidar building mask"
     import gzip
     manifest["roads"] = json.load(gzip.open(os.path.join(ROOT, "data", "road_lines.json.gz"), "rt"))["stats"]
+    from geo.traffic import write_traffic
+    manifest["traffic"] = {"url": "tiles/traffic.json", **write_traffic(os.path.join(OUT_DIR, "traffic.json"))}
+    manifest["zones"] = light_zones(manifest["landmarks"])
     from geo.hotspots import build_hotspots
     manifest["hotspots"] = build_hotspots(manifest["landmarks"])
     with open(os.path.join(OUT_DIR, "manifest.json"), "w") as f:

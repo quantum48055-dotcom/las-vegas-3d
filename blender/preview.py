@@ -16,6 +16,7 @@ from assemble import assemble_for_camera  # noqa: E402
 from common import ROOT, load_json, look_at, reset_scene, scene_to_blender  # noqa: E402
 from bloom import apply_bloom  # noqa: E402
 from facade_nodes import build_facade_group  # noqa: E402
+from traffic import add_traffic  # noqa: E402
 from rig_day import apply_day_rig  # noqa: E402
 from rig_night import apply_night_rig  # noqa: E402
 
@@ -70,6 +71,7 @@ def render_camera(cam, res, outdir):
     scene = reset_scene()
     build_facade_group()
     names = assemble_for_camera(cam, cam.get("radius_m", 3000.0))
+    names += add_traffic(cam["pos"], load_json("data/lighting.json")["presets"][cam["preset"]])
     (apply_night_rig if cam["preset"] == "night" else apply_day_rig)(scene, cam["preset"])
     apply_bloom(scene, load_json("data/lighting.json")["presets"][cam["preset"]])  # loop 13: off by day
     add_camera(scene, cam)

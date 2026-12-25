@@ -21,6 +21,7 @@ const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
     load.files += 1; load.raw_mb += raw.length / 1e6; load.transfer_mb += n / 1e6;
     if (/tiles\/.*\.(glb|props)$/.test(f)) load.tiles_mb += n / 1e6;
   }
+  await page.waitForFunction(() => window.__metrics.trafficLanes > 0, null, { timeout: 60000 });
   const tour = await page.evaluate(async () => {
     const seen = new Set();
     for (let u = 0; u < 1; u += 0.02) {

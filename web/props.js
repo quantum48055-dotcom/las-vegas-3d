@@ -2,6 +2,7 @@
 // geo/props.py); the prototypes come in manifest.props (geo/prop_shapes.py), the same meshes Blender uses. One InstancedMesh per type and
 // detail level serves the whole city and is refilled when the camera has moved or tiles came and went.
 import * as THREE from 'three';
+import { patchZones } from './zones.js';
 
 const REC = 12, STRIDE = 8;  // floats kept per instance: x, y, z, type, yaw, height, radius, shade
 const REFILL_M = 45;
@@ -35,16 +36,17 @@ export function selectProps(tiles, types, pos) {
   return lists;
 }
 
-function propMaterial(maxM) {
+export function propMaterial(maxM) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
   m.name = 'props';
   m.onBeforeCompile = (sh) => {
+    patchZones(sh);
     sh.uniforms.uLampEmission = propUniforms.uLampEmission;
     sh.uniforms.uPropMax = { value: maxM };
-    sh.vertexShader = 'attribute float aGlow;\nvarying float vGlow;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvGlow = aGlow;\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
-    sh.fragmentShader = 'varying float vGlow;\nuniform float uLampEmission;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uLampEmission * vColor.rgb;');
+    sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvGlow = aGlow * color;\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
+    sh.fragmentShader = 'varying vec3 vGlow;\nuniform float uLampEmission;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uLampEmission;');
   };
   m.customProgramCacheKey = () => 'props';
   return m;
@@ -59,6 +61,16 @@ function geometryOf(s) {
   g.setAttribute('aGlow', new THREE.BufferAttribute(glow, 1));
   g.setIndex(s.i);
   return g;
+}
+
+// One instanced mesh of a prototype that something else moves (web/traffic.js car bodies).
+export function bodyMesh(types, name, count) {
+  const t = types.find((x) => x.name === name), m = new THREE.InstancedMesh(geometryOf(t.near), propMaterial(1e9), count);
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  Object.assign(m, { frustumCulled: false, receiveShadow: true, count: 0, name });
+  m.userData.tints = t.tints;
+  return m;
 }
 
 export function newProps(types, scene) {
