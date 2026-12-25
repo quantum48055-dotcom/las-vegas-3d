@@ -10,6 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { carpetDefines, FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
+import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
@@ -58,11 +59,21 @@ let manifest = null;
 const carpetUniforms = { uCarpetEmission: { value: 0.0 } };
 let carpetGLSL = '';
 
+// Several shader patches can sit on one material (facade windows, LED, LOD fade): they run in order and name the program.
+function patchMaterial(material, key, fn) {
+  const list = material.userData.lvPatches || [];
+  list.push([key, fn]);
+  material.userData.lvPatches = list;
+  material.onBeforeCompile = (sh) => { for (const [, f] of list) f(sh); };
+  material.customProgramCacheKey = () => list.map((p) => p[0]).join('|');
+  material.needsUpdate = true;
+}
+
 function applyCarpet(material) {
   if (!material || !material.name.startsWith('desert_ground') || material.userData.lvCarpet) return;
   material.userData.lvCarpet = true;
   const defs = carpetDefines(manifest.carpet, manifest.facade);
-  material.onBeforeCompile = (sh) => {
+  patchMaterial(material, 'carpet', (sh) => {
     sh.uniforms.uCarpetEmission = carpetUniforms.uCarpetEmission;
     sh.vertexShader = 'varying vec3 vLvWorld;\n' + sh.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nvLvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -70,13 +81,12 @@ function applyCarpet(material) {
       sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\nCarpet lvC = lv_carpet(vLvWorld.x, -vLvWorld.z, vLvWorld.y);\ndiffuseColor.rgb = lv_carpet_albedo(lvC);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += lv_carpet_glow(lvC, uCarpetEmission);');
-  };
-  material.needsUpdate = true;
+  });
 }
 
 // Window lights (loop 10): web/facade.glsl (the LV_Facade function, parity-tested against Blender) on every facade
 // part, i.e. a mesh whose COLOR_0 carries (seed, facade_type / 255) with facade_type > 0 and TEXCOORD_0 = facade UV
-// in metres. Occupancy + emission come from the blended lighting preset (window_occupancy / window_emission).
+// in decimetres (geo/optimize.mjs). Occupancy + emission come from the blended lighting preset (window_occupancy / window_emission).
 const facadeUniforms = {
   uWinOcc: { value: 0.0 }, uWinEmission: { value: 0.0 },
   uWinWarm: { value: new THREE.Color() }, uWinCool: { value: new THREE.Color() },
@@ -95,18 +105,19 @@ function applyFacade(o) {
   g.setAttribute('lvFacadeCol', g.attributes.color);
   const material = o.material.clone();  // facade meshes only; other meshes keep the shared material
   material.name = o.material.name + '__facade';
+  material.userData = {};
   const fp = manifest.facade;
-  material.onBeforeCompile = (sh) => {
+  patchMaterial(material, 'facade', (sh) => {
     for (const [k, u] of Object.entries(FACADE_UNIFORMS)) sh.uniforms[u] = { value: fp[k] };
     Object.assign(sh.uniforms, facadeUniforms);
     sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nvarying vec2 vLvSeed;\n' +
-      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV;\nvLvSeed = lvFacadeCol.xy;');
+      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = lvFacadeCol.xy;');
     sh.fragmentShader = 'varying vec2 vLvUV;\nvarying vec2 vLvSeed;\nuniform float uWinOcc;\nuniform float uWinEmission;\n' +
       'uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\n' + facadeGLSL + '\n' +
       sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
         'vec3 lvF = lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc);\n' +
         'totalEmissiveRadiance += step(0.001, vLvSeed.y) * uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);');
-  };
+  });
   o.material = material;
 }
 
@@ -127,8 +138,9 @@ function isLedMesh(o) {
 function applyLed(o) {
   const material = o.material.clone();
   material.name = o.material.name + '__led';
+  material.userData = {};
   const lp = manifest.led;
-  material.onBeforeCompile = (sh) => {
+  patchMaterial(material, 'led', (sh) => {
     for (const [k, u] of Object.entries(LED_UNIFORMS)) sh.uniforms[u] = { value: lp[k] };
     Object.assign(sh.uniforms, ledUniforms);
     sh.vertexShader = 'varying vec2 vLvLed;\n' +
@@ -136,8 +148,41 @@ function applyLed(o) {
     sh.fragmentShader = 'varying vec2 vLvLed;\nuniform float uLedEmission;\n' + ledGLSL + '\n' +
       sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
         'totalEmissiveRadiance += uLedEmission * lv_led(vLvLed.x, vLvLed.y, uLedTime);');
-  };
+  });
   o.material = material;
+}
+
+// LOD crossfade (loop 17, web/lod.js): far-city fragments drop out where their cell's tile has faded in; tile fragments use the
+// tile's own fade, so a building that overhangs its cell stays whole.
+let cellGrid = null, fadeBytes = null;
+const fades = newFades();
+const lodUniforms = { uLodFade: { value: null }, uLodGrid: { value: new THREE.Vector4() } };
+
+function initLod() {
+  cellGrid = buildCellGrid(manifest.tiles);
+  fadeBytes = new Uint8Array(cellGrid.ni * cellGrid.nj);
+  const tex = new THREE.DataTexture(fadeBytes, cellGrid.ni, cellGrid.nj, THREE.RedFormat);
+  tex.unpackAlignment = 1;
+  lodUniforms.uLodFade.value = tex;
+  lodUniforms.uLodGrid.value.set(cellGrid.i0, cellGrid.j0, cellGrid.ni, cellGrid.nj);
+}
+
+function applyLod(material, far, tileFade) {
+  patchMaterial(material, far ? 'lodfar' : 'lodtile', (sh) => {
+    Object.assign(sh.uniforms, lodUniforms, { uTileFade: tileFade });
+    sh.vertexShader = 'varying vec2 vLodEN;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nvec4 lodW = modelMatrix * vec4(transformed, 1.0);\nvLodEN = vec2(lodW.x, -lodW.z);');
+    sh.fragmentShader = LOD_PARS + '\nuniform float uTileFade;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>',
+      '#include <clipping_planes_fragment>\n' + (far ? 'if (lv_dither(gl_FragCoord.xy) < lv_cell_fade(vLodEN)) discard;'
+        : 'if (lv_dither(gl_FragCoord.xy) >= uTileFade) discard;'));
+  });
+}
+
+function updateFades(dt) {
+  for (const id of stepFades(fades, dt, manifest.streaming.fade_s)) freeTile(id);
+  for (const [id, f] of Object.entries(fades)) { const g = tileGroups.get(id); if (g) g.userData.fade.value = f.fade; }
+  writeFades(fades, cellGrid, fadeBytes);
+  lodUniforms.uLodFade.value.needsUpdate = true;
 }
 
 // Gradient sky dome (loop 5): zenith -> haze_color at the horizon -> haze_color below it, so the
@@ -417,6 +462,7 @@ function frame() {
   updateHotspots();
   ledUniforms.uLedTime.value += dt;
   streamAcc += dt;
+  updateFades(dt);
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
   draw();
 }
@@ -444,23 +490,36 @@ function currentViews() {
 }
 
 function loadTile(t) {
+  if (tileGroups.has(t.id)) {  // still fading out: turn it around instead of fetching it again
+    fades[t.id].target = 1;
+    markLoaded(streamState, t.id, streamClock);
+    return Promise.resolve();
+  }
   return gltfLoader.loadAsync(t.url).then((g) => {
     g.scene.name = t.id;
+    const tileFade = { value: 0 };
+    g.scene.userData.fade = tileFade;
+    const patched = new Set();
     // COLOR_0 carries the facade seed/type (see geo/export.py), never albedo.
     g.scene.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       o.material.vertexColors = false;
       applyCarpet(o.material);
-      if (o.material.name.startsWith('lidar_ground')) {
+      if (/^(lidar|far)_ground/.test(o.material.name)) {
         groundMaterials.add(o.material);
         o.material.emissiveIntensity = groundGlow;
         if (o.material.map) o.material.map.anisotropy = 8;
       }
       if (isFacadeMesh(o)) applyFacade(o);
       else if (isLedMesh(o)) applyLed(o);
+      if (t.kind !== 'ring' && !patched.has(o.material)) {
+        patched.add(o.material);
+        applyLod(o.material, t.kind === 'far', tileFade);
+      }
     });
     scene.add(g.scene);
     tileGroups.set(t.id, g.scene);
+    if (cellGrid.cells[t.id]) fades[t.id] = { fade: 0, target: 1 };
     markLoaded(streamState, t.id, streamClock);
     everLoaded.add(t.id);
     metrics.loads += 1;
@@ -468,22 +527,25 @@ function loadTile(t) {
 }
 
 function unloadTile(id) {
-  const g = tileGroups.get(id);
-  if (g) {
-    scene.remove(g);
-    g.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      for (const m of [].concat(o.material || [])) {
-        groundMaterials.delete(m);
-        if (m.map) m.map.dispose();
-        if (m.emissiveMap) m.emissiveMap.dispose();
-        m.dispose();
-      }
-    });
-    tileGroups.delete(id);
-  }
+  if (fades[id]) fades[id].target = 0;  // fades out first, freeTile() follows (updateFades)
   markUnloaded(streamState, id);
   metrics.unloads += 1;
+}
+
+function freeTile(id) {
+  const g = tileGroups.get(id);
+  if (!g) return;
+  scene.remove(g);
+  g.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    for (const m of [].concat(o.material || [])) {
+      groundMaterials.delete(m);
+      if (m.map) m.map.dispose();
+      if (m.emissiveMap) m.emissiveMap.dispose();
+      m.dispose();
+    }
+  });
+  tileGroups.delete(id);
 }
 
 function streamUpdate() {
@@ -509,6 +571,7 @@ async function settleTiles() {
     await streamUpdate();
     if (Object.keys(streamState.inflight).length === 0 && metrics.wantedMissing === 0) break;  // #44: by id, not count
   }
+  updateFades(1e6);  // settled views show the final LOD, no dither
 }
 
 async function main() {
@@ -524,6 +587,7 @@ async function main() {
   bloomPass.radius = manifest.lighting.bloom.radius;
   facadeUniforms.uWinWarm.value.setRGB(...manifest.facade.window_warm);
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
+  initLod();
   buildUI();
   buildHotspots();
   setCamera(cfg.start_camera);

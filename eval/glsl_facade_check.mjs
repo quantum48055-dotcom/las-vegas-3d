@@ -9,7 +9,7 @@ const tools = process.env.LV_TOOLS || path.join(process.env.HOME, '.lv3d_tools')
 const require = createRequire(path.join(tools, 'node_modules', 'x.js'));
 const main = fs.readFileSync(path.join(ROOT, 'web/main.js'), 'utf8');
 // The injected statements, taken from main.js itself (the JS string concatenation after the emissive include).
-const m = main.match(/'#include <emissivemap_fragment>\\n' \+\s*([\s\S]*?)\);\n  \};/);
+const m = main.match(/'#include <emissivemap_fragment>\\n' \+\s*([\s\S]*?)\);\n  \}\);/);
 const injected = m ? new Function('return ' + m[1] + ';')() : '';
 let glsl = fs.readFileSync(path.join(ROOT, 'web/facade.glsl'), 'utf8');
 if (process.argv.includes('--self-test-broken')) glsl = glsl.replace('return vec3(win, lit, cool);', 'return vec3(win, lit, cool)');

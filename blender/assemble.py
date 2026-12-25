@@ -11,7 +11,7 @@ def tiles_near(cam_pos_scene, radius_m):
     man = load_json("web/tiles/manifest.json")
     out = []
     for t in man["tiles"]:
-        if t["kind"] == "ring":  # far terrain + mountain skyline: every camera sees it
+        if t["kind"] in ("ring", "far"):  # far terrain, far city + mountain skyline: every camera sees it
             out.append(t)
             continue
         c = t["center"]
@@ -62,9 +62,19 @@ def import_tiles(tiles):
         raw = os.path.join(ROOT, "build", "raw", t["id"] + ".glb")  # same mesh before web compression (geo/optimize.mjs)
         bpy.ops.import_scene.gltf(filepath=raw if os.path.exists(raw) else os.path.join(ROOT, "web", t["url"]))
         names += sorted(set(bpy.data.objects.keys()) - before)
+    names = drop_replaced_far_cells(names, tiles)
     drop_vertex_color_albedo(names)
     dedupe_materials(names)
     return names
+
+
+def drop_replaced_far_cells(names, tiles):
+    """Far-city hulls (far_<i>_<j>, one mesh per 500 m cell) go where a detailed tile is loaded (loop 17)."""
+    cells = {q for t in tiles for q in t.get("cells", [])}
+    gone = {n for n in names if n.startswith("far_") and n[4:].split(".")[0] in cells}
+    for n in gone:
+        bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
+    return [n for n in names if n not in gone]
 
 
 def dedupe_materials(names):

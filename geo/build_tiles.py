@@ -46,7 +46,9 @@ def tile_hash(tile, base):
 
 def build_list(aoi):
     """Tiles to emit: the far ring plus every grid tile of the kinds switched on in aoi.json build_kinds."""
-    return [t for t in aoi["tiles"] if t["kind"] == "ring"] + [t for t in aoi["grid_tiles"] if t["kind"] in aoi["build_kinds"]]
+    out = [t for t in aoi["tiles"] if t["kind"] in ("ring", "far")] + [t for t in aoi["grid_tiles"] if t["kind"] in aoi["build_kinds"]]
+    only = os.environ.get("LV_ONLY")  # comma-separated tile ids (eval determinism sample)
+    return [t for t in out if t["id"] in only.split(",")] if only else out
 
 
 def surface_hash():
@@ -91,12 +93,18 @@ def build_hero(tile, raw_path):
     names = sorted(k for k in lm_mats if not k.startswith("_"))
     from geo.ground import tile_textures
     s = tile["size_m"]
-    alb, glow, _ = tile_textures(tile["center_en"][0] - s / 2, tile["center_en"][1] - s / 2, s, GROUND_PX)
+    e0, n0 = tile["center_en"][0] - s / 2, tile["center_en"][1] - s / 2
+    alb, glow, _, thumb = tile_textures(e0, n0, s, GROUND_PX)
+    for q in cells_of(tile):  # 4 m thumbnails per 500 m cell for the far-city atlas (geo/farcity.py)
+        i, j = (int(v) for v in q.split("_"))
+        x, y = int((i * 500 - e0) / 4), int((j * 500 - n0) / 4)
+        np.save(os.path.join(RAW_DIR, f"thumb_{q}.npy"), thumb[y:y + 125, x:x + 125])
     ground = {"name": "lidar_ground_" + tile["id"], "emissiveFactor": [1.0, 1.0, 1.0], "emissiveTexture": {"index": 1},
               "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.92}}
     mats = [ground] + [{"name": k, "pbrMetallicRoughness": lm_mats[k]} for k in names]
     index = {k: i + 1 for i, k in enumerate(names)}
-    meshes = [(tile["id"] + "_terrain", [terrain_patch(tile, step_m=TERRAIN_STEP_M, material=0, unit_uv=True)])]
+    keep = {tuple(int(v) for v in q.split("_")) for q in cells_of(tile)}
+    meshes = [(tile["id"] + "_terrain", [terrain_patch(tile, step_m=TERRAIN_STEP_M, material=0, unit_uv=True, cells=keep)])]
     for k, lm in enumerate(landmarks_in_tile(tile)):
         seed = ((k + 1) * 0.6180339887 + 0.1959) % 1.0  # fixed, deterministic
         meshes += landmark_meshes(lm, index, seed)[0]
@@ -133,45 +141,19 @@ def build_ring(tile, raw_path):
     """Far terrain ring: the 30 m ring DEM on a coarse grid, holed where finer tiles exist (P1 #2)."""
     from geo.terrain import ring_patch
     aoi = load_json("data/aoi.json")
-    finer = [t for t in build_list(aoi) if t["kind"] != "ring"]
-    prims = ring_patch(tile, finer, material=0, hero_step_m=TERRAIN_STEP_M) + [base_patch(t) for t in merge_rows(finer)]
-    return write_glb(raw_path, [(tile["id"] + "_terrain", merge_prims(prims))], [GROUND],
+    finer = [t for t in aoi["grid_tiles"] if t["kind"] in aoi["build_kinds"]]
+    return write_glb(raw_path, [(tile["id"] + "_terrain", ring_patch(tile, finer, material=0, hero_step_m=TERRAIN_STEP_M))], [GROUND],
                      extras={"tile": tile["id"], "kind": tile["kind"]})
 
 
-def merge_rows(tiles):
-    """Finer tiles joined into west-east strips (one patch per strip instead of one per tile)."""
-    out = []
-    for t in sorted(tiles, key=lambda t: (t["size_m"], t["center_en"][1], t["center_en"][0])):
-        (e, n), s = t["center_en"], t["size_m"]
-        if out and out[-1]["n"] == n and out[-1]["s"] == s and abs(out[-1]["e1"] - (e - s / 2)) < 1:
-            out[-1]["e1"] = e + s / 2
-        else:
-            out.append({"n": n, "s": s, "e0": e - s / 2, "e1": e + s / 2})
-    return out
+def build_far_tile(tile, raw_path):
+    from geo.farcity import build_far
+    aoi = load_json("data/aoi.json")
+    rows = tile["cell_rows"]
+    return build_far(tile, rows, [t for t in aoi["grid_tiles"] if t["kind"] in aoi["build_kinds"]], raw_path, BUILDING)
 
 
-def base_patch(row, step=100.0, sink=3.0):
-    """Loop 15: coarse ground under the finer tiles, sunk a little, so a tile that is not resident leaves no hole."""
-    from geo.terrain import ground_y, vertex_normals
-    es, ns = np.arange(row["e0"], row["e1"] + 1, step), np.arange(row["n"] - row["s"] / 2, row["n"] + row["s"] / 2 + 1, step)
-    E, N = np.meshgrid(es, ns)
-    pos = np.stack([E, ground_y(E, N) - sink, -N], -1).reshape(-1, 3)
-    k = len(es)
-    i, j = np.meshgrid(np.arange(k - 1), np.arange(len(ns) - 1))
-    a = (j * k + i).ravel()
-    idx = np.stack([a, a + 1, a + k, a + 1, a + k + 1, a + k], 1).ravel()
-    return mesh_primitive(pos, idx, normals=vertex_normals(pos, idx), uvs=pos[:, [0, 2]], material=0)
-
-
-def merge_prims(prims):
-    """Same-material primitives as one (one draw call)."""
-    off = np.cumsum([0] + [len(p["positions"]) for p in prims[:-1]])
-    out = {k: np.concatenate([p[k] for p in prims]) for k in ("positions", "normals", "uvs")}
-    return [{**out, "indices": np.concatenate([p["indices"] + np.uint32(o) for p, o in zip(prims, off)]), "material": prims[0]["material"]}]
-
-
-BUILDERS = {"placeholder": build_placeholder, "hero": build_hero, "ring": build_ring}
+BUILDERS = {"placeholder": build_placeholder, "hero": build_hero, "context": build_hero, "ring": build_ring, "far": build_far_tile}
 
 
 def optimize_tiles(jobs):
@@ -206,7 +188,7 @@ def tile_stats(path, raw):
     from geo.export import read_glb_json
     g = read_glb_json(raw)
     tris = sum(g["accessors"][p["indices"]]["count"] // 3 for m in g["meshes"] for p in m["primitives"])
-    prims = sum(len(m["primitives"]) for m in g["meshes"])
+    prims = len({(p["material"], m["name"] if not m["name"].startswith("far_") else "") for m in g["meshes"] for p in m["primitives"]})
     # Loop 12 (#7): world-space box from the POSITION accessor min/max (nodes carry no transforms), for streaming.
     pa = [g["accessors"][p["attributes"]["POSITION"]] for m in g["meshes"] for p in m["primitives"]]
     lo = [round(min(a["min"][i] for a in pa), 2) for i in range(3)]
@@ -236,8 +218,11 @@ def build_all(force=False):
     hashes = {t["id"]: tile_hash(t, base) for t in tiles}
     stale = [t for t in tiles if cache.get(t["id"]) != hashes[t["id"]] or not os.path.exists(path(OUT_DIR, t)) or not os.path.exists(path(RAW_DIR, t))]
     with ProcessPoolExecutor(4) as ex:
-        list(ex.map(build_raw, stale, chunksize=4))
-    optimize_tiles([{"raw": path(RAW_DIR, t), "out": path(OUT_DIR, t)} for t in stale])
+        list(ex.map(build_raw, [t for t in stale if t["kind"] != "far"], chunksize=2))
+    for t in stale:  # needs every tile's ground thumbnail
+        if t["kind"] == "far":
+            build_raw(t)
+    optimize_tiles([{"raw": path(RAW_DIR, t), "out": path(OUT_DIR, t), "join": t["kind"] == "far"} for t in stale])
     cache = {t["id"]: hashes[t["id"]] for t in tiles}
     for f in set(glob.glob(os.path.join(OUT_DIR, "*.glb"))) - {path(OUT_DIR, t) for t in tiles}:
         os.remove(f)  # tiles that left the grid
@@ -248,11 +233,12 @@ def build_all(force=False):
         manifest["tiles"].append({"id": tile["id"], "url": "tiles/" + tile["id"] + ".glb",
                                   "kind": tile["kind"], "center": [cx, 0.0, -cn],
                                   "size_m": tile["size_m"], "hash": h, **st,
+                                  **({"cells": cells_of(tile)} if tile["kind"] in ("hero", "context") else {}),
                                   **({"extent_en": tile["extent_en"], "step_m": tile["step_m"]}
                                      if tile["kind"] == "ring" else {})})
     manifest["landmarks"] = landmark_report(manifest["tiles"])
     manifest["landmark_err_pct"] = max((x["err_pct"] for x in manifest["landmarks"]), default=None)
-    manifest["buildings"] = sum(len(tile_buildings(cells_of(t))) for t in tiles if t["kind"] != "ring")
+    manifest["buildings"] = sum(len(tile_buildings(cells_of(t))) for t in tiles if t["kind"] not in ("ring", "far"))
     stats = lidar_stats()
     manifest["coverage_pct"] = stats.get("hero_coverage_pct") if any(t["kind"] == "hero" for t in tiles) else None
     manifest["coverage_ref"] = "USGS 3DEP lidar building mask"

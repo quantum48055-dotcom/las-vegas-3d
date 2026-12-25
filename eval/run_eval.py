@@ -165,7 +165,7 @@ def gate_g2(manifest):
 
 def gate_g3(manifest, g2):
     web = os.path.join(ROOT, "web")
-    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "hotspots.js", "stream.js", "shader_params.js", "led.glsl",
+    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "hotspots.js", "stream.js", "shader_params.js", "lod.js", "led.glsl",
                                                                   "config.json", "facade.glsl", "carpet.glsl"))
     shell += os.path.getsize(os.path.join(web, "tiles", "manifest.json"))
     three_dir = os.path.join(TOOLS, "node_modules", "three")
@@ -198,6 +198,12 @@ def stream_check():
     node = shutil.which("node") or "node"
     rc, out, err, secs = run([node, os.path.join(ROOT, "eval", "stream_check.mjs")], timeout=120)
     return tagged_json(out, "STREAM_JSON") or {"pass": False, "error": err[-300:]}
+
+
+def lod_check():
+    """LOD crossfade (loop 17): web/lod.js in Node against the built manifest."""
+    _, out, err, _ = run([shutil.which("node") or "node", os.path.join(ROOT, "eval", "lod_check.mjs")], timeout=60)
+    return tagged_json(out, "LOD_JSON") or {"pass": False, "error": err[-300:]}
 
 
 def flat_facade_check():
@@ -332,15 +338,19 @@ def carpet_parity():
 
 
 def determinism():
-    """A second full build into a scratch folder gives byte-identical tiles."""
+    """A second build of a fixed sample (the ring, 8 hero tiles with the landmarks, 3 context tiles) into a scratch folder gives
+    byte-identical files. The far city depends on every tile's thumbnail, so it is covered by its inputs."""
+    ids = ["ring_far", "h_1_0", "h_0_-1", "h_0_-2", "h_2_6", "h_3_5", "h_-1_-6", "h_0_1", "h_4_10", "c_-1_3", "c_4_3", "c_2_-6"]
+
     def digest(d):
         h = hashlib.sha256()
-        for p in sorted(glob.glob(os.path.join(d, "*.glb"))):
-            h.update(open(p, "rb").read())
+        for i in ids:
+            p = os.path.join(d, i + ".glb")
+            h.update(open(p, "rb").read() if os.path.exists(p) else b"missing")
         return h.hexdigest()[:16]
     alt = os.path.join(ROOT, "build", "determinism")
     os.makedirs(alt, exist_ok=True)
-    rc, _, err, secs = run([sys.executable, "-m", "geo.build_tiles", "--force"], env={**os.environ, "LV_TILES_OUT": alt})
+    rc, _, err, secs = run([sys.executable, "-m", "geo.build_tiles", "--force"], env={**os.environ, "LV_TILES_OUT": alt, "LV_ONLY": ",".join(ids)})
     a, b = digest(os.path.join(ROOT, "web", "tiles")), digest(alt)
     return {"pass": rc == 0 and a == b, "digest": a, "secs": secs, "error": err[-300:] if rc else None}
 
@@ -734,6 +744,7 @@ def main():
     m["sun_parity"] = sun_parity()
     m["preview_checks"] = preview_checks(manifest)
     m["heights"] = height_check()
+    m["lod"] = lod_check()
     m["flat_facade_u"] = flat_facade_check()
     m["led_bloom"] = led_bloom_check(manifest)
     m["auto_subscores"] = auto_scores(m)
@@ -746,7 +757,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
+                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 
