@@ -110,7 +110,7 @@ SURF = {"ground": 0, "water": 1, "roof": 2, "tree": 3, "deck": 4}
 
 def surface_and_trees(r, h, m, own, cx, cy):
     """Ground surface code per cell (class * 32 + tone 0..31, tone = sqrt of the lidar return intensity; asphalt is dark, concrete
-    and soil bright) and trees as [x, y, crown radius, height] in decimetres relative to the cell corner."""
+    and soil bright; roofs: height relief) and trees as [x, y, crown radius, height] in decimetres relative to the cell corner."""
     hole = ~np.isfinite(r["dsm"])
     ok = r["intensity"] > 0
     tone = np.sqrt(np.clip(r["intensity"].astype(np.float32) / 2000.0, 0, 1)) * 31
@@ -127,6 +127,9 @@ def surface_and_trees(r, h, m, own, cx, cy):
     veg = (h > 2.2) & ~m & ~deck
     n = np.maximum(ndi.uniform_filter(r["n"].astype(np.float32), 3), 1e-3)
     veg &= ndi.uniform_filter(r["multi"].astype(np.float32), 3) / n > 0.12  # drops cars, signs, walls
+    if m.any():  # roofs carry their relief instead (loop 29): 16 = the roof's own level, 6 steps per metre above or below it
+        roof = fill_nearest(np.where(m, h, 0).astype(np.float32), ~m)
+        tone = np.where(m, 16 + 6 * (roof - ndi.median_filter(roof, 15)), tone)
     code = np.full(h.shape, SURF["ground"], np.uint8)
     code[veg], code[water], code[m], code[deck] = SURF["tree"], SURF["water"], SURF["roof"], SURF["deck"]
     surf = (code * 32 + np.clip(np.round(tone), 0, 31).astype(np.uint8))[own]

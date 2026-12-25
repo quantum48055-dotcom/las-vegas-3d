@@ -74,6 +74,27 @@ def car_rows(cells, cfg):
     return out
 
 
+def stall_rows(cells, cfg):
+    """Bay lines of the parking rows: one on the left of every parked car that has a neighbour, one more at the row's right end."""
+    from scipy.spatial import cKDTree
+    c, out = cfg["stall"], []
+    for q in cells:
+        a = np.asarray(car_cells().get(q, []), float).reshape(-1, 3)
+        if len(a) < 2:
+            continue
+        i, j = (int(v) for v in q.split("_"))
+        p, yaw = np.stack([i * 500 + a[:, 0] / 10, j * 500 + a[:, 1] / 10], 1), np.radians(a[:, 2])
+        side = np.stack([-np.sin(yaw), np.cos(yaw)], 1)
+        near = cKDTree(p).query_ball_point(p, c["row_m"])
+        left = np.array([any((p[m] - p[k]) @ side[k] > 1.5 for m in n) for k, n in enumerate(near)])
+        right = np.array([any((p[m] - p[k]) @ side[k] < -1.5 for m in n) for k, n in enumerate(near)])
+        row = left | right
+        for s, sel in ((1, row), (-1, row & ~right)):
+            e, n = (p[sel] + side[sel] * s * c["offset_m"]).T
+            out.append(np.stack([e, n, mesh_y(e, n), np.full(len(e), 7), yaw[sel], np.full(len(e), 0.2), np.full(len(e), c["half_m"])], 1))
+    return out
+
+
 def lane_rows(tile):
     from geo.roads import lane_paint
     a, s = lane_paint(), tile["size_m"] / 2
@@ -114,7 +135,7 @@ def tile_props(tile, cells, blds, lamps):
     cfg = load_json("data/props.json")
     s = tile["size_m"]
     w, north = tile["center_en"][0] - s / 2, tile["center_en"][1] + s / 2
-    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(blds, cfg) + car_rows(cells, cfg) + lane_rows(tile)
+    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(blds, cfg) + car_rows(cells, cfg) + stall_rows(cells, cfg) + lane_rows(tile)
     a = np.concatenate(rows) if rows else np.zeros((0, 7))
     a = a[(a[:, 0] >= w) & (a[:, 0] < w + s) & (a[:, 1] <= north) & (a[:, 1] > north - s)]
     for e, n, r in landmark_zones():  # nothing grows inside a landmark or through the canopy

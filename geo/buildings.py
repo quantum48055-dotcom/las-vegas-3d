@@ -216,7 +216,24 @@ def roof_arrays(poly, z):
     return pos, inv.ravel().astype(np.uint32)
 
 
-def buildings_primitive(blds, material):
+def roofs_primitive(blds, tile, material):
+    """Flat roofs of a tile with the ground texture's own UVs (0..1 over the tile, v down), so the lidar's roof detail lies on them."""
+    s, (cx, cn) = tile["size_m"], tile["center_en"]
+    P, I, off = [], [], 0
+    for b in blds:
+        r = roof_arrays(b["poly"], b["z0"] + b["h"])
+        if r is None:
+            continue
+        P.append(r[0]), I.append(r[1] + off)
+        off += len(r[0])
+    if not P:
+        return None
+    p = np.concatenate(P)
+    uv = np.clip(np.stack([(p[:, 0] - cx) / s + 0.5, 0.5 + (p[:, 2] + cn) / s], 1), 0, 1)
+    return mesh_primitive(p, np.concatenate(I), normals=np.tile([0.0, 1.0, 0.0], (len(p), 1)), uvs=uv, material=material)
+
+
+def buildings_primitive(blds, material, roofs=True):
     """All buildings of a tile as one primitive (walls first, then roofs)."""
     if not blds:
         return None
@@ -235,7 +252,8 @@ def buildings_primitive(blds, material):
             P.append(pos), N.append(nrm), U.append(uv * scale)
             C.append(np.tile([b["seed"], t, b["style"] / 255.0, wash_of(b, neon) / 255.0], (len(pos), 1)))
             off += len(pos)
-        R.append((b, top))
+        if roofs:
+            R.append((b, top))
     for b, top in R:
         r = roof_arrays(b["poly"], top)
         if r is None:

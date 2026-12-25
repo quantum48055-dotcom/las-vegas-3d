@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from geo.buildings import buildings_primitive, tile_buildings
-from geo.export import mesh_primitive, write_glb
+from geo.export import merge_primitives, mesh_primitive, write_glb
 from geo.neon import neon_primitive
 from geo.project import ROOT, load_json
 from geo.prop_shapes import manifest_shapes
@@ -103,7 +103,10 @@ def build_hero(tile, raw_path):
     from geo.ground import tile_textures
     s = tile["size_m"]
     e0, n0 = tile["center_en"][0] - s / 2, tile["center_en"][1] - s / 2
-    alb, glow, lamps, thumb = tile_textures(e0, n0, s, GROUND_PX)
+    levels = tile_buildings(cells_of(tile))
+    from geo.pavement import pavement_primitive, tile_strips
+    walks = tile_strips(tile, levels) if tile["kind"] == "hero" else []
+    alb, glow, lamps, thumb = tile_textures(e0, n0, s, GROUND_PX, np.load(os.path.join(RAW_DIR, "lamps.npy")), levels, walks)
     for q in cells_of(tile):  # 4 m thumbnails per 500 m cell for the far-city atlas (geo/farcity.py)
         i, j = (int(v) for v in q.split("_"))
         x, y = int((i * 500 - e0) / 4), int((j * 500 - n0) / 4)
@@ -113,14 +116,15 @@ def build_hero(tile, raw_path):
     mats = [ground] + [landmark_material(k, lm_mats[k]) for k in names]
     index = {k: i + 1 for i, k in enumerate(names)}
     keep = {tuple(int(v) for v in q.split("_")) for q in cells_of(tile)}
-    meshes = [(tile["id"] + "_terrain", [terrain_patch(tile, step_m=TERRAIN_STEP_M, material=0, unit_uv=True, cells=keep)])]
+    from geo.buildings import roofs_primitive
+    extra = [p for p in (roofs_primitive(levels, tile, 0), pavement_primitive(walks, tile, 0)) if p]  # same texture and draw call as the ground
+    meshes = [(tile["id"] + "_terrain", [merge_primitives([terrain_patch(tile, step_m=TERRAIN_STEP_M, material=0, unit_uv=True, cells=keep)] + extra)])]
     for k, lm in enumerate(landmarks_in_tile(tile)):
         seed = ((k + 1) * 0.6180339887 + 0.1959) % 1.0  # fixed, deterministic
         meshes += landmark_meshes(lm, index, seed)[0]
     from geo.props import tile_props
-    levels = tile_buildings(cells_of(tile))
     tile_props(tile, cells_of(tile), levels, lamps).tofile(raw_path[:-4] + ".props")
-    blds = buildings_primitive(levels, len(mats))
+    blds = buildings_primitive(levels, len(mats), roofs=False)
     if blds:
         mats.append(BUILDING)
         meshes.append((tile["id"] + "_buildings", [blds]))
@@ -260,6 +264,10 @@ def build_all(force=False):
     hashes = {t["id"]: tile_hash(t, base) for t in tiles}
     stale = [t for t in tiles if cache.get(t["id"]) != hashes[t["id"]] or not os.path.exists(path(OUT_DIR, t)) or not os.path.exists(path(RAW_DIR, t))]
     with ProcessPoolExecutor(4) as ex:
+        if stale:
+            from geo.ground import cell_lamps
+            keys = sorted({tuple(int(v) for v in q.split("_")) for t in aoi["grid_tiles"] if t["kind"] in ("hero", "context") for q in cells_of(t)})
+            np.save(os.path.join(RAW_DIR, "lamps.npy"), np.array([x for c in ex.map(cell_lamps, keys, chunksize=8) for x in c], float))
         list(ex.map(build_raw, [t for t in stale if t["kind"] != "far"], chunksize=2))
     for t in stale:  # needs every tile's ground thumbnail
         if t["kind"] == "far":

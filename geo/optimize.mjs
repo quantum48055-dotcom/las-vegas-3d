@@ -26,6 +26,10 @@ for (const j of jobs) {
     for (let i = 0; i < src.length; i += 1) out[i] = Math.max(-32768, Math.min(32767, Math.round(src[i] * 10)));
     a.setArray(out).setNormalized(false);
   }
+  // Ground, roofs and pavements: the texture coordinate is the position over the tile, so the viewer computes it (web/main.js groundUV).
+  for (const p of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    if (/^lidar_ground/.test(p.getMaterial()?.getName() || '')) { const a = p.getAttribute('TEXCOORD_0'); p.setAttribute('TEXCOORD_0', null); a.dispose(); }
+  }
   if (j.join) await doc.transform(flatten(), join({ keepMeshes: false, keepNamed: false }));  // far city: one mesh per material
   await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }),
     quantize({ pattern: /^(POSITION|NORMAL)$/, quantizePosition: j.join ? 16 : 14, quantizeNormal: 8, quantizationVolume: 'scene' }),

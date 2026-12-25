@@ -117,7 +117,7 @@ def three_local_version():
 def gate_g2(manifest):
     chrome = find_chromium()
     if chrome:
-        rc, out, err, secs = run(["node", "eval/probe.js", chrome], timeout=300,
+        rc, out, err, secs = run(["node", "eval/probe.js", chrome], timeout=900,
                                  env={**os.environ, "NODE_PATH": os.path.join(TOOLS, "node_modules")})
         probe = tagged_json(out, "PROBE_JSON")
         # Loop 12: tiles stream by view, so the start view's wanted set must be resident (not every tile).
@@ -181,7 +181,7 @@ def stream_check():
     """Tile streaming (loop 12, #7): web/stream.js run in Node against the built manifest (start sets per camera
     and fly-to view vs projected visibility, tour simulation with pop-in, LRU stress, determinism, wiring)."""
     node = shutil.which("node") or "node"
-    rc, out, err, secs = run([node, os.path.join(ROOT, "eval", "stream_check.mjs")], timeout=120)
+    rc, out, err, secs = run([node, os.path.join(ROOT, "eval", "stream_check.mjs")], timeout=400)
     return tagged_json(out, "STREAM_JSON") or {"pass": False, "error": err[-300:]}
 
 

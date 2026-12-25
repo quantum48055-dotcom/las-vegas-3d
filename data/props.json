@@ -1,5 +1,5 @@
 {
- "_note": "Loop 20: instanced props shared by both renderers. Prototype meshes come from geo/prop_shapes.py (unit height, unit radius), instances from the lidar trees, the streetlight positions of geo/ground.py and roofs of geo/buildings.py. max_m: draw distance (props shrink away over the last 20 %); near_m: distance of the detailed mesh, beyond it the simple one. Colours linear RGB. Palms: lidar crowns at least palm_h_m tall whose radius is under palm_ratio x height. Loop 23: cars where the lidar saw car-sized blobs on asphalt (geo/lidar_cars.py; tints: paint colours picked per car); lane paint along the road lines (geo/roads.py), flat props that cast no shadow.",
+ "_note": "Loop 20: instanced props shared by both renderers. Prototype meshes come from geo/prop_shapes.py (unit height, unit radius), instances from the lidar trees, the streetlight positions of geo/ground.py and roofs of geo/buildings.py. max_m: draw distance (props shrink away over the last 20 %); near_m: distance of the detailed mesh, beyond it the simple one. Colours linear RGB. Palms: lidar crowns at least palm_h_m tall whose radius is under palm_ratio x height. Loop 23: cars where the lidar saw car-sized blobs on asphalt (geo/lidar_cars.py; tints: paint colours picked per car); lane paint along the road lines (geo/roads.py), flat props that cast no shadow. Loop 28: pavement = raised strips along the hero roads (geo/pavement.py); stall = painted bay lines beside every parked car, half_m long each way.",
  "palm_h_m": 6.5,
  "palm_ratio": 0.3,
  "bush_h_m": 3.0,
@@ -122,5 +122,18 @@
   "dash_every_m": 12.0,
   "dash_m": 3.0,
   "junction_m": 16.0
+ },
+ "pavement": {
+  "kerb_m": 0.15,
+  "width_m": 2.0,
+  "mix": 0.75,
+  "step_m": 12.0,
+  "min_road_m": 8.0,
+  "color": [0.3, 0.285, 0.26]
+ },
+ "stall": {
+  "offset_m": 1.38,
+  "half_m": 2.5,
+  "row_m": 3.6
  }
 }

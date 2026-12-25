@@ -4,59 +4,32 @@
  "paint_delta": 5.0,
  "lawn_tone": 28.5,
  "grain": 0.06,
- "asphalt": [
-  0.075,
-  0.072,
-  0.068
- ],
- "paint": [
-  0.105,
-  0.102,
-  0.097
- ],
- "concrete": [
-  0.26,
-  0.235,
-  0.2
- ],
- "soil": [
-  0.42,
-  0.31,
-  0.2
- ],
- "lawn": [
-  0.075,
-  0.125,
-  0.035
- ],
- "planting": [
-  0.09,
-  0.085,
-  0.045
- ],
- "water": [
-  0.015,
-  0.05,
-  0.06
- ],
+ "asphalt": [0.075, 0.072, 0.068],
+ "paint": [0.105, 0.102, 0.097],
+ "concrete": [0.26, 0.235, 0.2],
+ "soil": [0.42, 0.31, 0.2],
+ "lawn": [0.075, 0.125, 0.035],
+ "planting": [0.09, 0.085, 0.045],
+ "water": [0.015, 0.05, 0.06],
  "min_road_m": 7,
  "max_road_m": 44,
  "road_gap_m": 34,
  "lot_gap_m": 46,
  "road_pool_m": 12.0,
  "lot_pool_m": 15.0,
- "road_light": [
-  1.0,
-  0.62,
-  0.28
- ],
- "lot_light": [
-  0.95,
-  0.9,
-  0.78
- ],
+ "road_light": [1.0, 0.62, 0.28],
+ "lot_light": [0.95, 0.9, 0.78],
  "road_strength": 0.3,
  "lot_strength": 0.16,
- "webp_quality": 72,
- "lamp_glint": 0.9
+ "webp_quality": 64,
+ "lamp_glint": 0.9,
+ "glow_quality": 50,
+ "lawn_min_m": 9,
+ "roof": {
+  "dark": 0.7,
+  "bright": 1.15,
+  "raised": 0.22,
+  "foot": 0.55
+ },
+ "_roof": "Loop 29: roofs lie in the ground texture. Style colour x (dark..bright, by the building's seed) x relief: +raised per metre above the roof's level, -foot per metre below its surroundings."
 }

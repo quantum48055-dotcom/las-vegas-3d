@@ -32,6 +32,15 @@ def byte_exact(v):
     return float(np.float32(srgb_to_linear(k / 255.0)))
 
 
+def merge_primitives(prims):
+    """One primitive from several with the same material and attributes: one draw call."""
+    off = np.cumsum([0] + [len(p["positions"]) for p in prims])
+    out = {**prims[0], "indices": np.concatenate([np.asarray(p["indices"]).ravel() + o for p, o in zip(prims, off)]).astype(np.uint32)}
+    for k in ("positions", "normals", "uvs"):
+        out[k] = np.concatenate([p[k] for p in prims])
+    return out
+
+
 def mesh_primitive(positions, indices, normals=None, uvs=None, colors=None, material=0):
     """Pack one primitive as a dict of numpy arrays (float32 / uint32)."""
     p = {"positions": np.asarray(positions, np.float32).reshape(-1, 3),

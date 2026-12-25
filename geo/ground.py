@@ -48,14 +48,22 @@ def surface_window(e0, n0, size, pad=PAD):
     return out
 
 
+def nearest_fill(img, bad):
+    if not bad.any() or bad.all():
+        return img
+    iy, ix = ndi.distance_transform_edt(bad, return_distances=False, return_indices=True)
+    return img[iy, ix]
+
+
 def ground_classes(code, g):
     """Masks from the codes with the thresholds in data/ground.json."""
     cls, tone = code >> 5, (code & 31).astype(np.float32)
+    tone = nearest_fill(tone, cls == 2)  # roof cells hold relief, not brightness
     med = ndi.median_filter(tone, 7)
     land = cls != 1
     asphalt = land & (med < g["asphalt_tone"])
     paint = asphalt & (tone - med > g["paint_delta"]) & (cls == 0)
-    lawn = land & (ndi.uniform_filter(tone, 9) > g["lawn_tone"])
+    lawn = ndi.binary_opening(land & (cls != 2) & (ndi.uniform_filter(tone, 9) > g["lawn_tone"]), np.ones((g["lawn_min_m"], g["lawn_min_m"])))
     return {"water": cls == 1, "asphalt": asphalt, "paint": paint, "lawn": lawn, "tree": cls == 3, "roof": cls == 2, "tone": tone, "med": med}
 
 
@@ -73,6 +81,48 @@ def albedo_map(code, g, seed):
     rng = np.random.default_rng(seed)
     out = out * (1.0 + g["grain"] * (ndi.gaussian_filter(rng.standard_normal(code.shape), 1.2)[..., None] * 2.0))
     return np.where(c["water"][..., None], col("water"), out)
+
+
+def roof_albedo(code, base, roofs, g, res):
+    """Roofs in the ground texture (loop 29): each building's roof colour, a brightness of its own, and the relief the lidar measured on it:
+    plant rooms, ducts, skylights and parapets stand out, their feet are darker. roofs = [(row slice, column slice, mask, seed, colour)]."""
+    p = g["roof"]
+    rel = np.where(code >> 5 == 2, (code & 31).astype(np.float32) - 16, 0) / 6  # metres above the roof's level
+    foot = np.clip(ndi.gaussian_filter(rel, 1.6 / res) - rel, 0, 1.5)
+    shade = np.clip(1 + p["raised"] * np.clip(rel, -1, 1.5) - p["foot"] * foot, 0.45, 1.5)
+    out, mask = base.copy(), np.zeros(code.shape, bool)
+    for ys, xs, m, seed, col in roofs:
+        gain = p["dark"] + (p["bright"] - p["dark"]) * ((seed * 7.13) % 1.0)
+        out[ys, xs] = np.where(m[..., None], np.asarray(col, np.float32) * gain * shade[ys, xs][..., None], out[ys, xs])
+        mask[ys, xs] |= m
+    return np.where(mask[..., None], out, base)
+
+
+def paint_strips(lin, quads, color, mix, e0, n0, res):
+    """Pavement quads (local metres) drawn into the albedo window."""
+    from PIL import Image, ImageDraw
+    n = lin.shape[0]
+    im = Image.new("L", (n, n))
+    d = ImageDraw.Draw(im)
+    for q in quads:
+        d.polygon([((x - e0 + PAD) / res - 0.5, (y - n0 + PAD) / res - 0.5) for x, y in q], fill=255)
+    m = (np.asarray(im, np.float32) / 255 * mix)[..., None]
+    return lin * (1 - m) + np.asarray(color, np.float32) * m
+
+
+def roof_masks(blds, e0, n0, size, res):
+    """Rasterised footprints in window pixels, low roofs first."""
+    import shapely
+    n, out, styles = (size + 2 * PAD) // res, [], load_json("data/facade.json")["styles"]
+    for b in sorted(blds, key=lambda b: b["z0"] + b["h"]):
+        x0, y0, x1, y1 = b["poly"].bounds
+        i0, i1 = max(0, int((x0 - e0 + PAD) / res)), min(n, int((x1 - e0 + PAD) / res) + 1)
+        j0, j1 = max(0, int((y0 - n0 + PAD) / res)), min(n, int((y1 - n0 + PAD) / res) + 1)
+        if i1 <= i0 or j1 <= j0:
+            continue
+        X, Y = np.meshgrid(e0 - PAD + (np.arange(i0, i1) + 0.5) * res, n0 - PAD + (np.arange(j0, j1) + 0.5) * res)
+        out.append((slice(j0, j1), slice(i0, i1), shapely.contains_xy(b["poly"], X, Y), b["seed"], styles[b["roof"]]["wall"]))
+    return out
 
 
 def streetlights(code, g, res=1):
@@ -103,6 +153,15 @@ def streetlights(code, g, res=1):
             pts.append((x + 0.5, y + 0.5, kind, yaw))
             taken[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1] = True
     return pts
+
+
+def cell_lamps(key):
+    """Streetlights owned by one 500 m cell as [east, north, kind (0 road, 1 lot), yaw]: one list for the whole city, so tiles agree at their edges."""
+    i, j = key
+    if surface_cell(i, j) is None:
+        return []
+    pts = streetlights(surface_window(i * CELL, j * CELL, CELL), load_json("data/ground.json"))
+    return [[round(x - PAD + i * CELL, 1), round(y - PAD + j * CELL, 1), 0 if k == "road" else 1, round(w, 3)] for x, y, k, w in pts if PAD <= x < PAD + CELL and PAD <= y < PAD + CELL]
 
 
 def glow_map(code, g, pts, step=2, res=1):
@@ -138,7 +197,7 @@ def webp(rgb8, quality):
     return b.getvalue()
 
 
-def tile_textures(e0, n0, size, px):
+def tile_textures(e0, n0, size, px, lamps, blds=(), walks=()):
     """(albedo webp, glow webp, lamps [[east, north, kind]], linear 4 m thumbnail [n, n, albedo + glow]) for one square tile."""
     from PIL import Image
     g = load_json("data/ground.json")
@@ -146,15 +205,23 @@ def tile_textures(e0, n0, size, px):
     code = surface_window(e0, n0, size)[::res, ::res]
     pad, n = PAD // res, size // res
     s = slice(pad, pad + n)
-    lin = albedo_map(code, g, abs(int(e0) * 73856093 ^ int(n0) * 19349663) % (2 ** 32))[s, s]
+    lin = albedo_map(code, g, abs(int(e0) * 73856093 ^ int(n0) * 19349663) % (2 ** 32))
+    if len(blds):
+        lin = roof_albedo(code, lin, roof_masks(blds, e0, n0, size, res), g, res)
+    if len(walks):
+        lin = paint_strips(lin, walks, *(load_json("data/props.json")["pavement"][k] for k in ("color", "mix")), e0, n0, res)
+    lin = lin[s, s]
     alb = srgb8(lin)
     if px != n:
         alb = np.asarray(Image.fromarray(alb).resize((px, px), Image.LANCZOS if px < n else Image.BICUBIC))
-    pts, step = streetlights(code, g, res), 2 // res
+    a = np.asarray(lamps, float).reshape(-1, 4)
+    a = a[(a[:, 0] > e0 - PAD) & (a[:, 0] < e0 + size + PAD) & (a[:, 1] > n0 - PAD) & (a[:, 1] < n0 + size + PAD)]
+    pts, step = [((x - e0 + PAD) / res, (y - n0 + PAD) / res, "lot" if k else "road", w) for x, y, k, w in a], 2 // res
     gl = glow_map(code, g, pts, step, res)[pad // step:(pad + n) // step, pad // step:(pad + n) // step]
     gp = max(64, px // 2)
     gl8 = np.asarray(Image.fromarray(srgb8(gl)).resize((gp, gp), Image.BICUBIC))
-    lamps = [[round((x - pad) * res + e0, 1), round((y - pad) * res + n0, 1), k, yaw] for x, y, k, yaw in pts if pad <= x < pad + n and pad <= y < pad + n]
+    own = (a[:, 0] >= e0) & (a[:, 0] < e0 + size) & (a[:, 1] >= n0) & (a[:, 1] < n0 + size)
+    lamps = [[x, y, "lot" if k else "road", w] for x, y, k, w in a[own]]
     mean = lambda a, k: a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, 3).mean((1, 3))  # noqa: E731
     thumb = np.concatenate([mean(lin, 4 // res), mean(gl, 2)], -1).astype(np.float32)
-    return webp(alb, g["webp_quality"]), webp(gl8, 70), lamps, thumb
+    return webp(alb, g["webp_quality"]), webp(gl8, g["glow_quality"]), lamps, thumb

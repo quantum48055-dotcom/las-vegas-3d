@@ -169,6 +169,35 @@ function applyLed(o) {
   o.material = material;
 }
 
+// Texture coordinate of the ground mesh from its place in the tile (loop 29): not shipped, v runs down from the north edge.
+function groundUV(o, t) {
+  const p = o.geometry.attributes.position, uv = new Float32Array(p.count * 2), v = new THREE.Vector3();
+  o.updateWorldMatrix(true, false);
+  for (let i = 0; i < p.count; i += 1) {
+    v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+    uv[i * 2] = Math.min(1, Math.max(0, (v.x - t.center[0]) / t.size_m + 0.5));
+    uv[i * 2 + 1] = Math.min(1, Math.max(0, (v.z - t.center[2]) / t.size_m + 0.5));
+  }
+  o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+// Ground grain (loop 28): sand ripples, stones and asphalt aggregate finer than the 1 m lidar texture, near the camera only.
+function applyGrain(material) {
+  patchMaterial(material, 'grain', (sh) => {
+    sh.vertexShader = 'varying vec3 vGrain;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvGrain = vec3(modelMatrix * vec4(transformed, 1.0));');
+    sh.fragmentShader = `varying vec3 vGrain;
+float gr_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float gr_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gr_hash(i), gr_hash(i + vec2(1, 0)), f.x), mix(gr_hash(i + vec2(0, 1)), gr_hash(i + vec2(1, 1)), f.x), f.y); }
+` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { float d = distance(vGrain, cameraPosition), g = 0.0;
+    g += (gr_noise(vGrain.xz * 0.45) - 0.5) * 0.30 * (1.0 - smoothstep(150.0, 420.0, d));
+    g += (gr_noise(vGrain.xz * 2.3) - 0.5) * 0.26 * (1.0 - smoothstep(35.0, 110.0, d));
+    g += (gr_noise(vGrain.xz * 11.0) - 0.5) * 0.30 * (1.0 - smoothstep(8.0, 28.0, d));
+    diffuseColor.rgb *= 1.0 + g; }`);
+  });
+}
+
 // Neon ribbons (loop 26): web/neon.glsl on every material named neon; UV in decimetres, COLOR_0 = (colour, program).
 const neonShared = { uNeonGlow: { value: 0 }, uNeonTime: { value: 0 } };
 let neonGLSL = '';
@@ -617,6 +646,8 @@ function loadTile(t) {
         groundMaterials.add(o.material);
         o.material.emissiveIntensity = groundGlow;
         if (o.material.map) o.material.map.anisotropy = 8;
+        if (!o.geometry.attributes.uv) groundUV(o, t);
+        if (/^lidar_ground/.test(o.material.name) && !patched.has(o.material)) applyGrain(o.material);
       }
       if (o.material.name.startsWith('glow_')) { glowMaterials.add(o.material); o.material.emissiveIntensity = landmarkGlow; }
       o.castShadow = t.kind !== 'far' && t.kind !== 'ring' && !/_ground/.test(o.material.name);
