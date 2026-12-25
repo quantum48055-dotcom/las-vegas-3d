@@ -1,6 +1,6 @@
 {
-  "loop": 33,
-  "lock": "2026-12-25T22:13Z loop-33",
+  "loop": 37,
+  "lock": null,
   "last_kept": 92,
   "best": 92,
   "kept_commits": {
@@ -34,9 +34,12 @@
     "loop-29": "89e5e04",
     "loop-30": "6eeb223",
     "loop-31": "a5477a8",
-    "loop-32": "a5331b7"
+    "loop-32": "a5331b7",
+    "loop-33": "988d851",
+    "loop-34": "0f19369",
+    "loop-36": "0584f61"
   },
-  "next_hint": "Lake mirror and light trails",
+  "next_hint": "Phone tier",
   "best_loop": 32,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
