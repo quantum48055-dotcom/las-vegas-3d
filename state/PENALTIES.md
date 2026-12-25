@@ -1,18 +1,16 @@
-# PENALTIES — Loop 22 evaluation
+# PENALTIES — Loop 24 evaluation
 
-Loop 22: 79 (geo 23, day 13, night 13, web 17, code 13), KEEP
+Loop 24: 83 (geo 24, day 13, night 16, web 17, code 13), KEEP
 
 | # | item | pts | effort |
 |---|---|---|---|
-| 1 | No 360 panos; no smooth fly-to, tour scrub or in-browser click tests | 5 | L |
-| 2 | No car light trails, neon tubes or chaser lights; roads look empty at night | 4 | L |
-| 3 | canopy_night viewer: LED vault casts no light (match 38.9) | 3 | M |
-| 4 | strip_night Blender: far mountain ridge glows white | 2 | S |
-| 5 | Street level bare: no lanes, kerbs or pavements; oversized blank lit panes | 2 | M |
-| 6 | Buildings plain boxes with pale flat roofs; large empty lots | 2 | M |
-| 7 | Tour 0 unloads; frame time not measured; no image proof of the LOD crossfade | 2 | M |
-| 8 | golden_strip: distant windows paler in the viewer (match 13.2) | 1 | S |
-| 9 | Median height error 4.6 %; road alignment without measured check | 1 | M |
-| 10 | night_street: right-hand building panes differ, halos larger in viewer | 1 | S |
-| 11 | Roadside sign evenly bright, casts no light | 1 | S |
-| 12 | Far valley and mountains pale, weak skyline | 1 | S |
+| 1 | No 360 panos; no smooth fly-to, guided flyover, tour scrub or in-browser click tests | 5 | L |
+| 2 | No neon tubes, edge lighting or chasing bulbs on buildings; tail streaks short, no long trails | 2 | L |
+| 3 | Tour 0 unloads; no frame time or hitch figure; no image proof of the LOD crossfade | 2 | M |
+| 4 | match fails on canopy_night 16.5, golden_strip 13.3, sign_night 12.3; no traffic position test | 2 | M |
+| 5 | canopy_night viewer: panes flat cream, glass black without pink reflection; street bare, ribs broken-looking | 1 | M |
+| 6 | Oversized blank pane in night_street; blocky panes on near towers | 1 | S |
+| 7 | Lamp glare larger in the viewer than in Blender; no motion check of the traffic | 1 | S |
+| 8 | Buildings plain boxes with pale flat roofs; empty lots | 1 | M |
+| 9 | No kerbs, pavements or stall lines | 1 | M |
+| 10 | Median height error 4.6 %; 11 % of road length off the asphalt | 1 | M |
