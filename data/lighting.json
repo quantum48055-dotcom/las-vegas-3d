@@ -1,5 +1,5 @@
 {
-  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon. Haze (loop 5): haze_density + haze_color (linear RGB) drive one shared distance fog, factor = 1 - exp(-(haze_density * view_z_depth)^2) (three.js FogExp2; blender/haze.py builds the same math on Camera Data View Z Depth). Below the horizon both renderers show haze_color. Sky (loop 21): sky_zenith to haze_color by (1 - up)^sky_falloff, plus sun_glow around the sun, the same function in web/sky.js and blender/sky.py; sun_strength is the irradiance in both renderers. ground_albedo / street_bounce: light the ground returns in the viewer's environment map (Cycles traces it). carpet_emission (loop 6): scale of the city carpet's night emission (data/carpet.json) in both renderers. ground_glow (loop 16): emission scale of the baked streetlight pools on the lidar ground (geo/ground.py). landmark_glow (loop 19): scale of the glow_* landmark materials (floodlights, bulbs). lamp_emission (loop 20): radiance of the streetlight heads (props) in both renderers. contrast / saturation (loop 21): grade on scene-linear colour around 0.18 before the AgX view transform, same maths in web/main.js and blender/bloom.py.",
+  "_note": "Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon. Haze (loop 5): haze_density + haze_color (linear RGB) drive one shared distance fog, factor = 1 - exp(-(haze_density * view_z_depth)^2) (three.js FogExp2; blender/haze.py builds the same math on Camera Data View Z Depth). Below the horizon both renderers show haze_color. Sky (loop 21): sky_zenith to haze_color by (1 - up)^sky_falloff, plus sun_glow around the sun, the same function in web/sky.js and blender/sky.py; sun_strength is the irradiance in both renderers. ground_albedo / street_bounce: light the ground returns in the viewer's environment map (Cycles traces it). ground_glow (loop 16): emission scale of the baked streetlight pools on the lidar ground (geo/ground.py). landmark_glow (loop 19): scale of the glow_* landmark materials (floodlights, bulbs). lamp_emission (loop 20): radiance of the streetlight heads (props) in both renderers. contrast / saturation (loop 21): grade on scene-linear colour around 0.18 before the AgX view transform, same maths in web/main.js and blender/bloom.py.",
   "presets": {
     "day": {
       "sun_elevation": 55,
@@ -23,7 +23,6 @@
         0.18,
         0.46
       ],
-      "carpet_emission": 0.0,
       "window_occupancy": 0.0,
       "window_emission": 0.0,
       "led_emission": 0.0,
@@ -68,7 +67,6 @@
         0.16,
         0.33
       ],
-      "carpet_emission": 0.15,
       "window_occupancy": 0.15,
       "window_emission": 1.0,
       "led_emission": 0.6,
@@ -121,7 +119,6 @@
         0.016,
         0.035
       ],
-      "carpet_emission": 1.0,
       "window_occupancy": 0.3,
       "window_emission": 1.3,
       "led_emission": 1.6,

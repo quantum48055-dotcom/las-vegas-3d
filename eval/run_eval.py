@@ -164,32 +164,17 @@ def gate_g2(manifest):
 
 
 def gate_g3(manifest, g2):
-    web = os.path.join(ROOT, "web")
-    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "hotspots.js", "stream.js", "shader_params.js", "lod.js", "led.glsl",
-                                                                  "config.json", "facade.glsl", "carpet.glsl"))
-    shell += os.path.getsize(os.path.join(web, "tiles", "manifest.json"))
-    three_dir = os.path.join(TOOLS, "node_modules", "three")
-    lib = 0
-    for rel in ("build/three.module.js", "build/three.core.js", "examples/jsm/loaders/GLTFLoader.js",
-                "examples/jsm/utils/BufferGeometryUtils.js", "examples/jsm/controls/OrbitControls.js"):
-        p = os.path.join(three_dir, rel)
-        lib += os.path.getsize(p) if os.path.exists(p) else 0
-    # Loop 12 (#7): the viewer streams tiles by view; the initial load is the start camera's wanted set
-    # (eval/stream_check.mjs runs web/stream.js on the built manifest). Falls back to every tile.
-    sc = stream_check()
-    all_bytes = sum(t["bytes"] for t in manifest["tiles"])
-    tiles_bytes = sc["start_tiles_mb"] * 1e6 if sc.get("start_tiles_mb") is not None else all_bytes
-    max_tile = max((t["bytes"] for t in manifest["tiles"]), default=0)
+    """Web budget, measured in the browser (loop 22): everything fetched until the start view stands, text files gzipped as any static
+    host sends them; without a browser the tile bytes alone are known, so the gate fails."""
     probe = g2.get("probe") or {}
-    calls = probe.get("calls", sum(t["primitives"] for t in manifest["tiles"]))
-    tris = probe.get("triangles", sum(t["tris"] for t in manifest["tiles"]))
-    initial_mb = (shell + lib + tiles_bytes) / 1e6
-    ok = initial_mb <= BUDGET["initial_mb"] and max_tile / 1e6 <= BUDGET["tile_mb"] and \
-        calls <= BUDGET["draw_calls"] and tris <= BUDGET["tris"]
-    return {"pass": ok, "initial_mb": round(initial_mb, 3), "initial_mb_all_tiles": round((shell + lib + all_bytes) / 1e6, 3),
-            "three_lib_mb": round(lib / 1e6, 3),
-            "max_tile_mb": round(max_tile / 1e6, 4), "draw_calls": calls, "tris": tris,
-            "measured": "probe" if probe else "estimated from GLB primitives", "budget": BUDGET}
+    load = probe.get("load") or {}
+    initial_mb = load.get("transfer_mb", 1e9)
+    max_tile = max((t["bytes"] + 12 * t.get("props", 0) for t in manifest["tiles"]), default=0) / 1e6
+    calls, tris = probe.get("calls", 1e9), probe.get("triangles", 1e9)
+    ok = initial_mb <= BUDGET["initial_mb"] and max_tile <= BUDGET["tile_mb"] and calls <= BUDGET["draw_calls"] and tris <= BUDGET["tris"]
+    return {"pass": ok, "initial_mb": round(initial_mb, 3), "initial_raw_mb": round(load.get("raw_mb", 0), 3), "initial_files": load.get("files"),
+            "all_tiles_mb": round(sum(t["bytes"] + 12 * t.get("props", 0) for t in manifest["tiles"]) / 1e6, 2),
+            "max_tile_mb": round(max_tile, 3), "draw_calls": calls, "tris": tris, "measured": "probe" if probe else "no browser", "budget": BUDGET}
 
 
 def stream_check():
@@ -311,23 +296,6 @@ def facade_parity():
     return {"blender_numeric": blender, "glsl_structural": not missing and structure, "glsl_missing_uniforms": missing,
             "main_js_wired": wired,
             "pass": bool(blender and blender.get("pass")) and glsl_ok and wired, "secs": secs}
-
-
-def carpet_parity():
-    """City carpet parity (loop 6): Blender LV_Carpet node group vs eval/carpet_ref.py per pixel, plus a glslang
-    compile of web/carpet.glsl with the defines main.js generates; a deliberately broken copy must fail to compile."""
-    rc, out, err, secs = run(blender_cmd("eval/parity_carpet.py"), timeout=300)
-    blender = tagged_json(out, "CARPET_PARITY_JSON")
-    node = shutil.which("node") or "node"
-    rc2, out2, err2, _ = run([node, os.path.join(ROOT, "eval", "glsl_carpet_check.mjs")], timeout=120)
-    glsl = tagged_json(out2, "GLSL_CARPET_JSON")
-    rc3, out3, _, _ = run([node, os.path.join(ROOT, "eval", "glsl_carpet_check.mjs"), "--self-test-broken"], timeout=120)
-    broken = tagged_json(out3, "GLSL_CARPET_JSON")
-    js = open(os.path.join(ROOT, "web", "main.js")).read()
-    wired = all(k in js for k in ("lv_carpet(vLvWorld.x, -vLvWorld.z, vLvWorld.y)", "applyCarpet(o.material)", "carpet_emission"))
-    ok = bool(blender and blender.get("pass")) and bool(glsl and glsl.get("pass")) and bool(broken) and not broken.get("pass") and wired
-    return {"blender_numeric": blender, "glsl_compile": glsl, "glsl_broken_self_test_fails": bool(broken) and not broken.get("pass"),
-            "main_js_wired": wired, "pass": ok, "secs": secs}
 
 
 def determinism():
@@ -743,7 +711,7 @@ def auto_scores(m):
     geo += 3.0 if sk["pass"] else 0.0  # skyline: ring tile + ground under the horizon (#18); roads by Evaluator
     readme = os.path.exists(os.path.join(ROOT, "README.md")) and os.path.exists(os.path.join(ROOT, "ASSETS.md"))
     data_driven = all(os.path.exists(os.path.join(ROOT, "data", f)) for f in
-                      ("aoi.json", "landmarks.json", "splines.json", "lighting.json", "cameras.json", "facade.json", "carpet.json"))
+                      ("aoi.json", "landmarks.json", "splines.json", "lighting.json", "cameras.json", "facade.json", "props.json", "valley.json"))
     parity = 3.0 if m["parity"]["pass"] and m["parity"]["glsl_runtime"].startswith("pass") else (2.0 if m["parity"]["pass"] else 0.0)
     code = (3.0 if m["functions_only"]["pass"] else 0.0) + (3.0 if data_driven else 0.0) + \
         (3.0 if m["determinism"]["pass"] else 0.0) + parity + (3.0 if readme else 0.0)
@@ -763,7 +731,7 @@ def main():
     # Independent checks side by side; everything that reads the previews waits for them.
     with ThreadPoolExecutor(4) as ex:
         f = {"previews": ex.submit(run_previews), "G2": ex.submit(gate_g2, manifest), "determinism": ex.submit(determinism),
-             "glsl_runtime": ex.submit(glsl_runtime), "parity": ex.submit(facade_parity), "carpet_parity": ex.submit(carpet_parity),
+             "glsl_runtime": ex.submit(glsl_runtime), "parity": ex.submit(facade_parity),
              "haze_parity": ex.submit(haze_parity), "G4": ex.submit(gate_g4), "viewer_controls": ex.submit(viewer_controls),
              "hotspots": ex.submit(hotspot_check), "streaming": ex.submit(stream_check)}
         r = {k: v.result() for k, v in f.items()}
@@ -773,7 +741,7 @@ def main():
     m["G4"] = r["G4"]
     m["parity"] = r["parity"]
     m["parity"]["glsl_runtime"] = r["glsl_runtime"]["status"]
-    for k in ("glsl_runtime", "carpet_parity", "determinism", "haze_parity", "viewer_controls", "hotspots", "streaming"):
+    for k in ("glsl_runtime", "determinism", "haze_parity", "viewer_controls", "hotspots", "streaming"):
         m[k] = r[k]
     m["functions_only"] = functions_only()
     m["geo"] = geo_metrics()
@@ -793,7 +761,7 @@ def main():
         json.dump(m, f, indent=2)
     print(json.dumps({"gates_automated_pass": m["gates_automated_pass"], "G1": m["G1"]["pass"], "G2": m["G2"]["pass"],
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
-                      "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
+                      "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
                       "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))

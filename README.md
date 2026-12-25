@@ -41,6 +41,12 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 - `geo/landmark_parts.py`: open lattice tower, canopy vault, roadside sign shape (no lettering).
 - `geo/props.py` + `geo/prop_shapes.py`: every lidar tree, streetlights along the real roads and rooftop units, as 12-byte instances (`<tile>.props`). `web/props.js` draws them instanced; `blender/props.py` bakes the same prototypes.
 
+## Light and the valley (loops 21 and 22)
+
+- One sky function (`web/sky.js`, `blender/sky.py`), one sun strength and one grade from `data/lighting.json`; the viewer adds a PMREM environment and a sun shadow map that follows the view.
+- `geo/lidar_valley.py` + `geo/valley.py`: the whole Las Vegas valley at 20 m from public-domain lidar, plus mountain colours from the DEM, as the texture of the far terrain.
+- `match` in the evaluation compares viewer and Cycles frames camera by camera.
+
 ## Evaluation in a real browser (loop 14)
 
 `scripts/bootstrap.sh` installs a headless Chrome. `eval/probe.js` flies the tour and screenshots every camera, `eval/glsl_runtime.py` runs
@@ -79,7 +85,7 @@ the viewer's shaders and compares them with the numpy references the Blender nod
 | `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
 | `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free), `haze.py` (distance haze = three.js FogExp2 math on Camera Data View Z Depth, mixed onto every material; below-horizon world = haze colour); panos/cinematic in P6 |
 | `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
-| `web/` | three.js viewer (import map pins three 0.187.0), `tod.js` (time-of-day blend + tour spline, pure), `stream.js` (tile streaming, pure), `facade.glsl`, `carpet.glsl`, `config.json`, `tiles/` (build output). Controls: time-of-day slider (stops in data/lighting.json), Play tour (data/splines.json), camera buttons / keys 1–3, T toggles the tour, drag to orbit |
+| `web/` | three.js viewer (import map pins three 0.187.0), `tod.js` (time-of-day blend + tour spline, pure), `stream.js` (tile streaming, pure), `facade.glsl`, `sky.js`, `props.js`, `config.json`, `tiles/` (build output). Controls: time-of-day slider (stops in data/lighting.json), Play tour (data/splines.json), camera buttons / keys 1–3, T toggles the tour, drag to orbit |
 | `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |
 | `state/` | spec, STATE, loops.csv, PENALTIES, BLOCKERS, per-loop notes, previews |
 

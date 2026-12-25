@@ -52,6 +52,12 @@ float lv_box(float x, float a, float b, float w) {
   return clamp((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / w, 0.0, 1.0);
 }
 
+// (lit, cool) share of a block of 2^k x 2^k cells.
+vec2 lv_block(vec2 uvm, float seed, float occupancy, float k) {
+  float size = exp2(k), h = lv_hash(floor(uvm / (vec2(uBayW, uFloorH) * size)), seed + 0.0371 * k), a = 1.0 / size;
+  return vec2(mix(occupancy, step(h, occupancy), a), mix(occupancy * uCoolShare, step(h, occupancy * uCoolShare), a));
+}
+
 vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec2 st) {
   vec2 cellSize = vec2(uBayW, uFloorH);
   vec2 fw = max(fwidth(uvm), vec2(1e-4));
@@ -63,10 +69,11 @@ vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec2 st) {
   vec3 near = win * vec3(1.0, step(h, occupancy), step(h, occupancy * uCoolShare));
   float share = (w.x / uBayW) * (w.y / uFloorH) * (1.0 - st.y);
   vec3 mean = vec3(share, share * occupancy, share * occupancy * uCoolShare);
-  float f = smoothstep(0.5, 1.0, max(fw.x / uBayW, fw.y / uFloorH));
-  // Past the fade, coarse blocks of cells keep some rooms brighter than others: a far tower stays a tower, not a flat slab.
-  float blk = lv_hash(floor(uvm / (cellSize * vec2(6.0, 3.0))), seed + 0.137);
-  float keep = 1.0 - smoothstep(3.0, 6.0, max(fw.x / uBayW, fw.y / uFloorH));
-  mean.yz *= mix(1.0, 2.0 * blk, 0.75 * keep);
+  // Windows under a pixel (loop 22): blocks of 2^k cells stand in for them. A block that averages n windows keeps the spread such an
+  // average has, 1 / sqrt(n), so far towers sparkle as in a path tracer instead of turning into flat slabs. The mean stays exact.
+  float foot = max(fw.x / uBayW, fw.y / uFloorH), lod = log2(max(foot / 0.6, 1.0)), k = floor(lod);
+  vec2 lit = mix(lv_block(uvm, seed, occupancy, k), lv_block(uvm, seed, occupancy, k + 1.0), lod - k);
+  mean.yz = share * vec2(lit.x, lit.y);
+  float f = smoothstep(0.4, 0.8, foot);
   return mix(near, mean, f);
 }

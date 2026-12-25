@@ -4,6 +4,7 @@
 // Usage: node eval/probe.js <chrome-path> [outdir]
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { ROOT, openBrowser } = require('./browser.cjs');
 const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
 
@@ -13,6 +14,13 @@ const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
   await page.goto(b.base + '/');
   await page.waitForFunction(() => window.__metrics && window.__metrics.done, null, { timeout: 120000 });
   const metrics = await page.evaluate(() => ({ ...window.__metrics }));
+  // Start load as transferred: every file fetched until the start view stood; text goes gzipped, as any static host sends it.
+  const load = { files: 0, raw_mb: 0, transfer_mb: 0, tiles_mb: 0 };
+  for (const f of new Set(b.served)) {
+    const raw = fs.readFileSync(f), text = /\.(js|json|html|glsl|css)$/.test(f), n = text ? zlib.gzipSync(raw).length : raw.length;
+    load.files += 1; load.raw_mb += raw.length / 1e6; load.transfer_mb += n / 1e6;
+    if (/tiles\/.*\.(glb|props)$/.test(f)) load.tiles_mb += n / 1e6;
+  }
   const tour = await page.evaluate(async () => {
     const seen = new Set();
     for (let u = 0; u < 1; u += 0.02) {
@@ -39,7 +47,7 @@ const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(OUT, 'viewer_ui.png') });
   const after = await page.evaluate(() => ({ errors: window.__metrics.errors, wantedMissing: window.__metrics.wantedMissing }));
-  console.log('PROBE_JSON ' + JSON.stringify({ ...metrics, wantedMissing: after.wantedMissing, tourTiles: tour,
+  console.log('PROBE_JSON ' + JSON.stringify({ ...metrics, load, wantedMissing: after.wantedMissing, tourTiles: tour,
     calls: Math.max(...shots.map((s) => s.calls)), triangles: Math.max(...shots.map((s) => s.triangles)),
     errors: [...after.errors, ...b.errors], shots }));
   await b.close();

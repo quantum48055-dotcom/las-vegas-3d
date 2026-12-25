@@ -1,0 +1,20 @@
+{
+ "_note": "Loop 22: the valley around the detailed city, seen from the coarse 3DEP lidar levels (geo/lidar_valley.py) and coloured by geo/valley.py. extent_en: local metres [west, south, east, north]. Colours linear RGB.",
+ "extent_en": [-25000, -19000, 20000, 22000],
+ "cell_m": 20,
+ "desert": [0.4, 0.29, 0.19],
+ "desert_dark": [0.27, 0.19, 0.125],
+ "rock": [0.2, 0.14, 0.105],
+ "rock_red": [0.34, 0.15, 0.085],
+ "street": [0.115, 0.108, 0.1],
+ "roof": [0.36, 0.31, 0.26],
+ "tree": [0.075, 0.09, 0.045],
+ "water": [0.03, 0.07, 0.085],
+ "warm": [1.0, 0.6, 0.27],
+ "white": [0.95, 0.88, 0.76],
+ "wash": 0.05,
+ "sparkle": 1.0,
+ "sparkle_share": 0.45,
+ "outer_cell_m": 60,
+ "quality": 58
+}

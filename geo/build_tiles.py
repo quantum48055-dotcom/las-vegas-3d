@@ -25,7 +25,7 @@ RAW_DIR = os.path.join(os.environ["LV_TILES_OUT"], "raw") if os.environ.get("LV_
 OUT_DIR = os.environ.get("LV_TILES_OUT") or os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
 DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif",
-               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/lidar/trees.json.gz", "data/ground.json", "data/props.json"]  # per-tile geometry inputs
+               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/lidar/trees.json.gz", "data/ground.json", "data/props.json", "data/valley.json", "data/lidar/valley.webp"]  # per-tile geometry inputs
 GROUND = {"name": "desert_ground", "pbrMetallicRoughness":
           {"baseColorFactor": [0.38, 0.25, 0.14, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}  # linear (sRGB ~165,137,105)
 
@@ -151,7 +151,10 @@ def build_ring(tile, raw_path):
     from geo.terrain import ring_patch
     aoi = load_json("data/aoi.json")
     finer = [t for t in aoi["grid_tiles"] if t["kind"] in aoi["build_kinds"]]
-    return write_glb(raw_path, [(tile["id"] + "_terrain", ring_patch(tile, finer, material=0, hero_step_m=TERRAIN_STEP_M))], [GROUND],
+    from geo.valley import ring_assets, split_ring
+    prims = split_ring(ring_patch(tile, finer, material=0, hero_step_m=TERRAIN_STEP_M), tile["extent_en"], load_json("data/valley.json")["extent_en"])
+    mats, images = ring_assets(tile["extent_en"])
+    return write_glb(raw_path, [(tile["id"] + "_valley", prims[:1]), (tile["id"] + "_mountains", prims[1:])], mats, images=images,
                      extras={"tile": tile["id"], "kind": tile["kind"]})
 
 
@@ -219,7 +222,7 @@ def build_all(force=False):
     aoi = load_json("data/aoi.json")
     manifest = {"crs": aoi["crs"], "origin": aoi["origin"], "datum_m": aoi["datum_m"],
                 "credits": ["© OpenStreetMap contributors", "USGS 3DEP"],
-                "facade": load_json("data/facade.json"), "led": load_json("data/led.json"), "led_materials": sorted({sp["material"] for lm in load_json("data/landmarks.json")["landmarks"] for sp in lm.get("parts", {}).values() if sp.get("led")}), "carpet": load_json("data/carpet.json"), "lighting": load_json("data/lighting.json"),
+                "facade": load_json("data/facade.json"), "led": load_json("data/led.json"), "led_materials": sorted({sp["material"] for lm in load_json("data/landmarks.json")["landmarks"] for sp in lm.get("parts", {}).values() if sp.get("led")}), "lighting": load_json("data/lighting.json"),
                 "cameras": load_json("data/cameras.json"), "tour": load_json("data/splines.json")["tour"],
                 "streaming": load_json("data/streaming.json"), "props": manifest_shapes(load_json("data/props.json")), "tiles": []}
     tiles = build_list(aoi)

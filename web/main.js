@@ -11,7 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
 import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows, updateShadows } from './sky.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
-import { carpetDefines, FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
+import { FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
 import { newProps, parseProps, updateProps, propUniforms } from './props.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
@@ -67,11 +67,6 @@ controls.enableDamping = true;
 
 let manifest = null;
 
-// City carpet (loop 6): web/carpet.glsl drawn on the terrain material (desert_ground*) from world position;
-// data/carpet.json (manifest.carpet) becomes CP_* #defines, the emission scale is a uniform per preset.
-const carpetUniforms = { uCarpetEmission: { value: 0.0 } };
-let carpetGLSL = '';
-
 // Several shader patches can sit on one material (facade windows, LED, LOD fade): they run in order and name the program.
 function patchMaterial(material, key, fn) {
   const list = material.userData.lvPatches || [];
@@ -80,21 +75,6 @@ function patchMaterial(material, key, fn) {
   material.onBeforeCompile = (sh) => { for (const [, f] of list) f(sh); };
   material.customProgramCacheKey = () => list.map((p) => p[0]).join('|');
   material.needsUpdate = true;
-}
-
-function applyCarpet(material) {
-  if (!material || !material.name.startsWith('desert_ground') || material.userData.lvCarpet) return;
-  material.userData.lvCarpet = true;
-  const defs = carpetDefines(manifest.carpet, manifest.facade);
-  patchMaterial(material, 'carpet', (sh) => {
-    sh.uniforms.uCarpetEmission = carpetUniforms.uCarpetEmission;
-    sh.vertexShader = 'varying vec3 vLvWorld;\n' + sh.vertexShader.replace('#include <project_vertex>',
-      '#include <project_vertex>\nvLvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vLvWorld;\nuniform float uCarpetEmission;\n' + defs + carpetGLSL + '\n' +
-      sh.fragmentShader
-        .replace('#include <color_fragment>', '#include <color_fragment>\nCarpet lvC = lv_carpet(vLvWorld.x, -vLvWorld.z, vLvWorld.y);\ndiffuseColor.rgb = lv_carpet_albedo(lvC);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += lv_carpet_glow(lvC, uCarpetEmission);');
-  });
 }
 
 // Window lights (loop 10): web/facade.glsl (the LV_Facade function, parity-tested against Blender) on every facade
@@ -254,7 +234,6 @@ function applyTime(t) {
   const seg = todSegment(tod.stops, timeOfDay);
   const L = blendLight(lightFor(presets[seg.a]), lightFor(presets[seg.b]), seg.w);
   applyHaze(p);
-  carpetUniforms.uCarpetEmission.value = p.carpet_emission || 0.0;
   facadeUniforms.uWinOcc.value = p.window_occupancy || 0.0;
   facadeUniforms.uWinEmission.value = p.window_emission || 0.0;
   ledUniforms.uLedEmission.value = p.led_emission || 0.0;
@@ -534,7 +513,6 @@ function loadTile(t) {
     g.scene.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       o.material.vertexColors = false;
-      applyCarpet(o.material);
       if (/^(lidar|far)_ground/.test(o.material.name)) {
         groundMaterials.add(o.material);
         o.material.emissiveIntensity = groundGlow;
@@ -614,7 +592,6 @@ async function settleTiles() {
 async function main() {
   cfg = await (await fetch('config.json')).json();
   manifest = await (await fetch(cfg.manifest)).json();
-  carpetGLSL = await (await fetch('carpet.glsl')).text();
   facadeGLSL = await (await fetch('facade.glsl')).text();
   ledGLSL = await (await fetch('led.glsl')).text();
   ledUniforms.uLedA.value.setRGB(...manifest.led.color_a);

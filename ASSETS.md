@@ -13,7 +13,7 @@ Only CC0 assets (Poly Haven, ambientCG, Quaternius) are allowed; each is listed 
 
 ## Derived from public-domain data (not external assets)
 
-- `data/lidar/buildings.json.gz`, `data/lidar/trees.json.gz`, `data/lidar/stats.json.gz` and `data/lidar/surface/` (ground surface codes, lossless WebP):
+- `data/lidar/buildings.json.gz`, `data/lidar/trees.json.gz`, `data/lidar/stats.json.gz` and `data/lidar/surface/` (ground surface codes, lossless WebP), `data/lidar/valley.webp` (20 m statistics of the whole valley, `geo/lidar_valley.py`):
   computed by `geo/lidar_fetch.py` + `geo/lidar_features.py` from the USGS 3DEP lidar project NV_ClarkCo_2_B22 (flown April 2023, public
   domain), read from the USGS 3DEP point-cloud bucket on AWS Open Data. No imagery is involved.
-- Ground textures inside the tiles (`lidar_albedo_*`, `lidar_glow_*`): baked at build time by `geo/ground.py` from those surface codes.
+- Ground textures inside the tiles (`lidar_albedo_*`, `lidar_glow_*`): baked at build time by `geo/ground.py` from those surface codes, and for the far terrain by `geo/valley.py` from `valley.webp` and the DEM.
