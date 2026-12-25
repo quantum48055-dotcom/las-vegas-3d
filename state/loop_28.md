@@ -8,3 +8,5 @@ Student:
 - Bay lines next to every parked car that has a neighbour (`geo/props.py stall_rows`).
 - One lamp list for the whole city (`geo/ground.py cell_lamps`): the light pools no longer jump at tile borders.
 - Ground grain near the camera in both renderers.
+
+Decision: REVERT. Gate G3 failed in the live test: 271 draw calls (limit 250) and 12.13 MB start load (limit 12). The pavements were a mesh and a draw call of their own in every hero tile. First run of the evaluation was also void (timeouts from another job on the machine). Loop 29 brings the street edges back inside the ground mesh.
