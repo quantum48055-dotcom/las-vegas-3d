@@ -6,8 +6,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
+import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows, updateShadows } from './sky.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { carpetDefines, FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
@@ -30,8 +32,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 200000);
 const sun = new THREE.DirectionalLight(0xffffff, 3);
-const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x6b5a45, 0.6);
-scene.add(sun, hemi);
+scene.add(sun, sun.target);
 const controls = new OrbitControls(camera, renderer.domElement);
 
 // Bloom (loop 13, #2): RenderPass (linear HDR, half float) -> UnrealBloomPass -> OutputPass (AgX + sRGB), the same order
@@ -45,8 +46,19 @@ composer.setPixelRatio(renderer.getPixelRatio());
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.45, 0.9);
 composer.addPass(bloomPass);
+// Grade (loop 21): saturation around luminance, contrast around 0.18, on scene-linear colour (blender/bloom.py add_grade).
+const gradePass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uContrast: { value: 1 }, uSaturation: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uContrast; uniform float uSaturation;
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSaturation);
+      gl_FragColor = vec4(0.18 * pow(max(c, vec3(0.0)) / 0.18, vec3(uContrast)), 1.0); }`,
+});
+composer.addPass(gradePass);
 composer.addPass(new OutputPass());
 function draw() {
+  refreshEnvironment(environment, scene);
+  if (shadows) updateShadows(shadows, renderer, sun, camera, lightDir, manifest.lighting.shadows);
   renderer.info.reset();
   bloomPass.enabled = bloomPass.strength > 0;
   composer.render();
@@ -201,19 +213,12 @@ function updateFades(dt) {
   lodUniforms.uLodFade.value.needsUpdate = true;
 }
 
-// Gradient sky dome (loop 5): zenith -> haze_color at the horizon -> haze_color below it, so the
-// viewer never shows lower sky past the far terrain (matches blender/haze.py below_horizon_world).
-const skyUniforms = { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } };
-const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(180000, 32, 16),
-  new THREE.ShaderMaterial({
-    uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 zenith; uniform vec3 horizon; varying vec3 vDir; void main(){ float t = smoothstep(0.0, 0.35, vDir.y); gl_FragColor = vec4(mix(horizon, zenith, t), 1.0); }',
-  }));
-skyDome.renderOrder = -1;
-skyDome.frustumCulled = false;
+// Sky dome, environment light and sun shadows (loop 21): web/sky.js, the same sky function as blender/sky.py.
+const skyDome = newSkyDome();
 scene.add(skyDome);
+const environment = newEnvironment(renderer);
+let shadows = null;
+const lightDir = new THREE.Vector3(0, 1, 0);
 
 function sunVector(elevDeg, azDeg) {
   const el = THREE.MathUtils.degToRad(elevDeg), az = THREE.MathUtils.degToRad(azDeg);
@@ -226,8 +231,6 @@ function applyHaze(p) {
   if (!scene.fog) scene.fog = new THREE.FogExp2(new THREE.Color(...p.haze_color), p.haze_density);
   scene.fog.color.setRGB(...p.haze_color);
   scene.fog.density = p.haze_density;
-  skyUniforms.zenith.value.setRGB(...p.sky_zenith);
-  skyUniforms.horizon.value.setRGB(...p.haze_color);
   scene.background = null;
 }
 
@@ -237,8 +240,8 @@ function lightFor(p) {
     const d = sunVector(p.moon_elevation, p.moon_azimuth);
     return { dir: [d.x, d.y, d.z], color: p.moon_color, intensity: p.moon_strength };
   }
-  const d = sunVector(Math.max(p.sun_elevation, 5), p.sun_azimuth);
-  return { dir: [d.x, d.y, d.z], color: p.sun_color, intensity: p.sun_strength * 0.75 };
+  const d = sunVector(p.sun_elevation, p.sun_azimuth);
+  return { dir: [d.x, d.y, d.z], color: p.sun_color, intensity: p.sun_strength };
 }
 
 // Time of day (loop 8): t in [0, 1] over data/lighting.json time_of_day.stops; at a stop it is exactly that preset.
@@ -261,11 +264,15 @@ function applyTime(t) {
   landmarkGlow = p.landmark_glow || 0.0;
   for (const m of glowMaterials) m.emissiveIntensity = landmarkGlow;
   bloomPass.strength = (p.bloom_strength || 0.0) * manifest.lighting.bloom.viewer_scale;
+  gradePass.uniforms.uContrast.value = p.contrast;
+  gradePass.uniforms.uSaturation.value = p.saturation;
   renderer.toneMappingExposure = 2 ** (p.exposure || 0);  // stops, as Blender's view exposure (loop 14)
-  hemi.intensity = p.hemi_strength;
   sun.color = new THREE.Color(...L.color);
   sun.intensity = L.intensity;
-  sun.position.set(...L.dir).multiplyScalar(10000);
+  lightDir.set(...L.dir);
+  sun.position.copy(sun.target.position).addScaledVector(lightDir, 6000);
+  applySky(p, L);
+  environment.dirty = true;
   const slider = document.getElementById('tod');
   if (slider) slider.value = String(timeOfDay);
   const label = document.getElementById('todLabel');
@@ -315,7 +322,7 @@ function tourAt(u) {
   return p;
 }
 window.__tourAt = tourAt;
-window.__lv = { bloomPass, scene, camera, renderer, controls, sun, hemi, draw };  // eval + debugging handles
+window.__lv = { bloomPass, scene, camera, renderer, controls, sun, draw, resume: () => renderer.setAnimationLoop(frame) };  // eval + debugging handles
 
 function startTour() {
   tourOn = true;
@@ -534,6 +541,8 @@ function loadTile(t) {
         if (o.material.map) o.material.map.anisotropy = 8;
       }
       if (o.material.name.startsWith('glow_')) { glowMaterials.add(o.material); o.material.emissiveIntensity = landmarkGlow; }
+      o.castShadow = t.kind !== 'far' && t.kind !== 'ring' && !/_ground/.test(o.material.name);
+      o.receiveShadow = true;
       if (isFacadeMesh(o)) applyFacade(o);
       else if (isLedMesh(o)) applyLed(o);
       if (t.kind !== 'ring' && !patched.has(o.material)) {
@@ -543,6 +552,7 @@ function loadTile(t) {
     });
     scene.add(g.scene);
     tileGroups.set(t.id, g.scene);
+    shadows.dirty = true;
     if (cellGrid.cells[t.id]) fades[t.id] = { fade: 0, target: 1 };
     markLoaded(streamState, t.id, streamClock);
     everLoaded.add(t.id);
@@ -614,6 +624,7 @@ async function main() {
   bloomPass.radius = manifest.lighting.bloom.radius;
   facadeUniforms.uWinWarm.value.setRGB(...manifest.facade.window_warm);
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
+  shadows = setupShadows(renderer, sun, Math.min(manifest.lighting.shadows.map_px, renderer.capabilities.maxTextureSize));
   initLod();
   props = newProps(manifest.props, scene);
   buildUI();

@@ -101,6 +101,59 @@
       "fov_deg": 40,
       "radius_m": 2500,
       "check_landmarks": true
+    },
+    {
+      "id": "golden_strip",
+      "pos": [
+        820,
+        45,
+        1150
+      ],
+      "target": [
+        560,
+        5,
+        700
+      ],
+      "fov_deg": 50,
+      "preset": "golden",
+      "role": "check",
+      "radius_m": 2200
+    },
+    {
+      "id": "canopy_night",
+      "pos": [
+        2388.43,
+        -1.87,
+        -5743.73
+      ],
+      "target": [
+        2467.5,
+        11.03,
+        -5705.0
+      ],
+      "fov_deg": 60,
+      "preset": "night",
+      "role": "check",
+      "radius_m": 900,
+      "check_landmarks": true
+    },
+    {
+      "id": "sign_night",
+      "pos": [
+        60.75,
+        45.21,
+        4190.76
+      ],
+      "target": [
+        62.17,
+        46.35,
+        4174.53
+      ],
+      "fov_deg": 50,
+      "preset": "night",
+      "role": "check",
+      "radius_m": 900,
+      "check_landmarks": true
     }
   ]
 }

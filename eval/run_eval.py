@@ -688,6 +688,21 @@ def led_bloom_check(manifest):
             "strip_night_shell": shell, "night_clipped_pct": clip, "day_bloom_led_off": day_bloom_off, "pass": ok, "secs": secs}
 
 
+def match_check():
+    """Loop 21: the viewer and Cycles frames of every camera compared as pictures: mean absolute sRGB difference over 20 px blocks."""
+    import numpy as np
+    from PIL import Image
+    d = os.path.join(ROOT, "state", "previews", "latest")
+    out = {}
+    for c in json.load(open(os.path.join(ROOT, "data", "cameras.json")))["cameras"]:
+        f = [os.path.join(d, n) for n in (c["id"] + ".png", "viewer_" + c["id"] + ".png")]
+        if not all(map(os.path.exists, f)):
+            continue
+        a, b = [np.asarray(Image.open(p).convert("RGB").resize((640, 360)), float).reshape(18, 20, 32, 20, 3).mean((1, 3)) for p in f]
+        out[c["id"]] = round(float(np.abs(a - b).mean()), 2)
+    return {"pass": bool(out) and max(out.values()) <= 12.0, "mean_abs_srgb": out}
+
+
 def props_check(manifest, g2):
     """Loop 20: .props files against the lidar: counts equal the manifest, trees and lamps stand on the DEM (<= 0.25 m), rooftop units
     on a roof, no trunk inside a building; the browser drew instances (draw calls of the probe include them)."""
@@ -766,6 +781,7 @@ def main():
     m["preview_checks"] = preview_checks(manifest)
     m["heights"] = height_check()
     m["props"] = props_check(manifest, m["G2"])
+    m["match"] = match_check()
     m["lod"] = lod_check()
     m["flat_facade_u"] = flat_facade_check()
     m["led_bloom"] = led_bloom_check(manifest)
@@ -779,7 +795,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "props": m["props"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
+                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

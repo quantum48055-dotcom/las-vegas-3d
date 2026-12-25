@@ -22,6 +22,8 @@ const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
     }
     return [...seen];
   });
+  await page.evaluate(() => window.__lv.renderer.setAnimationLoop(null));  // cameras are drawn once each; no frames in between
+  page.setDefaultTimeout(120000);
   const cams = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cameras.json'))).cameras;
   const shots = [];
   await page.addStyleTag({ content: 'body.bare #ui, body.bare #hud, body.bare #spots, body.bare #card, body.bare #credits { display: none !important; }' });
@@ -32,7 +34,7 @@ const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
     await page.screenshot({ path: file });
     shots.push({ camera: c.id, ...info, file: path.relative(ROOT, file) });
   }
-  await page.evaluate(async () => { document.body.classList.remove('bare'); const id = window.__hotspots.ids()[0]; await window.__setCamera('day_aerial'); window.__hotspots.open(id); });
+  await page.evaluate(async () => { window.__lv.resume(); document.body.classList.remove('bare'); const id = window.__hotspots.ids()[0]; await window.__setCamera('day_aerial'); window.__hotspots.open(id); });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(OUT, 'viewer_ui.png') });

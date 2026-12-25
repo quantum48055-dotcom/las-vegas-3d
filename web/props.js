@@ -74,6 +74,8 @@ function meshFor(p, k, l, need) {
     m = new THREE.InstancedMesh(p.geos[k][l], p.mats[k], Math.ceil(need * 1.4) + 64);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3);
     m.frustumCulled = false;
+    m.castShadow = true;
+    m.receiveShadow = true;
     m.name = `props_${p.types[k].name}_${l ? 'simple' : 'near'}`;
     p.meshes[k][l] = m;
     p.scene.add(m);

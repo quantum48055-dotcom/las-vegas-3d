@@ -77,7 +77,7 @@ const wiring = {
   camera_box: html.includes('id="cams"') && js.includes("filter((k) => k.role !== 'check')") && scored.length === 3,
   orbit_pinned: js.includes("from 'three/addons/controls/OrbitControls.js'") && html.includes('"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"'),
   hooks: ['window.__setTime', 'window.__tourAt', 'window.__setCamera'].every((h) => js.includes(h)),
-  data_driven: js.includes('manifest.lighting.time_of_day') && js.includes('manifest.tour.duration_s') && js.includes('p.hemi_strength'),
+  data_driven: js.includes('manifest.lighting.time_of_day') && js.includes('manifest.tour.duration_s') && js.includes('applySky(p, L)'),
 };
 const wiringOk = Object.values(wiring).every(Boolean);
 

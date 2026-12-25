@@ -8,6 +8,7 @@ from led_nodes import apply_led
 from ground import apply_ground_glow
 from haze import apply_haze, below_horizon_world
 from props import set_lamp_emission
+from sky import key_light, sky_socket
 from sun import sun_lamp_euler
 
 
@@ -15,10 +16,8 @@ def apply_night_rig(scene, preset_name="night"):
     p = load_json("data/lighting.json")["presets"][preset_name]
     world = bpy.data.worlds.new("LV_" + preset_name)
     world.use_nodes = True
-    bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (*p["sky_color"], 1.0)
-    bg.inputs[1].default_value = 1.0
-    below_horizon_world(world, None, 1.0, p)
+    d, c = key_light(p)
+    below_horizon_world(world, sky_socket(world, p, d, c), 1.0, p)
     apply_carpet(p)  # city carpet albedo + night emission (loop 6), before the haze mix
     apply_facades(p)  # facade styles (loop 18) + occupancy window lights (loop 10), before the haze mix
     apply_led(p)  # original generative LED content on LED parts (loop 13), before the haze mix
