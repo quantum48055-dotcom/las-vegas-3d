@@ -1,6 +1,6 @@
 {
   "loop": 21,
-  "lock": null,
+  "lock": "2026-12-25T18:23Z loop-21",
   "last_kept": 77,
   "best": 77,
   "kept_commits": {
