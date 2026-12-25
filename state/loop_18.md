@@ -15,3 +15,6 @@ every building in three.js and Cycles through the same facade function.
 ## Student
 geo/buildings.py (assign_styles, UVs scaled to the style's real cells), web/facade.glsl + main.js applyFacade, blender/facade_nodes.py (style ramps),
 eval/facade_ref.py, parity on a styled case; the glslang facade proxy is retired (the browser runs the shader now); ground bake 2x faster.
+
+## Evaluator / Decide
+Separate evaluator subagent: 72 (geo 22, day 11, night 10, web 16, code 13). It caught a real style mismatch between the renderers (Blender colour ramp table steps), fixed at the start of loop 19. KEEP: 72 > 71.
