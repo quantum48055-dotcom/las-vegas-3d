@@ -18,8 +18,8 @@ import numpy as np
 from geo.export import mesh_primitive, write_glb
 from geo.project import ROOT, load_json
 
-RAW_DIR = os.path.join(ROOT, "build", "raw")
-OUT_DIR = os.path.join(ROOT, "web", "tiles")
+RAW_DIR = os.path.join(os.environ["LV_TILES_OUT"], "raw") if os.environ.get("LV_TILES_OUT") else os.path.join(ROOT, "build", "raw")
+OUT_DIR = os.environ.get("LV_TILES_OUT") or os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
 DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif",
                "data/dem/ring_30m.tif"]  # per-tile geometry inputs

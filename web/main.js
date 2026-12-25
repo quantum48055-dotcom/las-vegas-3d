@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
+import { carpetDefines, FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
@@ -20,6 +21,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuff
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping;
+renderer.info.autoReset = false;  // draw() counts the whole frame, bloom passes included
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -31,15 +33,20 @@ const controls = new OrbitControls(camera, renderer.domElement);
 
 // Bloom (loop 13, #2): RenderPass (linear HDR, half float) -> UnrealBloomPass -> OutputPass (AgX + sRGB), the same order
 // as Blender's compositor Glare "Bloom" before the view transform (blender/bloom.py). Strength per lighting preset
-// (bloom_strength), radius/threshold from data/lighting.json bloom; strength 0 (day) draws without the composer.
-const composer = new EffectComposer(renderer);
+// (bloom_strength), radius/threshold from data/lighting.json bloom; strength 0 (day) skips the bloom pass.
+// Every frame goes through the composer (loop 14): the sky dome and every material reach the same AgX + sRGB output, day and
+// night; a 4x multisampled half-float target keeps edges smooth.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight,
+  { type: THREE.HalfFloatType, samples: 4 }));
+composer.setPixelRatio(renderer.getPixelRatio());
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.45, 0.9);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 function draw() {
-  if (bloomPass.strength > 0) composer.render();
-  else renderer.render(scene, camera);
+  renderer.info.reset();
+  bloomPass.enabled = bloomPass.strength > 0;
+  composer.render();
 }
 controls.enableDamping = true;
 
@@ -49,20 +56,6 @@ let manifest = null;
 // data/carpet.json (manifest.carpet) becomes CP_* #defines, the emission scale is a uniform per preset.
 const carpetUniforms = { uCarpetEmission: { value: 0.0 } };
 let carpetGLSL = '';
-
-function carpetDefines(cp, fp) {
-  const f = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-  const out = [];
-  for (const [k, v] of Object.entries(cp)) {
-    if (k.startsWith('_')) continue;
-    const K = 'CP_' + k.toUpperCase();
-    if (k === 'centre_en') { out.push(`#define CP_CENTRE_E ${f(v[0])}`, `#define CP_CENTRE_N ${f(v[1])}`); }
-    else if (Array.isArray(v)) out.push(`#define ${K} vec3(${v.map(f).join(', ')})`);
-    else out.push(`#define ${K} ${f(v)}`);
-  }
-  out.push(`#define CP_HASH_KU ${f(fp.hash_ku)}`, `#define CP_HASH_KV ${f(fp.hash_kv)}`, `#define CP_HASH_K2 ${f(fp.hash_k2)}`);
-  return out.join('\n') + '\n';
-}
 
 function applyCarpet(material) {
   if (!material || !material.name.startsWith('desert_ground') || material.userData.lvCarpet) return;
@@ -88,8 +81,6 @@ const facadeUniforms = {
   uWinWarm: { value: new THREE.Color() }, uWinCool: { value: new THREE.Color() },
 };
 let facadeGLSL = '';
-const FACADE_UNIFORMS = { bay_w_m: 'uBayW', floor_h_m: 'uFloorH', window_w_m: 'uWinW', window_h_m: 'uWinH', sill_m: 'uSill',
-  hash_ku: 'uHashKu', hash_seed: 'uHashSeed', hash_k2: 'uHashK2', cool_share: 'uCoolShare' };
 
 function isFacadeMesh(o) {
   const c = o.geometry && o.geometry.attributes.color;
@@ -124,7 +115,6 @@ function applyFacade(o) {
 const ledUniforms = { uLedEmission: { value: 0.0 }, uLedTime: { value: 0.0 }, uLedA: { value: new THREE.Color() }, uLedB: { value: new THREE.Color() } };
 let ledGLSL = '';
 let ledMaterialNames = new Set();
-const LED_UNIFORMS = { k1: 'uLedK1', q1: 'uLedQ1', w1: 'uLedW1', k2: 'uLedK2', q2: 'uLedQ2', w2: 'uLedW2', p2: 'uLedP2', base: 'uLedBase' };
 
 function isLedMesh(o) {
   return Boolean(o.geometry && o.geometry.attributes.uv && ledMaterialNames.has(o.material.name));
@@ -200,7 +190,8 @@ function applyTime(t) {
   facadeUniforms.uWinOcc.value = p.window_occupancy || 0.0;
   facadeUniforms.uWinEmission.value = p.window_emission || 0.0;
   ledUniforms.uLedEmission.value = p.led_emission || 0.0;
-  bloomPass.strength = p.bloom_strength || 0.0;
+  bloomPass.strength = (p.bloom_strength || 0.0) * manifest.lighting.bloom.viewer_scale;
+  renderer.toneMappingExposure = 2 ** (p.exposure || 0);  // stops, as Blender's view exposure (loop 14)
   hemi.intensity = p.hemi_strength;
   sun.color = new THREE.Color(...L.color);
   sun.intensity = L.intensity;
@@ -234,7 +225,7 @@ function setCamera(id) {
   camera.updateProjectionMatrix();
   skyDome.position.copy(camera.position);
   applyPreset(c.preset);
-  renderer.render(scene, camera);
+  draw();
   metrics.calls = renderer.info.render.calls;
   metrics.triangles = renderer.info.render.triangles;
   return { calls: metrics.calls, triangles: metrics.triangles };
@@ -254,6 +245,7 @@ function tourAt(u) {
   return p;
 }
 window.__tourAt = tourAt;
+window.__lv = { bloomPass, scene, camera, renderer, controls, sun, hemi, draw };  // eval + debugging handles
 
 function startTour() {
   tourOn = true;

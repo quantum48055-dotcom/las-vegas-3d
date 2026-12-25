@@ -1,6 +1,6 @@
 """Render the 3 fixed preview cameras (+ check cameras with role "check") (640x360, Cycles CPU, 16 spp + denoise, 120 s cap).
 
-Run: python3 blender/preview.py [outdir]          (pip bpy)
+Run: python3 blender/preview.py [outdir] [--cams a,b]   (pip bpy)
      blender -b -P blender/preview.py -- [outdir] (Blender binary 5.2 / 5.3)
 """
 import json
@@ -84,13 +84,15 @@ def render_camera(cam, res, outdir):
 
 def main():
     args = cli_args()
-    outdir = args[0] if args else os.path.join(ROOT, "state", "previews", "latest")
+    only = args[args.index("--cams") + 1].split(",") if "--cams" in args else None
+    outdir = args[0] if args and args[0] != "--cams" else os.path.join(ROOT, "state", "previews", "latest")
     os.makedirs(outdir, exist_ok=True)
     cams = load_json("data/cameras.json")
-    results = [render_camera(c, cams["resolution"], outdir) for c in cams["cameras"]]
+    results = [render_camera(c, cams["resolution"], outdir) for c in cams["cameras"] if only is None or c["id"] in only]
     info = {"blender": bpy.app.version_string, "renders": results}
-    with open(os.path.join(outdir, "preview.json"), "w") as f:
-        json.dump(info, f, indent=2)
+    if only is None:
+        with open(os.path.join(outdir, "preview.json"), "w") as f:
+            json.dump(info, f, indent=2)
     print("PREVIEW_OK " + json.dumps(info))
 
 
