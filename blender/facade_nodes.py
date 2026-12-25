@@ -93,7 +93,7 @@ def _facade_mesh_materials():
             continue
         for slot in ob.material_slots:
             mat = slot.material
-            if mat is None or not mat.use_nodes or mat.name in seen:
+            if mat is None or not mat.use_nodes or mat.name in seen or mat.name.startswith("neon"):
                 continue
             seen.add(mat.name)
             out.append((mat, ob.data.uv_layers[0].name, ob.data.color_attributes[0].name))
@@ -123,7 +123,7 @@ def _mix(nt, fac, a, b):
     return next(s for s in n.outputs if s.type == "RGBA")
 
 
-def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, styled):
+def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, styled, wash=0.0):
     """Walls, glass and lit windows (loop 18). U, V from the glTF UV (the importer stores V as 1 - v); COLOR_0 = (seed, type / 255,
     style / 255). styled materials (buildings) take wall / glass colours and window shapes from the style table; landmark parts
     keep their own material and the base window."""
@@ -170,9 +170,25 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
         links.new(_math(nodes, "MULTIPLY", par.outputs[2], links=links, val_b=2.0 * occupancy), grp.inputs["Occupancy"])
         pane = _math(nodes, "MULTIPLY", grp.outputs["Window"], is_wall, links=links)
         links.new(_mix(nt, pane, wall, glass), bsdf.inputs["Base Color"])
+        if wash > 0.0:  # coloured light on the walls, strongest at the base (loop 26)
+            nc = load_json("data/neon.json")
+            wi = _math(nodes, "DIVIDE", _math(nodes, "ADD", _math(nodes, "ROUND", _math(nodes, "MULTIPLY", att.outputs["Alpha"], links=links, val_b=255.0), links=links),
+                                              links=links, val_b=0.5), links=links, val_b=float(len(nc["washes"])))
+            fall = _math(nodes, "EXPONENT", _math(nodes, "MULTIPLY", flip.outputs[0], links=links, val_b=-1.0 / nc["wash_height_m"]), links=links)
+            keep = _math(nodes, "MULTIPLY", _math(nodes, "SUBTRACT", is_wall, pane, links=links), fall, links=links)
+            tint = nodes.new("ShaderNodeVectorMath")
+            tint.operation = "MULTIPLY"
+            links.new(wall, tint.inputs[0])
+            links.new(_ramp(nt, wi, nc["washes"]), tint.inputs[1])
+            glow = nodes.new("ShaderNodeVectorMath")
+            glow.operation = "SCALE"
+            links.new(tint.outputs[0], glow.inputs[0])
+            links.new(_math(nodes, "MULTIPLY", keep, links=links, val_b=wash), glow.inputs["Scale"])
+            wash_out = glow.outputs[0]
         links.new(_math(nodes, "MULTIPLY_ADD", pane, links=links, val_b=fp["glass_rough"] - fp["wall_rough"], val_c=fp["wall_rough"]), bsdf.inputs["Roughness"])
         links.new(_math(nodes, "MULTIPLY", pane, links=links, val_b=fp["glass_metal"]), bsdf.inputs["Metallic"])
     if occupancy > 0.0 and emission > 0.0:
+        extra = wash_out if styled and wash > 0.0 else None
         gate = _math(nodes, "MULTIPLY", is_wall, links=links, val_b=emission)
         warm = _math(nodes, "MULTIPLY", _math(nodes, "SUBTRACT", grp.outputs["Lit"], grp.outputs["Cool"], links=links), gate, links=links)
         cool = _math(nodes, "MULTIPLY", grp.outputs["Cool"], gate, links=links)
@@ -187,6 +203,12 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
         add.operation = "ADD"
         links.new(cols[0], add.inputs[0])
         links.new(cols[1], add.inputs[1])
+        if extra is not None:
+            both = nodes.new("ShaderNodeVectorMath")
+            both.operation = "ADD"
+            links.new(add.outputs[0], both.inputs[0])
+            links.new(extra, both.inputs[1])
+            add = both
         links.new(add.outputs[0], bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission"))
         if "Emission Strength" in bsdf.inputs:
             bsdf.inputs["Emission Strength"].default_value = 1.0
@@ -199,5 +221,5 @@ def apply_facades(preset):
     window_emission (data/lighting.json). Call after the tiles are imported and before the haze mix."""
     occ, em = float(preset.get("window_occupancy", 0.0)), float(preset.get("window_emission", 0.0))
     fp = load_json("data/facade.json")
-    return sum(apply_facade_to_material(m, uv, col, occ, em, fp, m.name.split(".")[0] in ("building", "far_building"))
+    return sum(apply_facade_to_material(m, uv, col, occ, em, fp, m.name.split(".")[0] in ("building", "far_building"), float(preset.get("wash_glow", 0.0)))
                for m, uv, col in _facade_mesh_materials())

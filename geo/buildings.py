@@ -1,7 +1,7 @@
 """Extruded buildings from data/lidar/buildings.json.gz (USGS 3DEP roof levels) as facade meshes (functions only).
 
 Facade convention (geo/export.py): TEXCOORD_0 = (u along the wall in metres, v height above ground), COLOR_0 = (seed, type/255,
-style/255, 1). Every wall edge spans a whole number of window bays, so windows never cut across corners; walls too short for a bay
+style/255, wash index/255). Every wall edge spans a whole number of window bays, so windows never cut across corners; walls too short for a bay
 keep u inside the window gap. Roofs carry type 0 (no windows). One primitive per tile.
 """
 import gzip
@@ -149,6 +149,7 @@ def assign_styles(blds):
         r = root(k)
         s0 = blds[r]["seed"]
         b["style"] = names[fixed.get(r) or pick(STYLE_POOL[b["type"]], s0, 1.0)]
+        b["gseed"] = s0
         b["roof"] = names[pick(ROOF_POOL.get(b["type"], ("roof_light", "roof_light", "roof_tan", "roof_grey")), s0, 2.0)]
     return blds
 
@@ -219,7 +220,8 @@ def buildings_primitive(blds, material):
     """All buildings of a tile as one primitive (walls first, then roofs)."""
     if not blds:
         return None
-    fp = load_json("data/facade.json")
+    from geo.neon import wash_of
+    fp, neon = load_json("data/facade.json"), load_json("data/neon.json")
     P, N, U, C, I, off = [], [], [], [], [], 0
     R = []
     for b in blds:
@@ -231,7 +233,7 @@ def buildings_primitive(blds, material):
             q = np.arange(len(pos) // 4, dtype=np.uint32)[:, None] * 4 + off
             I.append((q + np.array([0, 1, 2, 0, 2, 3], np.uint32)).ravel())
             P.append(pos), N.append(nrm), U.append(uv * scale)
-            C.append(np.tile([b["seed"], t, b["style"] / 255.0, 1.0], (len(pos), 1)))
+            C.append(np.tile([b["seed"], t, b["style"] / 255.0, wash_of(b, neon) / 255.0], (len(pos), 1)))
             off += len(pos)
         R.append((b, top))
     for b, top in R:

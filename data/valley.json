@@ -12,9 +12,9 @@
  "water": [0.03, 0.07, 0.085],
  "warm": [1.0, 0.6, 0.27],
  "white": [0.95, 0.88, 0.76],
- "wash": 0.05,
- "sparkle": 1.0,
- "sparkle_share": 0.45,
+ "wash": 0.012,
+ "sparkle": 1.5,
+ "sparkle_share": 0.3,
  "outer_cell_m": 60,
  "quality": 58
 }

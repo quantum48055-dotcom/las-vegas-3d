@@ -18,6 +18,7 @@ import numpy as np
 
 from geo.buildings import buildings_primitive, tile_buildings
 from geo.export import mesh_primitive, write_glb
+from geo.neon import neon_primitive
 from geo.project import ROOT, load_json
 from geo.prop_shapes import manifest_shapes
 from geo.tour import build_tour
@@ -26,7 +27,7 @@ RAW_DIR = os.path.join(os.environ["LV_TILES_OUT"], "raw") if os.environ.get("LV_
 OUT_DIR = os.environ.get("LV_TILES_OUT") or os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
 DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif",
-               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/lidar/trees.json.gz", "data/ground.json", "data/props.json", "data/road_lines.json.gz", "data/lidar/cars.json.gz", "data/valley.json", "data/lidar/valley.webp"]  # per-tile geometry inputs
+               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/lidar/trees.json.gz", "data/ground.json", "data/neon.json", "data/props.json", "data/road_lines.json.gz", "data/lidar/cars.json.gz", "data/valley.json", "data/lidar/valley.webp"]  # per-tile geometry inputs
 GROUND = {"name": "desert_ground", "pbrMetallicRoughness":
           {"baseColorFactor": [0.38, 0.25, 0.14, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}  # linear (sRGB ~165,137,105)
 
@@ -67,6 +68,7 @@ def cells_of(tile):
 
 
 BUILDING = {"name": "building", "pbrMetallicRoughness": {"baseColorFactor": [0.42, 0.36, 0.29, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.8}}
+NEON = {"name": "neon", "pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.05, 0.055, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.5}}
 GROUND_PX = 512  # albedo texels per 500 m tile side (~1 m, the lidar cell)
 TERRAIN_STEP_M = 25.0  # the valley floor is nearly flat: 25 m keeps the DEM within centimetres at a sixth of the triangles
 
@@ -122,6 +124,10 @@ def build_hero(tile, raw_path):
     if blds:
         mats.append(BUILDING)
         meshes.append((tile["id"] + "_buildings", [blds]))
+    neon = neon_primitive(levels, len(mats))
+    if neon:
+        mats.append(NEON)
+        meshes.append((tile["id"] + "_neon", [neon]))
     return write_glb(raw_path, meshes, mats, extras={"tile": tile["id"], "kind": tile["kind"]},
                      images=[("lidar_albedo_" + tile["id"], alb), ("lidar_glow_" + tile["id"], glow)])
 
@@ -246,7 +252,7 @@ def build_all(force=False):
     aoi = load_json("data/aoi.json")
     manifest = {"crs": aoi["crs"], "origin": aoi["origin"], "datum_m": aoi["datum_m"],
                 "credits": ["© OpenStreetMap contributors", "USGS 3DEP"],
-                "facade": load_json("data/facade.json"), "led": load_json("data/led.json"), "led_materials": sorted({sp["material"] for lm in load_json("data/landmarks.json")["landmarks"] for sp in lm.get("parts", {}).values() if sp.get("led")}), "lighting": load_json("data/lighting.json"),
+                "facade": load_json("data/facade.json"), "neon": load_json("data/neon.json"), "led": load_json("data/led.json"), "led_materials": sorted({sp["material"] for lm in load_json("data/landmarks.json")["landmarks"] for sp in lm.get("parts", {}).values() if sp.get("led")}), "lighting": load_json("data/lighting.json"),
                 "cameras": load_json("data/cameras.json"), "tour": build_tour(),
                 "streaming": load_json("data/streaming.json"), "props": manifest_shapes(load_json("data/props.json")), "tiles": []}
     tiles = build_list(aoi)

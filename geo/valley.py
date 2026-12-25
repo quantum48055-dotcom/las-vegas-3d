@@ -64,7 +64,7 @@ def valley_textures(v):
     street = ci * np.clip(1 - half(med) * 1.5, 0, 1) * np.clip(1 - 2 * ro, 0, 1)
     lit = (r.random(ro.shape) < v["sparkle_share"]) * ci * np.clip(ro * 3, 0.15, 1) * r.random(ro.shape) ** 2.5
     tint = r.random(ro.shape)[..., None]
-    glow = (v["wash"] * ci + 0.3 * street)[..., None] * c("warm") + v["sparkle"] * lit[..., None] * np.where(tint < 0.7, c("warm"), c("white"))
+    glow = (v["wash"] * ci + 0.12 * street)[..., None] * c("warm") + v["sparkle"] * lit[..., None] * np.where(tint < 0.7, c("warm"), c("white"))
     return out, np.where(half(water.astype(np.float32))[..., None] > 0.5, 0, glow)
 
 

@@ -11,7 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { blendPresets, blendLight, todSegment, tourView, flightView, presetT } from './tod.js';
 import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows, updateShadows } from './sky.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
-import { FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
+import { FACADE_UNIFORMS, LED_UNIFORMS, neonUniforms } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
 import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
 import { patchZones, setZones } from './zones.js';
@@ -83,7 +83,7 @@ function patchMaterial(material, key, fn) {
 // part, i.e. a mesh whose COLOR_0 carries (seed, facade_type / 255) with facade_type > 0 and TEXCOORD_0 = facade UV
 // in decimetres (geo/optimize.mjs). Occupancy + emission come from the blended lighting preset (window_occupancy / window_emission).
 const facadeUniforms = {
-  uWinOcc: { value: 0.0 }, uWinEmission: { value: 0.0 },
+  uWash: { value: 0.0 }, uWinOcc: { value: 0.0 }, uWinEmission: { value: 0.0 },
   uWinWarm: { value: new THREE.Color() }, uWinCool: { value: new THREE.Color() },
 };
 let facadeGLSL = '';
@@ -110,12 +110,14 @@ function applyFacade(o) {
     sh.uniforms.uStWall = { value: fp.styles.map((s) => new THREE.Vector3(...s.wall)) };
     sh.uniforms.uStGlass = { value: fp.styles.map((s) => new THREE.Vector3(...s.glass)) };
     sh.uniforms.uStPar = { value: fp.styles.map((s) => new THREE.Vector3(s.open, s.blank, s.occ)) };
+    sh.uniforms.uWashCol = { value: manifest.neon.washes.map((w) => new THREE.Vector3(...w)) };
+    sh.uniforms.uWashH = { value: manifest.neon.wash_height_m };
     sh.uniforms.uGlass = { value: new THREE.Vector3(fp.wall_rough, fp.glass_rough, fp.glass_metal) };
     // The seed travels as the linear value of an sRGB byte; the hash takes the byte / 255, so 16-bit quantisation cannot shift it (loop 25).
     // seed, type and style are flat: an interpolated seed drifts in the last bits and flips window hashes inside one wall.
-    sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nflat varying vec3 vLvSeed;\n' +
-      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = vec3(floor((1.055 * pow(lvFacadeCol.x, 1.0 / 2.4) - 0.055) * 255.0 + 0.5) / 255.0, lvFacadeCol.yz);');
-    sh.fragmentShader = `varying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nuniform float uWinOcc;\nuniform float uWinEmission;\n` +
+    sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\n' +
+      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = vec3(floor((1.055 * pow(lvFacadeCol.x, 1.0 / 2.4) - 0.055) * 255.0 + 0.5) / 255.0, lvFacadeCol.yz);\nvLvWash = lvFacadeCol.w;');
+    sh.fragmentShader = `varying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\nuniform vec3 uWashCol[${manifest.neon.washes.length}];\nuniform float uWash;\nuniform float uWashH;\nuniform float uWinOcc;\nuniform float uWinEmission;\n` +
       `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec3 uStPar[${n}];\nuniform vec3 uGlass;\n` +
       facadeGLSL + '\n' + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (styled
@@ -127,7 +129,7 @@ function applyFacade(o) {
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' +  // lower walls see less sky: the street and the blocks across hide it (loop 25; Cycles traces it)
           'float lvOpen = mix(1.0, mix(0.55, 1.0, smoothstep(0.0, 75.0, vLvUV.y)), step(0.001, vLvSeed.y));\nreflectedLight.indirectDiffuse *= lvOpen;\nreflectedLight.indirectSpecular *= lvOpen;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
-          'totalEmissiveRadiance += uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);');
+          'totalEmissiveRadiance += uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);' + (styled ? '\ntotalEmissiveRadiance += uWash * uWashCol[int(vLvWash * 255.0 + 0.5)] * uStWall[lvS] * (lvWall - lvF.x) * exp(-max(vLvUV.y, 0.0) / uWashH);' : ''));
   });
   o.material = material;
 }
@@ -163,6 +165,22 @@ function applyLed(o) {
         'totalEmissiveRadiance += uLedEmission * lv_led(vLvLed.x, vLvLed.y, uLedTime);');
   });
   o.material = material;
+}
+
+// Neon ribbons (loop 26): web/neon.glsl on every material named neon; UV in decimetres, COLOR_0 = (colour, program).
+const neonShared = { uNeonGlow: { value: 0 }, uNeonTime: { value: 0 } };
+let neonGLSL = '';
+function applyNeon(o) {
+  o.geometry.setAttribute('lvNeonUV', o.geometry.attributes.uv);
+  o.geometry.setAttribute('lvNeonCol', o.geometry.attributes.color);
+  const n = neonUniforms(manifest.neon);
+  patchMaterial(o.material, 'neon', (sh) => {
+    Object.assign(sh.uniforms, neonShared, { uNeonBulb: { value: new THREE.Vector4(...n.uNeonBulb) }, uNeonMove: { value: new THREE.Vector4(...n.uNeonMove) } });
+    sh.vertexShader = 'attribute vec2 lvNeonUV;\nattribute vec4 lvNeonCol;\nvarying vec2 vNeonUV;\nflat varying vec4 vNeonCol;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nvNeonUV = lvNeonUV * 0.1;\nvNeonCol = lvNeonCol;');
+    sh.fragmentShader = 'varying vec2 vNeonUV;\nflat varying vec4 vNeonCol;\nuniform float uNeonGlow;\nuniform float uNeonTime;\n' + neonGLSL + '\n' +
+      sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uNeonGlow * lv_neon(vNeonUV, vNeonCol.rgb, vNeonCol.a, uNeonTime);');
+  });
 }
 
 // LOD crossfade (loop 17, web/lod.js): far-city fragments drop out where their cell's tile has faded in; tile fragments use the
@@ -239,6 +257,8 @@ function applyTime(t) {
   const seg = todSegment(tod.stops, timeOfDay);
   const L = blendLight(lightFor(presets[seg.a]), lightFor(presets[seg.b]), seg.w);
   applyHaze(p);
+  neonShared.uNeonGlow.value = p.neon_glow || 0;
+  facadeUniforms.uWash.value = p.wash_glow || 0;
   facadeUniforms.uWinOcc.value = p.window_occupancy || 0.0;
   facadeUniforms.uWinEmission.value = p.window_emission || 0.0;
   ledUniforms.uLedEmission.value = p.led_emission || 0.0;
@@ -297,7 +317,7 @@ function setCamera(id) {
   return { calls: metrics.calls, triangles: metrics.triangles };
 }
 // Eval hook: set a camera, stream its tile set in, then render and report (probe.js screenshots after this).
-window.__setCamera = async (id) => { trafficT = 0; ledUniforms.uLedTime.value = 0; setCamera(id); await settleTiles(); return setCamera(id); };
+window.__setCamera = async (id) => { trafficT = 0; ledUniforms.uLedTime.value = 0; neonShared.uNeonTime.value = 0; setCamera(id); await settleTiles(); return setCamera(id); };
 
 // Tour playback (loops 8, 25): the night flyover of geo/tour.py, one lap per duration_s, scrubbable. Orbit controls are off while it plays.
 let tourU = 0, tourOn = false;
@@ -527,6 +547,7 @@ function frame() {
   skyDome.position.copy(camera.position);
   updateHotspots();
   ledUniforms.uLedTime.value += dt;
+  neonShared.uNeonTime.value += dt;
   streamAcc += dt;
   updateFades(dt);
   updateProps(props, camera.position, false);
@@ -592,7 +613,7 @@ function loadTile(t) {
       if (o.material.name.startsWith('glow_')) { glowMaterials.add(o.material); o.material.emissiveIntensity = landmarkGlow; }
       o.castShadow = t.kind !== 'far' && t.kind !== 'ring' && !/_ground/.test(o.material.name);
       o.receiveShadow = true;
-      if (isFacadeMesh(o)) applyFacade(o);
+      if (o.material.name === 'neon') { applyNeon(o); o.castShadow = false; } else if (isFacadeMesh(o)) applyFacade(o);
       else if (isLedMesh(o)) applyLed(o);
       if (t.kind !== 'ring' && !patched.has(o.material) && !o.material.name.endsWith('__led')) patchMaterial(o.material, 'zones', patchZones);
       if (t.kind !== 'ring' && !patched.has(o.material)) {
@@ -666,6 +687,7 @@ async function main() {
   cfg = await (await fetch('config.json')).json();
   manifest = await (await fetch(cfg.manifest)).json();
   facadeGLSL = await (await fetch('facade.glsl')).text();
+  neonGLSL = await (await fetch('neon.glsl')).text();
   ledGLSL = await (await fetch('led.glsl')).text();
   ledUniforms.uLedA.value.setRGB(...manifest.led.color_a);
   ledUniforms.uLedB.value.setRGB(...manifest.led.color_b);

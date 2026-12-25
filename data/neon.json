@@ -1,0 +1,21 @@
+{
+ "_note": "Loop 26: original neon on towers (geo/neon.py ribbons on roof edges and corners; web/neon.glsl, blender/neon_nodes.py, eval/neon_ref.py: one pattern function). programs: share of towers per program: 0 steady tube, 1 chasing bulbs, 2 slow colour wave. Colours linear RGB, plain light only: no signs, letters or pictures.",
+ "min_h_m": 34,
+ "dark_share": 0.3,
+ "corner_share": 0.45,
+ "ribbon_m": 0.9,
+ "corner_m": 0.7,
+ "offset_m": 0.22,
+ "bulb_every_m": 1.4,
+ "bulb_r_m": 0.42,
+ "chase_m": 8.4,
+ "chase_speed": 0.9,
+ "chase_low": 0.2,
+ "wave_m": 90.0,
+ "wave_speed": 0.5,
+ "program_share": [0.55, 0.25, 0.2],
+ "colors": [[1.0, 0.62, 0.26], [1.0, 0.8, 0.52], [1.0, 0.12, 0.42], [0.1, 0.75, 1.0], [0.18, 0.28, 1.0], [0.62, 0.16, 1.0], [1.0, 0.1, 0.05], [0.12, 0.9, 0.42], [1.0, 0.46, 0.06]],
+ "washes": [[0, 0, 0], [1.0, 0.66, 0.34], [0.95, 0.84, 0.68], [0.3, 0.42, 1.0], [0.62, 0.24, 1.0], [1.0, 0.24, 0.5], [1.0, 0.45, 0.1], [0.15, 0.75, 0.85]],
+ "wash_pool": [0, 1, 1, 2, 2, 1, 6, 3, 4, 5, 7, 0],
+ "wash_height_m": 45.0
+}

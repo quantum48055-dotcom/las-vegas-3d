@@ -4,4 +4,7 @@ export const FACADE_UNIFORMS = { bay_w_m: 'uBayW', floor_h_m: 'uFloorH', window_
   hash_ku: 'uHashKu', hash_seed: 'uHashSeed', hash_k2: 'uHashK2', cool_share: 'uCoolShare',
   open_w: 'uOpenW', open_h: 'uOpenH', open_sill: 'uOpenSill' };
 
+// data/neon.json -> the two vec4 uniforms of web/neon.glsl (loop 26).
+export const neonUniforms = (n) => ({ uNeonBulb: [n.bulb_every_m, n.bulb_r_m, n.ribbon_m, n.chase_low], uNeonMove: [n.chase_m, n.chase_speed, n.wave_m, n.wave_speed] });
+
 export const LED_UNIFORMS = { k1: 'uLedK1', q1: 'uLedQ1', w1: 'uLedW1', k2: 'uLedK2', q2: 'uLedQ2', w2: 'uLedW2', p2: 'uLedP2', base: 'uLedBase' };
