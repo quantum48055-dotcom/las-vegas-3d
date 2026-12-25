@@ -329,13 +329,22 @@
           "material": "glow_blue"
         },
         "panel": {
-          "material": "glow_panel"
+          "material": "glow_sign_blue"
         },
         "rim": {
           "material": "glow_bulb"
         },
         "star": {
           "material": "glow_red"
+        },
+        "band": {
+          "material": "glow_sign_white"
+        },
+        "discs": {
+          "material": "glow_red"
+        },
+        "edge": {
+          "material": "glow_sign_blue"
         }
       }
     },
@@ -980,6 +989,36 @@
         0.5,
         0.48,
         0.42
+      ]
+    },
+    "glow_sign_white": {
+      "baseColorFactor": [
+        0.8,
+        0.78,
+        0.72,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.5,
+      "emissiveFactor": [
+        0.55,
+        0.5,
+        0.42
+      ]
+    },
+    "glow_sign_blue": {
+      "baseColorFactor": [
+        0.08,
+        0.2,
+        0.5,
+        1.0
+      ],
+      "metallicFactor": 0.0,
+      "roughnessFactor": 0.5,
+      "emissiveFactor": [
+        0.03,
+        0.1,
+        0.32
       ]
     }
   }

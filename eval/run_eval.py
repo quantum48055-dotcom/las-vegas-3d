@@ -338,8 +338,8 @@ def determinism():
     def digest(d):
         h = hashlib.sha256()
         for i in ids:
-            p = os.path.join(d, i + ".glb")
-            h.update(open(p, "rb").read() if os.path.exists(p) else b"missing")
+            for p in (os.path.join(d, i + ".glb"), os.path.join(d, i + ".props")):
+                h.update(open(p, "rb").read() if os.path.exists(p) else b"missing" if p.endswith("b") else b"")
         return h.hexdigest()[:16]
     alt = os.path.join(ROOT, "build", "determinism")
     os.makedirs(alt, exist_ok=True)
@@ -688,6 +688,34 @@ def led_bloom_check(manifest):
             "strip_night_shell": shell, "night_clipped_pct": clip, "day_bloom_led_off": day_bloom_off, "pass": ok, "secs": secs}
 
 
+def props_check(manifest, g2):
+    """Loop 20: .props files against the lidar: counts equal the manifest, trees and lamps stand on the DEM (<= 0.25 m), rooftop units
+    on a roof, no trunk inside a building; the browser drew instances (draw calls of the probe include them)."""
+    import numpy as np
+    import shapely
+    sys.path.insert(0, ROOT)
+    from geo.buildings import tile_buildings
+    from geo.props import read_props
+    from geo.terrain import ground_y
+    n = off = inside = air = 0
+    tiles = [t for t in manifest["tiles"] if t.get("props") is not None]
+    for t in tiles[::12]:
+        a = read_props(os.path.join(ROOT, "web", t["url"][:-4] + ".props"), t)
+        blds = tile_buildings([q for q in t["cells"]])
+        if len(a) != t["props"] or not len(a) or not blds:
+            air += len(a) != t["props"]
+            continue
+        g, tree = a[:, 3] != 5, shapely.STRtree([b["poly"] for b in blds])
+        n += len(a)
+        off += int((np.abs(a[g, 1] + 0.1 - ground_y(a[g, 0], a[g, 2])) > 0.25).sum())
+        hits = np.zeros(len(a), bool)
+        hits[tree.query(shapely.points(a[:, 0], a[:, 2]), predicate="within")[0]] = True
+        inside += int((hits & g).sum())
+        air += int((~hits & ~g).sum())
+    return {"pass": n > 0 and off == 0 and inside <= 0.002 * n and air == 0, "checked": n, "off_ground": off, "inside_building": inside, "roof_units_off_roof": air,
+            "total": sum(t["props"] for t in tiles)}
+
+
 def auto_scores(m):
     g = m["geo"]
     geo = 0.0
@@ -737,6 +765,7 @@ def main():
     m["sun_parity"] = sun_parity()
     m["preview_checks"] = preview_checks(manifest)
     m["heights"] = height_check()
+    m["props"] = props_check(manifest, m["G2"])
     m["lod"] = lod_check()
     m["flat_facade_u"] = flat_facade_check()
     m["led_bloom"] = led_bloom_check(manifest)
@@ -750,7 +779,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
+                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "props": m["props"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

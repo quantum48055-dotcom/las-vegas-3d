@@ -11,6 +11,7 @@ import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { carpetDefines, FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
+import { newProps, parseProps, updateProps, propUniforms } from './props.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
@@ -256,6 +257,7 @@ function applyTime(t) {
   ledUniforms.uLedEmission.value = p.led_emission || 0.0;
   groundGlow = p.ground_glow || 0.0;
   for (const m of groundMaterials) m.emissiveIntensity = groundGlow;
+  propUniforms.uLampEmission.value = p.lamp_emission || 0.0;
   landmarkGlow = p.landmark_glow || 0.0;
   for (const m of glowMaterials) m.emissiveIntensity = landmarkGlow;
   bloomPass.strength = (p.bloom_strength || 0.0) * manifest.lighting.bloom.viewer_scale;
@@ -480,6 +482,7 @@ function frame() {
   ledUniforms.uLedTime.value += dt;
   streamAcc += dt;
   updateFades(dt);
+  updateProps(props, camera.position, false);
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
   draw();
 }
@@ -490,6 +493,7 @@ function frame() {
 const streamState = newStreamState();
 const tileGroups = new Map();
 const everLoaded = new Set();
+let props = null;  // instanced trees, streetlights, rooftop units (loop 20, web/props.js)
 let streamAcc = 0, streamClock = 0;
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
@@ -512,7 +516,9 @@ function loadTile(t) {
     markLoaded(streamState, t.id, streamClock);
     return Promise.resolve();
   }
-  return gltfLoader.loadAsync(t.url).then((g) => {
+  const propsFile = t.props ? fetch(t.url.replace(/glb$/, 'props')).then((r) => { if (!r.ok) throw new Error('props ' + r.status); return r.arrayBuffer(); }) : null;
+  return Promise.all([gltfLoader.loadAsync(t.url), propsFile]).then(([g, buf]) => {
+    if (buf) { props.tiles.set(t.id, parseProps(buf, t)); props.dirty = true; }
     g.scene.name = t.id;
     const tileFade = { value: 0 };
     g.scene.userData.fade = tileFade;
@@ -554,6 +560,7 @@ function freeTile(id) {
   const g = tileGroups.get(id);
   if (!g) return;
   scene.remove(g);
+  if (props.tiles.delete(id)) props.dirty = true;
   g.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
     for (const m of [].concat(o.material || [])) {
@@ -590,6 +597,7 @@ async function settleTiles() {
     await streamUpdate();
     if (Object.keys(streamState.inflight).length === 0 && metrics.wantedMissing === 0) break;  // #44: by id, not count
   }
+  updateProps(props, camera.position, true);
   updateFades(1e6);  // settled views show the final LOD, no dither
 }
 
@@ -607,6 +615,7 @@ async function main() {
   facadeUniforms.uWinWarm.value.setRGB(...manifest.facade.window_warm);
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
   initLod();
+  props = newProps(manifest.props, scene);
   buildUI();
   buildHotspots();
   setCamera(cfg.start_camera);

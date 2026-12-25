@@ -34,6 +34,13 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
   along the real roads) from the surface codes; colours and spacing in `data/ground.json`.
 - `geo/optimize.mjs` compresses tiles with meshopt for the viewer; Blender loads the raw GLBs from `build/raw/`.
 
+## Far city, facade styles, landmarks, props (loops 17 to 20)
+
+- `geo/farcity.py`: always-loaded far layer (four bands), dithered crossfade to the detailed tiles in `web/lod.js`.
+- `data/facade.json` styles (wall, glass, window grid, occupancy) assigned per building by `geo/buildings.py`; the same table drives GLSL, Cycles nodes and the numpy reference.
+- `geo/landmark_parts.py`: open lattice tower, canopy vault, roadside sign shape (no lettering).
+- `geo/props.py` + `geo/prop_shapes.py`: every lidar tree, streetlights along the real roads and rooftop units, as 12-byte instances (`<tile>.props`). `web/props.js` draws them instanced; `blender/props.py` bakes the same prototypes.
+
 ## Evaluation in a real browser (loop 14)
 
 `scripts/bootstrap.sh` installs a headless Chrome. `eval/probe.js` flies the tour and screenshots every camera, `eval/glsl_runtime.py` runs

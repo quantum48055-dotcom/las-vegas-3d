@@ -19,12 +19,13 @@ import numpy as np
 from geo.buildings import buildings_primitive, tile_buildings
 from geo.export import mesh_primitive, write_glb
 from geo.project import ROOT, load_json
+from geo.prop_shapes import manifest_shapes
 
 RAW_DIR = os.path.join(os.environ["LV_TILES_OUT"], "raw") if os.environ.get("LV_TILES_OUT") else os.path.join(ROOT, "build", "raw")
 OUT_DIR = os.environ.get("LV_TILES_OUT") or os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
 DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif",
-               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/ground.json"]  # per-tile geometry inputs
+               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/lidar/trees.json.gz", "data/ground.json", "data/props.json"]  # per-tile geometry inputs
 GROUND = {"name": "desert_ground", "pbrMetallicRoughness":
           {"baseColorFactor": [0.38, 0.25, 0.14, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}  # linear (sRGB ~165,137,105)
 
@@ -99,7 +100,7 @@ def build_hero(tile, raw_path):
     from geo.ground import tile_textures
     s = tile["size_m"]
     e0, n0 = tile["center_en"][0] - s / 2, tile["center_en"][1] - s / 2
-    alb, glow, _, thumb = tile_textures(e0, n0, s, GROUND_PX)
+    alb, glow, lamps, thumb = tile_textures(e0, n0, s, GROUND_PX)
     for q in cells_of(tile):  # 4 m thumbnails per 500 m cell for the far-city atlas (geo/farcity.py)
         i, j = (int(v) for v in q.split("_"))
         x, y = int((i * 500 - e0) / 4), int((j * 500 - n0) / 4)
@@ -113,7 +114,10 @@ def build_hero(tile, raw_path):
     for k, lm in enumerate(landmarks_in_tile(tile)):
         seed = ((k + 1) * 0.6180339887 + 0.1959) % 1.0  # fixed, deterministic
         meshes += landmark_meshes(lm, index, seed)[0]
-    blds = buildings_primitive(tile_buildings(cells_of(tile)), len(mats))
+    from geo.props import tile_props
+    levels = tile_buildings(cells_of(tile))
+    tile_props(tile, cells_of(tile), levels, lamps).tofile(raw_path[:-4] + ".props")
+    blds = buildings_primitive(levels, len(mats))
     if blds:
         mats.append(BUILDING)
         meshes.append((tile["id"] + "_buildings", [blds]))
@@ -217,7 +221,7 @@ def build_all(force=False):
                 "credits": ["© OpenStreetMap contributors", "USGS 3DEP"],
                 "facade": load_json("data/facade.json"), "led": load_json("data/led.json"), "led_materials": sorted({sp["material"] for lm in load_json("data/landmarks.json")["landmarks"] for sp in lm.get("parts", {}).values() if sp.get("led")}), "carpet": load_json("data/carpet.json"), "lighting": load_json("data/lighting.json"),
                 "cameras": load_json("data/cameras.json"), "tour": load_json("data/splines.json")["tour"],
-                "streaming": load_json("data/streaming.json"), "tiles": []}
+                "streaming": load_json("data/streaming.json"), "props": manifest_shapes(load_json("data/props.json")), "tiles": []}
     tiles = build_list(aoi)
     base, path = input_hash() + surface_hash(), lambda d, t: os.path.join(d, t["id"] + ".glb")  # noqa: E731
     hashes = {t["id"]: tile_hash(t, base) for t in tiles}
@@ -228,9 +232,12 @@ def build_all(force=False):
         if t["kind"] == "far":
             build_raw(t)
     optimize_tiles([{"raw": path(RAW_DIR, t), "out": path(OUT_DIR, t), "join": t["kind"] == "far"} for t in stale])
+    for t in stale:
+        if t["kind"] in ("hero", "context"):
+            shutil.copyfile(path(RAW_DIR, t)[:-4] + ".props", path(OUT_DIR, t)[:-4] + ".props")
     cache = {t["id"]: hashes[t["id"]] for t in tiles}
     for f in set(glob.glob(os.path.join(OUT_DIR, "*.glb"))) - {path(OUT_DIR, t) for t in tiles}:
-        os.remove(f)  # tiles that left the grid
+        [os.remove(p) for p in (f, f[:-4] + ".props") if os.path.exists(p)]  # tiles that left the grid
     for tile in tiles:
         h, out = hashes[tile["id"]], path(OUT_DIR, tile)
         st = tile_stats(out, path(RAW_DIR, tile))
@@ -238,7 +245,7 @@ def build_all(force=False):
         manifest["tiles"].append({"id": tile["id"], "url": "tiles/" + tile["id"] + ".glb",
                                   "kind": tile["kind"], "center": [cx, 0.0, -cn],
                                   "size_m": tile["size_m"], "hash": h, **st,
-                                  **({"cells": cells_of(tile)} if tile["kind"] in ("hero", "context") else {}),
+                                  **({"cells": cells_of(tile), "props": os.path.getsize(out[:-4] + ".props") // 12} if tile["kind"] in ("hero", "context") else {}),
                                   **({"extent_en": tile["extent_en"], "step_m": tile["step_m"]}
                                      if tile["kind"] == "ring" else {})})
     manifest["landmarks"] = landmark_report(manifest["tiles"])

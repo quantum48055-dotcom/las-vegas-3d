@@ -76,7 +76,7 @@ def albedo_map(code, g, seed):
 
 
 def streetlights(code, g, res=1):
-    """Lamp positions (x, y, class) in window metres: local ridges of the distance to the road edge, thinned to a fixed spacing.
+    """Lamp positions (x, y, class, yaw towards the road) in window metres: local ridges of the distance to the road edge, thinned to a fixed spacing.
     Roads = asphalt no wider than max_road_m (parking lots are wider and get lot lights on a grid instead)."""
     c = ground_classes(code, g)
     asphalt = ndi.binary_closing(c["asphalt"] & ~c["roof"], np.ones((3, 3)))
@@ -97,7 +97,10 @@ def streetlights(code, g, res=1):
             y, x = yy[q], xx[q]
             if taken[y, x]:
                 continue
-            pts.append((x + 0.5, y + 0.5, kind))
+            w = d[max(0, y - 3):y + 4, max(0, x - 3):x + 4]  # the arm points to the middle of the road
+            gy, gx = np.unravel_index(np.argmax(w), w.shape)
+            yaw = float(np.arctan2(gy - min(y, 3), gx - min(x, 3)))
+            pts.append((x + 0.5, y + 0.5, kind, yaw))
             taken[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1] = True
     return pts
 
@@ -108,7 +111,7 @@ def glow_map(code, g, pts, step=2, res=1):
     out, glint = np.zeros((n, n, 3), np.float32), np.zeros((n, n, 3), np.float32)
     for kind in ("road", "lot"):
         m = np.zeros((n, n), np.float32)
-        for x, y, k in pts:
+        for x, y, k, _ in pts:
             if k == kind:
                 m[min(n - 1, int(y / step)), min(n - 1, int(x / step))] += 1
         s = g[kind + "_pool_m"] / (step * res)
@@ -151,7 +154,7 @@ def tile_textures(e0, n0, size, px):
     gl = glow_map(code, g, pts, step, res)[pad // step:(pad + n) // step, pad // step:(pad + n) // step]
     gp = max(64, px // 2)
     gl8 = np.asarray(Image.fromarray(srgb8(gl)).resize((gp, gp), Image.BICUBIC))
-    lamps = [[round((x - pad) * res + e0, 1), round((y - pad) * res + n0, 1), k] for x, y, k in pts if pad <= x < pad + n and pad <= y < pad + n]
+    lamps = [[round((x - pad) * res + e0, 1), round((y - pad) * res + n0, 1), k, yaw] for x, y, k, yaw in pts if pad <= x < pad + n and pad <= y < pad + n]
     mean = lambda a, k: a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, 3).mean((1, 3))  # noqa: E731
     thumb = np.concatenate([mean(lin, 4 // res), mean(gl, 2)], -1).astype(np.float32)
     return webp(alb, g["webp_quality"]), webp(gl8, 70), lamps, thumb

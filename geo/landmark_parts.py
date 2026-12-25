@@ -102,31 +102,41 @@ def sign_parts(lm, base):
     h, w = lm["height_m"], lm["sign"]["width_m"]
     y0, y1 = base + 2.1, base + h - 1.55
     ym, hh = (y0 + y1) / 2, (y1 - y0) / 2
-    out = [(-w / 2, 0.0), (-w * 0.40, hh * 0.72), (-w * 0.16, hh * 0.95), (w * 0.16, hh * 0.95), (w * 0.40, hh * 0.72), (w / 2, 0.0),
-           (w * 0.40, -hh * 0.72), (w * 0.16, -hh * 0.95), (-w * 0.16, -hh * 0.95), (-w * 0.40, -hh * 0.72)]
-    pos, uv, idx = [], [], []
-    for z in (0.18, -0.18):
-        k0 = len(pos)
-        pos.append([0, ym, z])
-        uv.append([0, 0])
-        pos += [[x, ym + y, z] for x, y in out]
-        uv += [[x, y] for x, y in out]
-        for q in range(len(out)):
-            p1, p2 = k0 + 1 + q, k0 + 1 + (q + 1) % len(out)
-            idx += [k0, p2, p1] if z > 0 else [k0, p1, p2]
-    panel = (np.array(pos, float), np.array(uv, float), np.array(idx, np.uint32))
-    rim, per = [], []
+    t = np.linspace(0, 2 * math.pi, 48, endpoint=False)  # stretched diamond with round shoulders (superellipse, exponent 1.45)
+    oval = lambda f: [(f * w / 2 * math.copysign(abs(math.cos(q)) ** (2 / 1.45), math.cos(q)),  # noqa: E731
+                       f * hh * math.copysign(abs(math.sin(q)) ** (2 / 1.45), math.sin(q))) for q in t]
+    out = oval(1.0)
+
+    def face(shape, depth, dx=0.0, dy=0.0):
+        pos, uv, idx = [], [], []
+        for z in (depth, -depth):
+            k0 = len(pos)
+            pos.append([dx, ym + dy, z])
+            uv.append([0, 0])
+            pos += [[dx + x, ym + dy + y, z] for x, y in shape]
+            uv += [[x, y] for x, y in shape]
+            for q in range(len(shape)):
+                p1, p2 = k0 + 1 + q, k0 + 1 + (q + 1) % len(shape)
+                idx += [k0, p1, p2] if z > 0 else [k0, p2, p1]
+        return np.array(pos, float), np.array(uv, float), np.array(idx, np.uint32)
+    from geo.landmarks import merge_parts
+    disc = [(0.36 * math.cos(q), 0.36 * math.sin(q)) for q in t[::4]]
+    panel = face(out, 0.16)
+    band = face(oval(0.86), 0.19)  # painted inner field; plain colour, no lettering (G4)
+    discs = merge_parts([face(disc, 0.24, dx=(k - 3) * w * 0.105, dy=hh * 0.42) for k in range(7)])  # seven blank discs of the 1959 shape
+    per = []
     ring = np.array(out + out[:1])
     seg = np.linalg.norm(np.diff(ring, axis=0), axis=1)
     s = np.concatenate([[0], np.cumsum(seg)])
-    for t in np.arange(0, s[-1], 0.42):  # bulbs along the rim
-        x, y = np.interp(t, s, ring[:, 0]), np.interp(t, s, ring[:, 1])
-        per.append((np.array([x, ym + y - 0.09, 0.0]), np.array([x, ym + y + 0.09, 0.0]), 0.42))
-    rim += per
+    for q in np.arange(0, s[-1], 0.38):  # bulbs along the rim
+        x, y = np.interp(q, s, ring[:, 0]), np.interp(q, s, ring[:, 1])
+        per.append((np.array([x, ym + y - 0.07, 0.0]), np.array([x, ym + y + 0.07, 0.0]), 0.44))
+    edge = [(np.array([*a, 0.0]) + [0, ym, 0], np.array([*b, 0.0]) + [0, ym, 0], 0.36) for a, b in zip(ring[:-1], ring[1:])]
+    rim = [(p, q, 0.16) for a, b, _ in per for p, q in ((a + [0, 0, 0.2], b + [0, 0, 0.2]), (a - [0, 0, 0.2], b - [0, 0, 0.2]))]
     posts = [(np.array([x, base, 0.0]), np.array([x, base + h - 1.3, 0.0]), 0.28) for x in (-w * 0.30, w * 0.30)]
     c = np.array([-w * 0.30, base + h - 0.75, 0.0])
     star = [(c, c + (0.75 if k % 2 == 0 else 0.45) * np.array([math.cos(k * math.pi / 4), math.sin(k * math.pi / 4), 0]), 0.16) for k in range(8)]
-    return {"posts": _boxes(posts), "panel": panel, "rim": _boxes(rim), "star": _boxes(star)}
+    return {"posts": _boxes(posts), "panel": panel, "band": band, "discs": discs, "edge": _boxes(edge), "rim": _boxes(rim), "star": _boxes(star)}
 
 
 def special_parts(lm, e, n, base, ground):

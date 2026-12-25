@@ -5,6 +5,7 @@ import os
 import bpy
 
 from common import ROOT, load_json, scene_to_blender
+from props import add_props
 
 
 def tiles_near(cam_pos_scene, radius_m):
@@ -96,4 +97,5 @@ def dedupe_materials(names):
 
 def assemble_for_camera(cam, radius_m=3000.0):
     tiles = tiles_near(cam["pos"], radius_m)
-    return import_tiles(tiles)
+    names = import_tiles(tiles)
+    return names + add_props(tiles, cam["pos"])  # trees, streetlights, rooftop units (loop 20)

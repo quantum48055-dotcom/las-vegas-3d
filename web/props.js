@@ -1,0 +1,105 @@
+// Instanced props (loop 20): trees, palms, shrubs, streetlights and rooftop units. Each tile brings a <tile>.props file (12-byte records,
+// geo/props.py); the prototypes come in manifest.props (geo/prop_shapes.py), the same meshes Blender uses. One InstancedMesh per type and
+// detail level serves the whole city and is refilled when the camera has moved or tiles came and went.
+import * as THREE from 'three';
+
+const REC = 12, STRIDE = 8;  // floats kept per instance: x, y, z, type, yaw, height, radius, shade
+const REFILL_M = 45;
+export const propUniforms = { uLampEmission: { value: 0 } };
+
+// .props bytes -> Float32Array of world-space instances.
+export function parseProps(buf, tile) {
+  const v = new DataView(buf), n = Math.floor(buf.byteLength / REC), out = new Float32Array(n * STRIDE);
+  const west = tile.center[0] - tile.size_m / 2, north = tile.center[2] - tile.size_m / 2;
+  for (let k = 0; k < n; k += 1) {
+    const o = k * REC;
+    out.set([west + v.getUint16(o, true) / 50, v.getInt16(o + 4, true) / 10, north + v.getUint16(o + 2, true) / 50, v.getUint8(o + 6),
+      v.getUint8(o + 7) / 256 * 2 * Math.PI, v.getUint8(o + 8) / 5, v.getUint8(o + 9) / 10, v.getUint8(o + 10) / 255], k * STRIDE);
+  }
+  return out;
+}
+
+// Sort instances into per-type near / simple lists around a camera position: {lists: [[near idx...], [simple idx...]] per type}.
+export function selectProps(tiles, types, pos) {
+  const lists = types.map(() => [[], []]);
+  const far = Math.max(...types.map((t) => t.max_m));
+  for (const [, a] of tiles) {
+    for (let o = 0; o < a.length; o += STRIDE) {
+      const dx = a[o] - pos.x, dy = a[o + 1] - pos.y, dz = a[o + 2] - pos.z, d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > far * far) continue;
+      const t = types[a[o + 3]];
+      if (d2 > (t.max_m + REFILL_M) ** 2) continue;
+      lists[a[o + 3]][d2 < t.near_m * t.near_m ? 0 : 1].push(a, o);
+    }
+  }
+  return lists;
+}
+
+function propMaterial(maxM) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+  m.name = 'props';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLampEmission = propUniforms.uLampEmission;
+    sh.uniforms.uPropMax = { value: maxM };
+    sh.vertexShader = 'attribute float aGlow;\nvarying float vGlow;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvGlow = aGlow;\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
+    sh.fragmentShader = 'varying float vGlow;\nuniform float uLampEmission;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uLampEmission * vColor.rgb;');
+  };
+  m.customProgramCacheKey = () => 'props';
+  return m;
+}
+
+function geometryOf(s) {
+  const g = new THREE.BufferGeometry(), n = s.p.length / 3, rgb = new Float32Array(n * 3), glow = new Float32Array(n);
+  for (let k = 0; k < n; k += 1) { rgb.set(s.c.slice(k * 4, k * 4 + 3), k * 3); glow[k] = s.c[k * 4 + 3]; }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(s.n, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+  g.setAttribute('aGlow', new THREE.BufferAttribute(glow, 1));
+  g.setIndex(s.i);
+  return g;
+}
+
+export function newProps(types, scene) {
+  const mats = types.map((t) => propMaterial(t.max_m));
+  return { types, scene, tiles: new Map(), dirty: false, at: new THREE.Vector3(1e9, 0, 0), count: 0,
+    geos: types.map((t) => [geometryOf(t.near), geometryOf(t.simple)]), mats, meshes: types.map(() => [null, null]) };
+}
+
+function meshFor(p, k, l, need) {
+  let m = p.meshes[k][l];
+  if (!m || m.instanceMatrix.count < need) {
+    if (m) { p.scene.remove(m); m.dispose(); }
+    m = new THREE.InstancedMesh(p.geos[k][l], p.mats[k], Math.ceil(need * 1.4) + 64);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3);
+    m.frustumCulled = false;
+    m.name = `props_${p.types[k].name}_${l ? 'simple' : 'near'}`;
+    p.meshes[k][l] = m;
+    p.scene.add(m);
+  }
+  return m;
+}
+
+export function updateProps(p, pos, force) {
+  if (!p || !(force || p.dirty || p.at.distanceToSquared(pos) > REFILL_M * REFILL_M)) return;
+  p.dirty = false;
+  p.at.copy(pos);
+  p.count = 0;
+  selectProps(p.tiles, p.types, pos).forEach((ls, k) => ls.forEach((list, l) => {
+    const n = list.length / 2;
+    if (!n) { if (p.meshes[k][l]) p.meshes[k][l].count = 0; return; }
+    const m = meshFor(p, k, l, n), M = m.instanceMatrix.array, C = m.instanceColor.array;
+    for (let q = 0; q < n; q += 1) {
+      const a = list[2 * q], o = list[2 * q + 1], c = Math.cos(a[o + 4]) * a[o + 6], s = Math.sin(a[o + 4]) * a[o + 6], w = q * 16, f = 0.72 + 0.56 * a[o + 7];
+      // yaw is counter-clockwise from +x seen from above; scene z points south
+      M[w] = c; M[w + 1] = 0; M[w + 2] = -s; M[w + 3] = 0; M[w + 4] = 0; M[w + 5] = a[o + 5]; M[w + 6] = 0; M[w + 7] = 0;
+      M[w + 8] = s; M[w + 9] = 0; M[w + 10] = c; M[w + 11] = 0; M[w + 12] = a[o]; M[w + 13] = a[o + 1]; M[w + 14] = a[o + 2]; M[w + 15] = 1;
+      C[q * 3] = f; C[q * 3 + 1] = f; C[q * 3 + 2] = f * 0.96;
+    }
+    m.count = n;
+    p.count += n;
+    m.instanceMatrix.needsUpdate = true;
+    m.instanceColor.needsUpdate = true;
+  }));
+}
