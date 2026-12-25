@@ -17,6 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from geo.buildings import buildings_primitive, tile_buildings
+from geo.pack import REC, deflate_file, pack_props
 from geo.export import merge_primitives, mesh_primitive, write_glb
 from geo.neon import neon_primitive
 from geo.project import ROOT, load_json
@@ -209,7 +210,7 @@ def optimize_tiles(jobs):
         return "cached"
     if not os.path.isdir(os.path.join(tools, "node_modules", "@gltf-transform")):
         for j in jobs:
-            shutil.copyfile(j["raw"], j["out"])
+            deflate_file(j["raw"], j["out"])
         return "copy"
     procs = []
     for k in range(4):
@@ -260,7 +261,7 @@ def build_all(force=False):
                 "cameras": load_json("data/cameras.json"), "tour": build_tour(),
                 "streaming": load_json("data/streaming.json"), "props": manifest_shapes(load_json("data/props.json")), "tiles": []}
     tiles = build_list(aoi)
-    base, path = input_hash() + surface_hash(), lambda d, t: os.path.join(d, t["id"] + ".glb")  # noqa: E731
+    base, path = input_hash() + surface_hash(), lambda d, t: os.path.join(d, t["id"] + (".glb.z" if d == OUT_DIR else ".glb"))  # noqa: E731
     hashes = {t["id"]: tile_hash(t, base) for t in tiles}
     stale = [t for t in tiles if cache.get(t["id"]) != hashes[t["id"]] or not os.path.exists(path(OUT_DIR, t)) or not os.path.exists(path(RAW_DIR, t))]
     with ProcessPoolExecutor(4) as ex:
@@ -275,18 +276,19 @@ def build_all(force=False):
     optimize_tiles([{"raw": path(RAW_DIR, t), "out": path(OUT_DIR, t), "join": t["kind"] == "far"} for t in stale])
     for t in stale:
         if t["kind"] in ("hero", "context"):
-            shutil.copyfile(path(RAW_DIR, t)[:-4] + ".props", path(OUT_DIR, t)[:-4] + ".props")
+            with open(path(OUT_DIR, t)[:-6] + ".props.z", "wb") as f:
+                f.write(pack_props(np.fromfile(path(RAW_DIR, t)[:-4] + ".props", REC)))
     cache = {t["id"]: hashes[t["id"]] for t in tiles}
-    for f in set(glob.glob(os.path.join(OUT_DIR, "*.glb"))) - {path(OUT_DIR, t) for t in tiles}:
-        [os.remove(p) for p in (f, f[:-4] + ".props") if os.path.exists(p)]  # tiles that left the grid
+    for f in set(glob.glob(os.path.join(OUT_DIR, "*.glb*"))) - {path(OUT_DIR, t) for t in tiles}:
+        [os.remove(p) for p in (f, f.split(".glb")[0] + ".props.z") if os.path.exists(p)]  # tiles that left the grid
     for tile in tiles:
         h, out = hashes[tile["id"]], path(OUT_DIR, tile)
         st = tile_stats(out, path(RAW_DIR, tile))
         cx, cn = tile["center_en"]
-        manifest["tiles"].append({"id": tile["id"], "url": "tiles/" + tile["id"] + ".glb",
+        manifest["tiles"].append({"id": tile["id"], "url": "tiles/" + tile["id"] + ".glb.z",
                                   "kind": tile["kind"], "center": [cx, 0.0, -cn],
                                   "size_m": tile["size_m"], "hash": h, **st,
-                                  **({"cells": cells_of(tile), "props": os.path.getsize(out[:-4] + ".props") // 12} if tile["kind"] in ("hero", "context") else {}),
+                                  **({"cells": cells_of(tile), "props": os.path.getsize(path(RAW_DIR, tile)[:-4] + ".props") // 12, "props_bytes": os.path.getsize(out[:-6] + ".props.z")} if tile["kind"] in ("hero", "context") else {}),
                                   **({"extent_en": tile["extent_en"], "step_m": tile["step_m"]}
                                      if tile["kind"] == "ring" else {})})
     manifest["landmarks"] = landmark_report(manifest["tiles"])

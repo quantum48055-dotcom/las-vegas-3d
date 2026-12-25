@@ -1,21 +1,23 @@
-// Instanced props (loop 20): trees, palms, shrubs, streetlights and rooftop units. Each tile brings a <tile>.props file (12-byte records,
-// geo/props.py); the prototypes come in manifest.props (geo/prop_shapes.py), the same meshes Blender uses. One InstancedMesh per type and
+// Instanced props (loop 20): trees, palms, shrubs, streetlights and rooftop units. Each tile brings a <tile>.props.z file
+// (geo/props.py, geo/pack.py); the prototypes come in manifest.props (geo/prop_shapes.py), the same meshes Blender uses. One InstancedMesh per type and
 // detail level serves the whole city and is refilled when the camera has moved or tiles came and went.
 import * as THREE from 'three';
 import { patchZones } from './zones.js';
 
-const REC = 12, STRIDE = 8;  // floats kept per instance: x, y, z, type, yaw, height, radius, shade
+const STRIDE = 8;  // floats kept per instance: x, y, z, type, yaw, height, radius, shade
 const REFILL_M = 45;
 export const propUniforms = { uLampEmission: { value: 0 } };
 
-// .props bytes -> Float32Array of world-space instances.
+// Inflated .props.z (geo/pack.py: byte planes per column, x as differences) -> Float32Array of world-space instances.
 export function parseProps(buf, tile) {
-  const v = new DataView(buf), n = Math.floor(buf.byteLength / REC), out = new Float32Array(n * STRIDE);
+  const b = new Uint8Array(buf), n = b.length / 10, out = new Float32Array(n * STRIDE);
   const west = tile.center[0] - tile.size_m / 2, north = tile.center[2] - tile.size_m / 2;
-  for (let k = 0; k < n; k += 1) {
-    const o = k * REC;
-    out.set([west + v.getUint16(o, true) / 50, v.getInt16(o + 4, true) / 10, north + v.getUint16(o + 2, true) / 50, v.getUint8(o + 6),
-      v.getUint8(o + 7) / 256 * 2 * Math.PI, v.getUint8(o + 8) / 5, v.getUint8(o + 9) / 10, v.getUint8(o + 10) / 255], k * STRIDE);
+  const u16 = (o, k) => b[o + k] | (b[o + n + k] << 8);
+  for (let k = 0, x = 0; k < n; k += 1) {
+    x = (x + u16(0, k)) & 0xffff;
+    const z = u16(2 * n, k), y = (u16(4 * n, k) << 16) >> 16;
+    out.set([west + x / 50, y / 10, north + z / 50, b[6 * n + k], b[7 * n + k] / 256 * 2 * Math.PI, b[8 * n + k] / 5, b[9 * n + k] / 10,
+      (((x * 97 + z * 57) >> 3) & 255) / 255], k * STRIDE);
   }
   return out;
 }

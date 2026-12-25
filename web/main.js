@@ -640,14 +640,21 @@ function currentViews() {
   return views;
 }
 
+// Tiles ship deflated (loop 35, geo/pack.py): the browser inflates the stream itself.
+async function unpack(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+}
+
 function loadTile(t) {
   if (tileGroups.has(t.id)) {  // still fading out: turn it around instead of fetching it again
     fades[t.id].target = 1;
     markLoaded(streamState, t.id, streamClock);
     return Promise.resolve();
   }
-  const propsFile = t.props ? fetch(t.url.replace(/glb$/, 'props')).then((r) => { if (!r.ok) throw new Error('props ' + r.status); return r.arrayBuffer(); }) : null;
-  return Promise.all([gltfLoader.loadAsync(t.url), propsFile]).then(([g, buf]) => {
+  const propsFile = t.props ? unpack(t.url.replace(/glb\.z$/, 'props.z')) : null;
+  return Promise.all([unpack(t.url).then((b) => gltfLoader.parseAsync(b, '')), propsFile]).then(([g, buf]) => {
     if (buf) { props.tiles.set(t.id, parseProps(buf, t)); props.dirty = true; }
     g.scene.name = t.id;
     const tileFade = { value: 0 };
