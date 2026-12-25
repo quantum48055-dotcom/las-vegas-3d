@@ -1,6 +1,6 @@
 {
-  "loop": 35,
-  "lock": "2026-12-25T22:49Z loop-35",
+  "loop": 36,
+  "lock": null,
   "last_kept": 92,
   "best": 92,
   "kept_commits": {
@@ -38,7 +38,7 @@
     "loop-33": "988d851",
     "loop-34": "0f19369"
   },
-  "next_hint": "Halve the download: deflated tiles and packed props",
+  "next_hint": "Look-ahead streaming, adaptive resolution, packing again",
   "best_loop": 32,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
