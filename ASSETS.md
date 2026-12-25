@@ -10,3 +10,9 @@ Only CC0 assets (Poly Haven, ambientCG, Quaternius) are allowed; each is listed 
 
 - OpenStreetMap — © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)
 - USGS 3D Elevation Program (3DEP) — public domain. Cached in `data/dem/`: `hero_10m.tif` (1/3 arc-second, tile n37w116) and `ring_30m.tif` (1 arc-second, tiles n36w115, n36w116, n37w115, n37w116), from https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/ via `geo/dem_fetch.py`, reprojected to EPSG:32611.
+
+## Derived from public-domain data (not external assets)
+
+- `data/lidar/buildings.json.gz`, `data/lidar/trees.json.gz`, `data/lidar/stats.json.gz` and `data/lidar/surface/` (ground surface codes, lossless WebP):
+  computed by `geo/lidar_fetch.py` + `geo/lidar_features.py` from the USGS 3DEP lidar project NV_ClarkCo_2_B22 (flown April 2023, public
+  domain), read from the USGS 3DEP point-cloud bucket on AWS Open Data. No imagery is involved.

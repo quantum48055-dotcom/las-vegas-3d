@@ -59,10 +59,29 @@ def import_tiles(tiles):
     names = []
     for t in tiles:
         before = set(bpy.data.objects.keys())
-        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "web", t["url"]))
+        raw = os.path.join(ROOT, "build", "raw", t["id"] + ".glb")  # same mesh before web compression (geo/optimize.mjs)
+        bpy.ops.import_scene.gltf(filepath=raw if os.path.exists(raw) else os.path.join(ROOT, "web", t["url"]))
         names += sorted(set(bpy.data.objects.keys()) - before)
     drop_vertex_color_albedo(names)
+    dedupe_materials(names)
     return names
+
+
+def dedupe_materials(names):
+    """Every tile brings its own copy of the shared materials (building, building.001, ...): point all slots at one copy per
+    name, so Cycles compiles each shader once (loop 15)."""
+    first = {}
+    for name in names:
+        ob = bpy.data.objects.get(name)
+        if ob is None or ob.type != "MESH":
+            continue
+        for slot in ob.material_slots:
+            if slot.material:
+                base = slot.material.name.rsplit(".", 1)
+                key = base[0] if len(base) == 2 and base[1].isdigit() else slot.material.name
+                slot.material = first.setdefault(key, slot.material)
+    for m in [m for m in bpy.data.materials if m.users == 0]:
+        bpy.data.materials.remove(m)
 
 
 def assemble_for_camera(cam, radius_m=3000.0):

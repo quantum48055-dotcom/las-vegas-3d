@@ -19,78 +19,6 @@
   },
   "tiles": [
     {
-      "id": "h_2_5",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        1250.0,
-        2750.0
-      ]
-    },
-    {
-      "id": "h_2_6",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        1250.0,
-        3250.0
-      ]
-    },
-    {
-      "id": "h_3_5",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        1750.0,
-        2750.0
-      ]
-    },
-    {
-      "id": "h_3_6",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        1750.0,
-        3250.0
-      ]
-    },
-    {
-      "id": "h_1_0",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        750.0,
-        250.0
-      ]
-    },
-    {
-      "id": "h_0_-1",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        250.0,
-        -250.0
-      ]
-    },
-    {
-      "id": "h_0_-2",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        250.0,
-        -750.0
-      ]
-    },
-    {
-      "id": "h_-1_-6",
-      "kind": "hero",
-      "size_m": 500,
-      "center_en": [
-        -250.0,
-        -2750.0
-      ]
-    },
-    {
       "id": "ring_far",
       "kind": "ring",
       "size_m": 90500,
@@ -2752,5 +2680,8 @@
     "hero_area_km2": 25.04,
     "context_area_km2": 92.86
   },
-  "_tiles_note": "Loop 3 walking skeleton: the STRAT tile (h_2_6) + 3 terrain-only neighbours. P1 widens this to the full hero corridor. Loop 4: 'ring_far' = far terrain from ring_30m.tif on a 500 m grid over the cached ring DEM extent (extent_en = local e0,n0,e1,n1), holed under every finer tile; always loaded by both renderers. Loop 9: + the hero tiles holding the Sphere (h_1_0), the wheel (h_0_-1), the lattice tower replica (h_0_-2) and the pyramid (h_-1_-6)."
+  "_tiles_note": "'tiles' holds the far terrain ring (ring_far, 500 m grid of ring_30m.tif over extent_en, holed under every finer tile). Loop 15: the build emits every grid_tiles entry whose kind is in build_kinds, with buildings from data/lidar.",
+  "build_kinds": [
+    "hero"
+  ]
 }

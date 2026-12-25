@@ -1,5 +1,5 @@
 {
-  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots. Loop 3: aimed at the STRAT (x 1490.6, z -3102.4, base y 0.86); night_street y = DEM ground (0.8) + 1.7 m eye height. fov_deg is the VERTICAL field of view in both renderers (three.js PerspectiveCamera.fov; Blender sensor_fit VERTICAL). Loop 5: 'west_skyline' (role check) sits 60 m west of the STRAT pod at 280 m and looks toward Mount Charleston (az ~285 deg) so the Spring Mountains silhouette is rendered and checked; it is not one of the 3 scored preview cameras. Every preview also writes <id>_mask.png (1 spp, film transparent: alpha = geometry) for the skyline checks. Loop 9: 'strip_south' (role check) sits 420 m above the north Strip and looks south-west so the Sphere, the wheel, the lattice tower replica and the pyramid are rendered and checked; radius_m widens its tile radius (Blender assemble) to reach the pyramid. Check cameras with check_landmarks true join the scored cameras in the landmark visibility check. Loop 13: 'strip_night' (role check, night) sits north-east of the Sphere at 190 m and looks south-west at it, with the wheel behind; it checks the LED shell content and bloom.",
+  "_note": "The 3 fixed preview/eval cameras (local metres, scene axes x=east,y=up,z=-north). Same cameras drive Blender previews and viewer screenshots. Loop 3: aimed at the STRAT (x 1490.6, z -3102.4, base y 0.86); night_street y = DEM ground (0.8) + 1.7 m eye height. fov_deg is the VERTICAL field of view in both renderers (three.js PerspectiveCamera.fov; Blender sensor_fit VERTICAL). Loop 5: 'west_skyline' (role check) sits 60 m west of the STRAT pod at 280 m and looks toward Mount Charleston (az ~285 deg) so the Spring Mountains silhouette is rendered and checked; it is not one of the 3 scored preview cameras. Every preview also writes <id>_mask.png (1 spp, film transparent: alpha = geometry) for the skyline checks. Loop 9: 'strip_south' (role check) sits 420 m above the north Strip and looks south-west so the Sphere, the wheel, the lattice tower replica and the pyramid are rendered and checked; radius_m widens its tile radius (Blender assemble) to reach the pyramid. Check cameras with check_landmarks true join the scored cameras in the landmark visibility check. Loop 13: 'strip_night' (role check, night) sits north-east of the Sphere at 190 m and looks south-west at it, with the wheel behind; it checks the LED shell content and bloom. Loop 15: night_street stands on the real Boulevard (lidar) just north of Sahara Ave, 1.7 m above the ground.",
   "resolution": [
     640,
     360
@@ -24,9 +24,9 @@
       "id": "night_street",
       "preset": "night",
       "pos": [
-        1510.6,
-        2.5,
-        -2782.4
+        1335.0,
+        3.36,
+        -2735.0
       ],
       "target": [
         1490.6,
