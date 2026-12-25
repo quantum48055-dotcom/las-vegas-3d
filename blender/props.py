@@ -2,21 +2,24 @@
 same prototypes the viewer uses (manifest.props)."""
 import math
 import os
+import sys
 
 import bpy
 import numpy as np
 
 from common import ROOT, load_json
 
-REC = np.dtype([("x", "<u2"), ("z", "<u2"), ("y", "<i2"), ("t", "u1"), ("yaw", "u1"), ("h", "u1"), ("r", "u1"), ("s", "u1"), ("pad", "u1")])
+sys.path.insert(0, ROOT)
+from geo.pack import unpack_props  # noqa: E402
 
 
 def tile_instances(tile):
     """(x, y, z, type, yaw, height, radius, shade) in scene axes; the mirror of web/props.js parseProps."""
-    p = os.path.join(ROOT, "web", tile["url"][:-4] + ".props")
+    p = os.path.join(ROOT, "web", tile["url"][:-6] + ".props.z")
     if not os.path.exists(p):
         return np.zeros((0, 8))
-    a, s = np.fromfile(p, REC), tile["size_m"] / 2
+    with open(p, "rb") as f:
+        a, s = unpack_props(f.read()), tile["size_m"] / 2
     return np.stack([tile["center"][0] - s + a["x"] / 50, a["y"] / 10, tile["center"][2] - s + a["z"] / 50, a["t"], a["yaw"] / 256 * 2 * math.pi,
                      a["h"] / 5, a["r"] / 10, a["s"] / 255], 1)
 

@@ -39,7 +39,7 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 - `geo/farcity.py`: always-loaded far layer (four bands), dithered crossfade to the detailed tiles in `web/lod.js`.
 - `data/facade.json` styles (wall, glass, window grid, occupancy) assigned per building by `geo/buildings.py`; the same table drives GLSL, Cycles nodes and the numpy reference.
 - `geo/landmark_parts.py`: open lattice tower, canopy vault, roadside sign shape (no lettering).
-- `geo/props.py` + `geo/prop_shapes.py`: every lidar tree, streetlights along the real roads and rooftop units, as 12-byte instances (`<tile>.props`). `web/props.js` draws them instanced; `blender/props.py` bakes the same prototypes.
+- `geo/props.py` + `geo/prop_shapes.py`: every lidar tree, streetlights along the real roads and rooftop units, as 12-byte instances (packed in `<tile>.props.z`). `web/props.js` draws them instanced; `blender/props.py` bakes the same prototypes.
 
 ## Light and the valley (loops 21 and 22)
 
@@ -50,6 +50,14 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 ## Streets (loop 23)
 
 `geo/roads_fetch.py` (USGS National Map centrelines) and `geo/roads.py` (moved onto the lidar asphalt, width measured, lane paint), `geo/lidar_cars.py` (parked cars the lidar saw). All of it ships as props.
+
+## Loading and frame time (loop 36)
+
+`web/stream.js` loads tiles for the tour's next 6 seconds; `web/quality.js` lowers the drawing resolution when frames take over 24 ms and raises it again when there is room (`data/quality.json`, checked by `eval/quality_check.mjs`).
+
+## Web packing (loop 35)
+
+Tiles ship deflated (`<id>.glb.z`, `<id>.props.z`, `geo/pack.py`); the viewer inflates them with the browser's DecompressionStream, so any static host works without settings. Whole city about 23 MB, start view under 7 MB.
 
 ## Traffic, tour and controls (loops 24 and 25)
 

@@ -1,0 +1,4 @@
+{
+  "_note": "Loop 36: web/quality.js. Drawing resolution (canvas pixels per screen pixel) follows the frame time averaged over window frames: above slow_ms it is multiplied by step (not below min_ratio), below fast_ms divided by it (not above the screen's own ratio, max_ratio at most), at most once per settle_ms. Gaps longer than pause_ms (hidden tab) are ignored.",
+  "max_ratio": 2, "min_ratio": 0.6, "step": 0.84, "slow_ms": 24, "fast_ms": 18, "window": 40, "settle_ms": 1500, "pause_ms": 1000
+}

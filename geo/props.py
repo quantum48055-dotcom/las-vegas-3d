@@ -1,4 +1,5 @@
-"""Prop instances per tile (loops 20, 23, functions only): lidar trees, streetlights, rooftop units, parked cars, lane paint -> <tile>.props binaries.
+"""Prop instances per tile (loops 20, 23, functions only): lidar trees, streetlights, rooftop units, parked cars, lane paint -> <tile>.props binaries
+(shipped packed as <tile>.props.z, geo/pack.py).
 
 Record, 12 bytes little-endian: x, z (uint16, 2 cm from the tile's west / north edge), y (int16, dm, scene height), type (uint8), yaw
 (uint8, 256 steps, counter-clockwise from +x), height (uint8, 0.2 m), radius (uint8, 0.1 m), shade (uint8, colour variation), spare."""
@@ -12,10 +13,9 @@ import numpy as np
 import shapely
 
 from geo.buildings import landmark_zones
+from geo.pack import REC, shade, unpack_props
 from geo.project import ROOT, load_json
 from geo.terrain import mesh_y
-
-REC = np.dtype([("x", "<u2"), ("z", "<u2"), ("y", "<i2"), ("t", "u1"), ("yaw", "u1"), ("h", "u1"), ("r", "u1"), ("s", "u1"), ("pad", "u1")])
 
 
 @lru_cache(maxsize=1)
@@ -199,13 +199,14 @@ def tile_props(tile, cells, blds, lamps):
         out["y"], out["t"] = np.round(a[:, 2] * 10), a[:, 3]
         out["yaw"] = np.round((a[:, 4] % (2 * math.pi)) / (2 * math.pi) * 256).astype(int) % 256
         out["h"], out["r"] = np.clip(np.round(a[:, 5] * 5), 1, 255), np.clip(np.round(a[:, 6] * 10), 1, 255)
-        out["s"] = (hash01(a[:, 0], a[:, 1], 9.0) * 255).astype(int)
+        out["s"] = shade(out["x"], out["z"])
     return out
 
 
 def read_props(path, tile):
     """(east, y, north, type, yaw, h, r, shade) floats of a .props file (Blender and eval)."""
-    a = np.fromfile(path, REC)
+    with open(path, "rb") as f:
+        a = unpack_props(f.read())
     s = tile["size_m"]
     w, north = tile["center"][0] - s / 2, -tile["center"][2] + s / 2
     return np.stack([w + a["x"] / 50.0, a["y"] / 10.0, north - a["z"] / 50.0, a["t"], a["yaw"] / 256.0 * 2 * math.pi, a["h"] / 5.0, a["r"] / 10.0, a["s"] / 255.0], 1)

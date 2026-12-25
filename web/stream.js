@@ -62,6 +62,9 @@ export function wantedTiles(tiles, views, params) {
   return want;
 }
 
+// The views to load for: now, and the path at each lookahead_s step ahead (viewAt(s) -> view, s seconds from now).
+export function aheadViews(viewAt, params) { return [0, ...params.lookahead_s].map(viewAt); }
+
 export function newStreamState() { return { resident: {}, inflight: {}, failed: {} }; }
 
 // One streaming update at time now_s: marks wanted resident tiles as used, returns {load, unload} tile ids.

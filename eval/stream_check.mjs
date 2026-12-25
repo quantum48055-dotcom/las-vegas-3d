@@ -3,8 +3,8 @@
 // tile counts as visible when any bbox corner (or the footprint centre at bbox mid-height) projects inside the
 // 640x360 frame in front of the camera and the tile is within load_m. Prints STREAM_JSON {...}.
 //  1 start sets: every camera in cameras.json and every hotspot fly-to view wants each visible tile; ring wanted.
-//  2 tour: 60 s lap at 30 fps, streamStep every update_s with the lookahead view, loads finish after a latency from
-//    the tile's bytes (0.15 s + bytes / 4 MB/s), max_inflight; pop-in = visible tile frames not yet resident.
+//  2 tour: 60 s lap at 30 fps, streamStep every update_s with the lookahead views, loads share
+//    one line (0.15 s, then 6 MB/s for all of them together), max_inflight; pop-in = visible tile frames not yet resident.
 //  3 LRU stress: same tour, then every camera and fly-to view in turn, with max_resident 2: evictable residents
 //    never exceed max(cap, wanted), evictions happen, no reload within 1 s of an unload; second run identical.
 import { readFileSync } from 'node:fs';
@@ -20,6 +20,7 @@ const js = readFileSync(join(ROOT, 'web', 'main.js'), 'utf8');
 const P = manifest.streaming;
 const tiles = manifest.tiles;
 const byId = Object.fromEntries(tiles.map((t) => [t.id, t]));
+const LINE_BPS = 6e6;  // one 48 Mbit/s line shared by every load in flight (loop 36; before, 4 MB/s for each of them)
 const W = 640, H = 360, aspect = W / H;
 const always = (t) => P.always_kinds.includes(t.kind);
 
@@ -61,7 +62,7 @@ function simulate(params, extraViews = []) {
   const lastUnload = {};
   const log = { frames: 0, visFrames: 0, popFrames: 0, loads: 0, unloads: 0, thrash: 0, maxEvictable: 0, capViolations: 0, seen: new Set(), visSeen: new Set() };
   const fps = 30, dur = manifest.tour.duration_s;
-  let acc = params.update_s;
+  let acc = params.update_s, lineFree = 0;
   const seq = [];
   for (let f = 0; f < dur * fps; f += 1) seq.push({ kind: 'tour', u: f / (dur * fps) });
   for (const v of extraViews) for (let f = 0; f < 3 * fps; f += 1) seq.push({ kind: 'view', v });
@@ -69,9 +70,9 @@ function simulate(params, extraViews = []) {
     const now = f / fps;
     let view, views2;
     if (s.kind === 'tour') {
-      const at = tourView(manifest.tour, s.u), next = tourView(manifest.tour, s.u + params.lookahead_s / dur);
-      view = { pos: at.pos, target: at.look, fov_deg: 50, aspect };
-      views2 = [view, { pos: next.pos, target: next.look, fov_deg: 50, aspect }];
+      const viewAt = (ahead) => { const v = tourView(manifest.tour, s.u + ahead / dur); return { pos: v.pos, target: v.look, fov_deg: 50, aspect }; };
+      views2 = S.aheadViews(viewAt, params);
+      view = views2[0];
     } else { view = s.v; views2 = [s.v]; }
     for (let i = pending.length - 1; i >= 0; i -= 1) {
       if (pending[i][0] <= now) { S.markLoaded(st, pending[i][1], now); log.seen.add(pending[i][1]); pending.splice(i, 1); }
@@ -83,7 +84,8 @@ function simulate(params, extraViews = []) {
       for (const id of step.unload) { S.markUnloaded(st, id); lastUnload[id] = now; log.unloads += 1; }
       for (const id of step.load) {
         if (lastUnload[id] !== undefined && now - lastUnload[id] < 1 && s.kind === 'tour') log.thrash += 1;
-        pending.push([now + 0.15 + byId[id].bytes / 4e6, id]); log.loads += 1;
+        lineFree = Math.max(now + 0.15, lineFree) + byId[id].bytes / LINE_BPS;
+        pending.push([lineFree, id]); log.loads += 1;
       }
       const evictable = Object.keys(st.resident).filter((id) => !always(byId[id])).length;
       log.maxEvictable = Math.max(log.maxEvictable, evictable);
@@ -133,7 +135,7 @@ const expGap = (n) => P.retry_s * 2 ** n;
 const gapsOk = (g) => g.every((x, j) => x >= expGap(j) - 1e-9 && x <= expGap(j) + P.update_s + 1e-9);
 const retryOk = r2.attempts === 3 && r2.loaded && gapsOk(r2.gaps) && rAll.attempts === P.retry_max && !rAll.loaded && rAll.gave_up
   && gapsOk(rAll.gaps) && JSON.stringify(retrySim(2)) === JSON.stringify(r2);
-const wiring = ['streamStep(', 'markLoaded(', 'markUnloaded(', 'markFailed(streamState, t.id, streamClock, manifest.streaming)', 'manifest.streaming', 'lookahead_s', 'settleTiles']
+const wiring = ['streamStep(', 'markLoaded(', 'markUnloaded(', 'markFailed(streamState, t.id, streamClock, manifest.streaming)', 'manifest.streaming', 'aheadViews(', 'settleTiles']
   .filter((k) => !js.includes(k));
 const startCam = manifest.cameras.cameras.find((c) => c.id === JSON.parse(readFileSync(join(ROOT, 'web', 'config.json'), 'utf8')).start_camera);
 const startRow = startRows.find((r) => r.view === 'camera:' + startCam.id);

@@ -18,7 +18,8 @@ import { patchZones, setZones } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
 import { newLake, updateLake } from './lake.js';
-import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
+import { newQuality, stepQuality, lockQuality } from './quality.js';
+import { aheadViews, newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
   unloads: 0, loadMs: 0, errors: [], done: false };
@@ -354,7 +355,7 @@ function setCamera(id) {
   return { calls: metrics.calls, triangles: metrics.triangles };
 }
 // Eval hook: set a camera, stream its tile set in, then render and report (probe.js screenshots after this).
-window.__setCamera = async (id) => { trafficT = 0; ledUniforms.uLedTime.value = 0; neonShared.uNeonTime.value = 0; setCamera(id); await settleTiles(); return setCamera(id); };
+window.__setCamera = async (id) => { if (lockQuality(quality)) applyRatio(); trafficT = 0; ledUniforms.uLedTime.value = 0; neonShared.uNeonTime.value = 0; setCamera(id); await settleTiles(); return setCamera(id); };
 
 // Tour playback (loops 8, 25): the night flyover of geo/tour.py, one lap per duration_s, scrubbable. Orbit controls are off while it plays.
 let tourU = 0, tourOn = false;
@@ -574,10 +575,16 @@ window.__hotspots = {
   screen: () => spotEls.map((el) => ({ id: el.dataset.id, hidden: el.hidden, transform: el.style.transform })),
 };
 
+// Drawing resolution follows the frame time (loop 36, web/quality.js); a new ratio resizes the canvas buffers, never the layout.
+let quality = null;
+function applyRatio() { renderer.setPixelRatio(quality.ratio); composer.setPixelRatio(quality.ratio); }
+
 const clock = new THREE.Clock();
 let frames = 0;
 function frame() {
-  const dt = clock.getDelta(), start = performance.now();
+  const real = clock.getDelta(), start = performance.now();
+  const dt = Math.min(real, 1);  // back from a hidden tab the tour and the traffic carry on where they were
+  if (stepQuality(quality, real * 1000)) applyRatio();
   frames += 1;
   if (frames % 6 === 0) occlusionStep();
   if (tourOn) {
@@ -603,7 +610,7 @@ function frame() {
   draw();
 }
 
-// Tile streaming (loop 12, #7): web/stream.js decides from the camera (plus the tour point lookahead_s ahead) which
+// Tile streaming (loop 12, #7): web/stream.js decides from the camera (plus the tour lookahead_s seconds ahead) which
 // tiles to load and unload, with data/streaming.json distances, an in-flight cap and LRU eviction; the far terrain
 // ring (always_kinds) loads at start and stays. main() waits only for the start camera's tile set.
 const streamState = newStreamState();
@@ -628,16 +635,21 @@ function mirrorHides() {
 }
 
 function currentViews() {
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-  const p = camera.position;
-  const views = [{ pos: [p.x, p.y, p.z], target: [p.x + dir.x, p.y + dir.y, p.z + dir.z], fov_deg: camera.fov, aspect: camera.aspect }];
+  const now = { pos: camera.position.toArray(), target: controls.target.toArray(), fov_deg: camera.fov, aspect: camera.aspect };
   if (tourOn) {
-    const v = tourView(manifest.tour, tourU + manifest.streaming.lookahead_s / manifest.tour.duration_s);
-    views.push({ pos: v.pos, target: v.look, fov_deg: camera.fov, aspect: camera.aspect });
+    return aheadViews((s) => {
+      const v = tourView(manifest.tour, tourU + s / manifest.tour.duration_s);
+      return s ? { pos: v.pos, target: v.look, fov_deg: camera.fov, aspect: camera.aspect } : now;
+    }, manifest.streaming);
   }
-  if (flight) views.push({ ...flight.to, aspect: camera.aspect });  // the destination loads while the camera is on its way
-  return views;
+  return flight ? [now, { ...flight.to, aspect: camera.aspect }] : [now];  // the destination loads while the camera is on its way
+}
+
+// Tiles ship deflated (loop 35, geo/pack.py): the browser inflates the stream itself.
+async function unpack(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
 }
 
 function loadTile(t) {
@@ -646,8 +658,8 @@ function loadTile(t) {
     markLoaded(streamState, t.id, streamClock);
     return Promise.resolve();
   }
-  const propsFile = t.props ? fetch(t.url.replace(/glb$/, 'props')).then((r) => { if (!r.ok) throw new Error('props ' + r.status); return r.arrayBuffer(); }) : null;
-  return Promise.all([gltfLoader.loadAsync(t.url), propsFile]).then(([g, buf]) => {
+  const propsFile = t.props ? unpack(t.url.replace(/glb\.z$/, 'props.z')) : null;
+  return Promise.all([unpack(t.url).then((b) => gltfLoader.parseAsync(b, '')), propsFile]).then(([g, buf]) => {
     if (buf) { props.tiles.set(t.id, parseProps(buf, t)); props.dirty = true; }
     g.scene.name = t.id;
     const tileFade = { value: 0 };
@@ -742,6 +754,7 @@ async function settleTiles() {
 async function main() {
   cfg = await (await fetch('config.json')).json();
   manifest = await (await fetch(cfg.manifest)).json();
+  quality = newQuality(Math.min(window.devicePixelRatio, manifest.quality.max_ratio), manifest.quality);
   facadeGLSL = await (await fetch('facade.glsl')).text();
   neonGLSL = await (await fetch('neon.glsl')).text();
   ledGLSL = await (await fetch('led.glsl')).text();

@@ -76,7 +76,7 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   await page.evaluate(() => window.__lv.resume());
   const jets = () => page.evaluate(() => [...window.__lv.scene.getObjectByName('fountain').geometry.attributes.aHeight.array]);
   const j0 = await jets();
-  await page.waitForTimeout(1500);
+  await page.waitForFunction((a) => { const h = window.__lv.scene.getObjectByName('fountain').geometry.attributes.aHeight.array; return a.some((x, i) => Math.abs(x - h[i]) > 1); }, j0, { timeout: 30000 }).catch(() => {});  // a few frames, however slow
   const j1 = await jets();
   info.jets_moved_m = +(j0.reduce((s, x, i) => s + Math.abs(x - j1[i]), 0) / j0.length).toFixed(2);
   checks.show_moves = info.jets_moved_m > 0.2 && await page.evaluate(() => window.__lv.scene.getObjectByName('lake').visible);
