@@ -22,3 +22,6 @@ heights and outlines, so the hero corridor can have real massing without OSM. OS
 - geo/buildings.py (whole-bay facade UVs, seeds, types, published-height override for 14 resort towers), geo/build_tiles.py (parallel,
   hero grid, sunk base ground so unloaded tiles leave no hole), geo/optimize.mjs (meshopt), viewer MeshoptDecoder, Blender loads raw tiles.
 - night_street camera moved onto the real Boulevard; night occupancy 0.45 → 0.30, emission 2.0 → 1.3.
+
+## Evaluator / Decide
+Separate evaluator subagent: 64 (geo 18, day 9, night 10, web 14, code 13). Acceptance 1–5 pass (4: median 4.6 %). KEEP: 64 > 51.
