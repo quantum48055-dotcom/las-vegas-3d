@@ -1,6 +1,6 @@
 """Reference (numpy) implementation of the facade window function, used by the parity tests.
 Returns (window, lit, cool): lit is the room's brightness (0 = dark); cool = lit where the hash h < occupancy * cool_share.
-st = (open, blank, mull) of a style."""
+st = (open, blank, mull, shop share) of a style."""
 import numpy as np
 
 
@@ -36,7 +36,22 @@ def window_rect(p, open_):
             p["sill_m"] + (p["open_sill"] * p["floor_h_m"] - p["sill_m"]) * open_)
 
 
-def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0)):
+def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0, 0.0)):
+    """Shops (loop 31): a share st[3] of the ground-floor cells become wide, bright, mostly lit panes."""
+    base = facade_cells(u, v, seed, occupancy, p, st)
+    if st[3] <= 0:
+        return base
+    f, cu, cv = np.float32, np.floor(u / p["bay_w_m"]), np.floor(v / p["floor_h_m"])
+    a = (cu.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    b = (cv.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    r = (a - np.floor(a)) * f(5.31) + (b - np.floor(b)) * f(8.77)
+    shop = (np.abs(cv) < 0.5) & (r - np.floor(r) + 1e-4 <= st[3])
+    front = facade_cells(u, v, seed, p["shop_occ"] if occupancy > 0 else 0.0, p, (1.0, 0.0, p["shop_mull"]))
+    front = (front[0], front[1] * p["shop_level"], front[2] * p["shop_level"])
+    return tuple(np.where(shop, s, w) for s, w in zip(front, base))
+
+
+def facade_cells(u, v, seed, occupancy, p, st):
     bay, flo = p["bay_w_m"], p["floor_h_m"]
     lu = np.mod(u / bay, 1.0) * bay
     lv = np.mod(v / flo, 1.0) * flo

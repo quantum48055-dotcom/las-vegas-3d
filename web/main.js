@@ -113,6 +113,8 @@ function applyFacade(o) {
     sh.uniforms.uStPar = { value: fp.styles.map((s) => new THREE.Vector4(s.open, s.blank, s.mull, s.occ)) };
     sh.uniforms.uRoom = { value: new THREE.Vector4(...roomUniforms(fp).uRoom) };
     sh.uniforms.uRoom2 = { value: new THREE.Vector3(...roomUniforms(fp).uRoom2) };
+    sh.uniforms.uShop = { value: new THREE.Vector4(...roomUniforms(fp).uShop) };
+    sh.uniforms.uStShop = { value: fp.styles.map((s) => s.shop) };
     sh.uniforms.uWashCol = { value: manifest.neon.washes.map((w) => new THREE.Vector3(...w)) };
     sh.uniforms.uWashH = { value: manifest.neon.wash_height_m };
     sh.uniforms.uGlass = { value: new THREE.Vector3(fp.wall_rough, fp.glass_rough, fp.glass_metal) };
@@ -121,12 +123,12 @@ function applyFacade(o) {
     sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\n' +
       sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = vec3(floor((1.055 * pow(lvFacadeCol.x, 1.0 / 2.4) - 0.055) * 255.0 + 0.5) / 255.0, lvFacadeCol.yz);\nvLvWash = lvFacadeCol.w;');
     sh.fragmentShader = `varying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\nuniform vec3 uWashCol[${manifest.neon.washes.length}];\nuniform float uWash;\nuniform float uWashH;\nuniform float uWinOcc;\nuniform float uWinEmission;\n` +
-      `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec4 uStPar[${n}];\nuniform vec3 uGlass;\n` +
+      `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec4 uStPar[${n}];\nuniform float uStShop[${n}];\nuniform vec3 uGlass;\n` +
       facadeGLSL + '\n' + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (styled
           ? 'int lvS = int(vLvSeed.z * 255.0 + 0.5);\nvec4 lvP = uStPar[lvS];\nfloat lvWall = step(0.001, vLvSeed.y);\n' +
-            'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.w, lvP.xyz);\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x);'
-          : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec3(0.0));'))
+            'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.w, vec4(lvP.xyz, uStShop[lvS]));\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x);'
+          : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec4(0.0));'))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (styled ? '\nroughnessFactor = mix(uGlass.x, uGlass.y, lvF.x);' : ''))
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + (styled ? '\nmetalnessFactor = uGlass.z * lvF.x;' : ''))
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' +  // lower walls see less sky: the street and the blocks across hide it (loop 25; Cycles traces it)

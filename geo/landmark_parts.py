@@ -92,7 +92,8 @@ def vault_parts(lm, ground):
         for s in (-1, 1):
             foot = a + d * ln * f + side * s * (hw - 0.4) + [0, gnd(f), 0]
             frame.append((foot, [foot[0], base(f) + v["spring_m"] + 0.5, foot[2]], v["col_w_m"]))
-        pts = [a + d * ln * f + side * math.cos(t) * hw + [0, base(f) + v["spring_m"] + math.sin(t) * rise - 0.35, 0] for t in np.linspace(0, math.pi, 13)]
+        inset = 0.6 + 0.45 * v["rib_w_m"]  # ribs stand proud of the light surface, one unbroken arc each
+        pts = [a + d * ln * f + side * math.cos(t) * (hw - inset) + [0, base(f) + v["spring_m"] + math.sin(t) * (rise - inset), 0] for t in np.linspace(0, math.pi, 21)]
         frame += [(x, y, v["rib_w_m"]) for x, y in zip(pts, pts[1:])]
     return {"shell": outer, "screen": inner, "frame": _boxes(frame)}
 

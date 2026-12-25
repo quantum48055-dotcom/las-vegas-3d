@@ -32,7 +32,7 @@ def build_facade_group(params=None):
         bpy.data.node_groups.remove(bpy.data.node_groups[GROUP])
     g = bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
     for name, typ in (("U", "NodeSocketFloat"), ("V", "NodeSocketFloat"), ("Seed", "NodeSocketFloat"),
-                      ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat"), ("Mull", "NodeSocketFloat")):
+                      ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat"), ("Mull", "NodeSocketFloat"), ("Shop", "NodeSocketFloat")):
         g.interface.new_socket(name, in_out="INPUT", socket_type=typ)
     for name in ("Window", "Lit", "Cool"):
         g.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketFloat")
@@ -43,8 +43,24 @@ def build_facade_group(params=None):
     # local coords inside the bay/floor cell
     lu = _math(nodes, "MULTIPLY", _math(nodes, "FRACT", _math(nodes, "DIVIDE", U, links=links, val_b=bay), links=links), links=links, val_b=bay)
     lv = _math(nodes, "MULTIPLY", _math(nodes, "FRACT", _math(nodes, "DIVIDE", V, links=links, val_b=flo), links=links), links=links, val_b=flo)
+    cu = _math(nodes, "FLOOR", _math(nodes, "DIVIDE", U, links=links, val_b=bay), links=links)
+    cv = _math(nodes, "FLOOR", _math(nodes, "DIVIDE", V, links=links, val_b=flo), links=links)
+    # 2-D sine-free hash (loop 10): a = fract(pu*k), b = fract(pv*k); d = a(b+k2) + b(a+k2) + a(a+k2);
+    # h = fract((a + b + 2d)(a + d)), pu/pv = cell + seed*hash_seed.
+    k, k2 = p["hash_ku"], p["hash_k2"]
+    sk = _math(nodes, "MULTIPLY", S, links=links, val_b=p["hash_seed"])
+    a = _math(nodes, "FRACT", _math(nodes, "MULTIPLY", _math(nodes, "ADD", cu, sk, links=links), links=links, val_b=k), links=links)
+    b = _math(nodes, "FRACT", _math(nodes, "MULTIPLY", _math(nodes, "ADD", cv, sk, links=links), links=links, val_b=k), links=links)
+    room = lambda ka, kb: _math(nodes, "FRACT", _math(nodes, "ADD", _math(nodes, "MULTIPLY", a, links=links, val_b=ka), _math(nodes, "MULTIPLY", b, links=links, val_b=kb), links=links), links=links)  # noqa: E731
+    # Shopfronts (loop 31), the mirror of lv_shop: wide, bright, mostly lit panes in a share of the ground-floor cells
+    shop = _math(nodes, "MULTIPLY", _math(nodes, "LESS_THAN", _math(nodes, "ABSOLUTE", cv, links=links), links=links, val_b=0.5),
+                 _math(nodes, "LESS_THAN", _math(nodes, "ADD", room(5.31, 8.77), links=links, val_b=1e-4), gi.outputs["Shop"], links=links), links=links)
+    blend = lambda s, v: _math(nodes, "ADD", _math(nodes, "MULTIPLY", s, _math(nodes, "MULTIPLY_ADD", shop, links=links, val_b=-1.0, val_c=1.0), links=links),  # noqa: E731
+                               _math(nodes, "MULTIPLY", shop, links=links, val_b=v), links=links)
+    O = _math(nodes, "MULTIPLY", blend(O, p["shop_occ"]), _math(nodes, "GREATER_THAN", O, links=links, val_b=1e-5), links=links)
+    BL, M = blend(gi.outputs["Blank"], 0.0), blend(gi.outputs["Mull"], p["shop_mull"])
     # window rectangle of the style: base + (open share of the cell - base) * open
-    OP = gi.outputs["Open"]
+    OP = blend(gi.outputs["Open"], 1.0)
     lerp = lambda a, b: _math(nodes, "MULTIPLY_ADD", OP, links=links, val_b=b - a, val_c=a)  # noqa: E731
     ww = lerp(p["window_w_m"], p["open_w"] * bay)
     wh = lerp(p["window_h_m"], p["open_h"] * flo)
@@ -55,14 +71,6 @@ def build_facade_group(params=None):
     in_v = _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", lv, sill, links=links),
                  _math(nodes, "LESS_THAN", lv, _math(nodes, "ADD", sill, wh, links=links), links=links), links=links)
     rect = _math(nodes, "MULTIPLY", in_u, in_v, links=links)
-    cu = _math(nodes, "FLOOR", _math(nodes, "DIVIDE", U, links=links, val_b=bay), links=links)
-    cv = _math(nodes, "FLOOR", _math(nodes, "DIVIDE", V, links=links, val_b=flo), links=links)
-    # 2-D sine-free hash (loop 10): a = fract(pu*k), b = fract(pv*k); d = a(b+k2) + b(a+k2) + a(a+k2);
-    # h = fract((a + b + 2d)(a + d)), pu/pv = cell + seed*hash_seed.
-    k, k2 = p["hash_ku"], p["hash_k2"]
-    sk = _math(nodes, "MULTIPLY", S, links=links, val_b=p["hash_seed"])
-    a = _math(nodes, "FRACT", _math(nodes, "MULTIPLY", _math(nodes, "ADD", cu, sk, links=links), links=links, val_b=k), links=links)
-    b = _math(nodes, "FRACT", _math(nodes, "MULTIPLY", _math(nodes, "ADD", cv, sk, links=links), links=links, val_b=k), links=links)
     d = _math(nodes, "ADD", _math(nodes, "ADD",
               _math(nodes, "MULTIPLY", a, _math(nodes, "ADD", b, links=links, val_b=k2), links=links),
               _math(nodes, "MULTIPLY", b, _math(nodes, "ADD", a, links=links, val_b=k2), links=links), links=links),
@@ -72,10 +80,9 @@ def build_facade_group(params=None):
               _math(nodes, "ADD", a, d, links=links), links=links)
     h = _math(nodes, "FRACT", x, links=links)
     keep = _math(nodes, "GREATER_THAN", _math(nodes, "FRACT", _math(nodes, "MULTIPLY", h, links=links, val_b=17.0), links=links),
-                 _math(nodes, "SUBTRACT", gi.outputs["Blank"], links=links, val_b=1e-6), links=links)
+                 _math(nodes, "SUBTRACT", BL, links=links, val_b=1e-6), links=links)
     win = _math(nodes, "MULTIPLY", rect, keep, links=links)
     # Window bars and rooms (loop 27): the mirror of lv_frame and lv_level in web/facade.glsl.
-    M = gi.outputs["Mull"]
     x = _math(nodes, "DIVIDE", _math(nodes, "SUBTRACT", lu, half_gap, links=links), ww, links=links)
     y = _math(nodes, "DIVIDE", _math(nodes, "SUBTRACT", lv, sill, links=links), wh, links=links)
     q = _math(nodes, "MULTIPLY", x, M, links=links)
@@ -86,11 +93,11 @@ def build_facade_group(params=None):
     dy = _math(nodes, "MULTIPLY", _math(nodes, "ABSOLUTE", _math(nodes, "SUBTRACT", y, links=links, val_b=p["transom"]), links=links), wh, links=links)
     bars_h = _math(nodes, "MAXIMUM", _math(nodes, "GREATER_THAN", dy, links=links, val_b=p["frame_m"]), _math(nodes, "LESS_THAN", M, links=links, val_b=1.5), links=links)
     win = _math(nodes, "MULTIPLY", win, _math(nodes, "MULTIPLY", bars_v, bars_h, links=links), links=links)
-    room = lambda ka, kb: _math(nodes, "FRACT", _math(nodes, "ADD", _math(nodes, "MULTIPLY", a, links=links, val_b=ka), _math(nodes, "MULTIPLY", b, links=links, val_b=kb), links=links), links=links)  # noqa: E731
     side = _math(nodes, "GREATER_THAN", _math(nodes, "ABSOLUTE", _math(nodes, "SUBTRACT", x, links=links, val_b=0.5), links=links), links=links, val_b=0.5 - p["curtain_part"])
     drawn = _math(nodes, "MULTIPLY", side, _math(nodes, "LESS_THAN", room(3.73, 9.13), links=links, val_b=p["curtain_share"]), links=links)
     level = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY_ADD", room(7.31, 5.17), links=links, val_b=p["level_span"], val_c=p["level_min"]),
                   _math(nodes, "MULTIPLY_ADD", drawn, links=links, val_b=p["curtain_dim"] - 1.0, val_c=1.0), links=links)
+    level = _math(nodes, "MULTIPLY", level, _math(nodes, "MULTIPLY_ADD", shop, links=links, val_b=p["shop_level"] - 1.0, val_c=1.0), links=links)
     lit = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY", win, level, links=links), _math(nodes, "LESS_THAN", h, O, links=links), links=links)
     links.new(win, go.inputs["Window"])
     links.new(lit, go.inputs["Lit"])
@@ -185,8 +192,9 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
         links.new(_math(nodes, "MULTIPLY_ADD", par.outputs[0], links=links, val_b=2.0, val_c=-1.0), grp.inputs["Open"])
         links.new(par.outputs[1], grp.inputs["Blank"])
         links.new(_math(nodes, "MULTIPLY", par.outputs[2], links=links, val_b=2.0 * occupancy), grp.inputs["Occupancy"])
-        mull = nodes.new("ShaderNodeSeparateColor")  # mull / 8
-        links.new(_ramp(nt, idx, [(s["mull"] / 8.0, 0, 0) for s in st]), mull.inputs[0])
+        mull = nodes.new("ShaderNodeSeparateColor")  # mull / 8, shop share
+        links.new(_ramp(nt, idx, [(s["mull"] / 8.0, s["shop"], 0) for s in st]), mull.inputs[0])
+        links.new(mull.outputs[1], grp.inputs["Shop"])
         links.new(_math(nodes, "MULTIPLY", mull.outputs[0], links=links, val_b=8.0), grp.inputs["Mull"])
         pane = _math(nodes, "MULTIPLY", grp.outputs["Window"], is_wall, links=links)
         links.new(_mix(nt, pane, wall, glass), bsdf.inputs["Base Color"])

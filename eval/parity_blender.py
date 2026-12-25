@@ -18,7 +18,7 @@ from facade_ref import facade_ref  # noqa: E402
 
 W_M, H_M, PX_PER_M = 30.0, 35.0, 4  # 120 x 140 px
 SEED = 0.37
-ST = (0.7, 0.35, 3.0)  # open, blank, mull (loops 18, 27)
+ST = (0.7, 0.35, 3.0, 0.6)  # open, blank, mull, shop share (loops 18, 27, 31)
 OCC = load_json("data/lighting.json")["presets"]["night"]["window_occupancy"]  # loop 10: from the night preset
 
 
@@ -37,7 +37,7 @@ def make_plane(scene, group):
     grp.node_tree = group
     grp.inputs["Seed"].default_value = SEED
     grp.inputs["Occupancy"].default_value = OCC
-    grp.inputs["Open"].default_value, grp.inputs["Blank"].default_value, grp.inputs["Mull"].default_value = ST
+    grp.inputs["Open"].default_value, grp.inputs["Blank"].default_value, grp.inputs["Mull"].default_value, grp.inputs["Shop"].default_value = ST
     comb = nt.nodes.new("ShaderNodeCombineXYZ")
     emit = nt.nodes.new("ShaderNodeEmission")
     out = nt.nodes.new("ShaderNodeOutputMaterial")

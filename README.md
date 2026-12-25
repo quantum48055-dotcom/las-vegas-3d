@@ -60,7 +60,7 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 ## Night and street detail (loops 26 to 28)
 
 - Neon (`data/neon.json`, `geo/neon.py`, `web/neon.glsl`, `blender/neon_nodes.py`): roof-line and corner tubes, chasing bulbs, colour waves and washed walls on the resort towers; original colours and programmes.
-- Rooms (`web/facade.glsl` `lv_level`, `lv_frame`): window bars, brightness per room, curtains; the same pane by pane in GLSL, Cycles nodes and numpy.
+- Rooms (`web/facade.glsl` `lv_level`, `lv_frame`): window bars, brightness per room, curtains, lit shopfronts on the ground floor (`lv_shop`, loop 31); the same pane by pane in GLSL, Cycles nodes and numpy.
 - `geo/pavement.py`: kerbs and pavements along the measured streets; bay lines beside the real parked cars; ground grain near the camera.
 - Water show (`data/fountain.json`, `geo/fountain.py`, `web/fountain.js`, `blender/fountain.py`): 146 jets on the resort lake, original layout and choreography, a pure function of time.
 - Viewer: the control panel folds, seven labelled views.

@@ -16,14 +16,14 @@ from neon_ref import neon_ref  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 N = 512
 SEED, OCC, H = 0.3, 0.45, 150.0
-ST = (0.7, 0.35, 3.0)  # a styled facade: large panes in three parts, a third of the cells blank (loops 18, 27)
+ST = (0.7, 0.35, 3.0, 0.6)  # a styled facade: large panes in three parts, a third of the cells blank (loops 18, 27)
 CASES = [
     {"name": "facade", "shader": "facade", "org": [0.013, 0.017], "step": [0.2503, 0.2503],
-     "main": f"lvOut = vec4(lv_facade(q, {SEED}, {OCC}, vec3{ST}), 1.0);"},
+     "main": f"lvOut = vec4(lv_facade(q, {SEED}, {OCC}, vec4{ST}), 1.0);"},
     {"name": "facade_aa_far", "shader": "facade", "org": [0.013, 0.017], "step": [6.013, 7.017],
-     "main": f"lvOut = vec4(lv_facade_aa(q, {SEED}, {OCC}, vec3{ST}), 1.0);"},
+     "main": f"lvOut = vec4(lv_facade_aa(q, {SEED}, {OCC}, vec4{ST}), 1.0);"},
     {"name": "facade_aa_near", "shader": "facade", "org": [0.013, 0.017], "step": [0.0503, 0.0503],
-     "main": f"lvOut = vec4(lv_facade_aa(q, {SEED}, {OCC}, vec3{ST}), 1.0);"},
+     "main": f"lvOut = vec4(lv_facade_aa(q, {SEED}, {OCC}, vec4{ST}), 1.0);"},
     {"name": "led", "shader": "led", "org": [0.0, 0.0], "step": [1.0 / N, 1.0 / N],
      "main": "lvOut = vec4(lv_led(q.x, q.y, 1.7), 1.0);"},
 ] + [{"name": f"neon_{k}", "shader": "neon", "org": [0.0131, 0.0], "step": [0.0503, 1.0 / N], "main": f"lvOut = vec4(lv_neon(q, vec3(0.9, 0.4, 0.1), {k / 2:.1f}, 1.7), 1.0);"} for k in range(3)]

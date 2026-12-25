@@ -47,9 +47,20 @@ float lv_frame(vec2 p, vec3 w, float mull, vec2 f) {
   return keep;
 }
 
-// uvm: facade UV in shader metres (TEXCOORD_0); seed: byte / 255; st = (open, blank, mull). Returns (window, lit level, cool level).
-vec3 lv_facade(vec2 uvm, float seed, float occupancy, vec3 st) {
+uniform vec4 uShop;      // shop_occ, shop_level, shop_mull, unused
+
+// Shopfronts (loop 31): 1 where a street-level cell is a shop. st.w = share of the ground-floor cells that are shops.
+float lv_shop(vec2 cell, float seed, float share) {
+  vec2 q = fract((cell + seed * uHashSeed) * uHashKu);
+  return step(abs(cell.y), 0.5) * step(fract(q.x * 5.31 + q.y * 8.77) + 1e-4, share);
+}
+
+// uvm: facade UV in shader metres (TEXCOORD_0); seed: byte / 255; st = (open, blank, mull, shop share). Returns (window, lit level, cool level).
+vec3 lv_facade(vec2 uvm, float seed, float occupancy, vec4 st) {
   vec2 cellSize = vec2(uBayW, uFloorH), cell = floor(uvm / cellSize);
+  float shop = lv_shop(cell, seed, st.w);
+  st.xyz = mix(st.xyz, vec3(1.0, 0.0, uShop.z), shop);
+  occupancy = mix(occupancy, uShop.x * step(1e-5, occupancy), shop);
   vec2 local = fract(uvm / cellSize) * cellSize;
   vec3 w = lv_window(st.x);
   float halfGap = (uBayW - w.x) * 0.5;
@@ -58,7 +69,7 @@ vec3 lv_facade(vec2 uvm, float seed, float occupancy, vec3 st) {
   vec2 p = vec2((local.x - halfGap) / w.x, (local.y - w.z) / w.y);
   float h = lv_hash(cell, seed);
   float win = inU * inV * step(st.y, fract(h * 17.0)) * step(0.5, lv_frame(p, w, st.z, vec2(1e-5)));
-  float lit = win * step(h, occupancy) * lv_level(cell, seed, p.x);
+  float lit = win * step(h, occupancy) * lv_level(cell, seed, p.x) * mix(1.0, uShop.y, shop);
   float cool = lit * step(h, occupancy * uCoolShare);
   return vec3(win, lit, cool);
 }
@@ -78,8 +89,11 @@ vec2 lv_block(vec2 uvm, float seed, float occupancy, float k) {
   return vec2(mix(occupancy, step(h, occupancy), a), mix(occupancy * uCoolShare, step(h, occupancy * uCoolShare), a));
 }
 
-vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec3 st) {
+vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec4 st) {
   vec2 cellSize = vec2(uBayW, uFloorH);
+  float shop = lv_shop(floor(uvm / cellSize), seed, st.w), shine = mix(1.0, uShop.y, shop);
+  st.xyz = mix(st.xyz, vec3(1.0, 0.0, uShop.z), shop);
+  occupancy = mix(occupancy, uShop.x * step(1e-5, occupancy), shop);
   vec2 fw = max(fwidth(uvm), vec2(1e-4));
   vec2 local = fract(uvm / cellSize) * cellSize;
   vec3 w = lv_window(st.x);
@@ -88,7 +102,7 @@ vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec3 st) {
   float win = lv_box(local.x, halfGap, uBayW - halfGap, fw.x) * lv_box(local.y, w.z, w.z + w.y, fw.y) * step(st.y, fract(h * 17.0));
   vec2 p = vec2((local.x - halfGap) / w.x, (local.y - w.z) / w.y);
   win *= lv_frame(p, w, st.z, fw);
-  vec3 near = win * vec3(1.0, vec2(step(h, occupancy), step(h, occupancy * uCoolShare)) * lv_level(floor(uvm / cellSize), seed, p.x));
+  vec3 near = win * vec3(1.0, vec2(step(h, occupancy), step(h, occupancy * uCoolShare)) * lv_level(floor(uvm / cellSize), seed, p.x) * shine);
   float bars = (1.0 - step(0.5, st.z) * 2.0 * uRoom2.y * st.z / w.x) * (1.0 - step(1.5, st.z) * 2.0 * uRoom2.y / w.y);
   float share = (w.x / uBayW) * (w.y / uFloorH) * (1.0 - st.y) * bars;
   float level = (uRoom.x + 0.5 * uRoom.y) * (1.0 - uRoom.z * 2.0 * uRoom.w * (1.0 - uRoom2.x));  // average room
@@ -97,7 +111,7 @@ vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec3 st) {
   // average has, 1 / sqrt(n), so far towers sparkle as in a path tracer instead of turning into flat slabs. The mean stays exact.
   float foot = max(fw.x / uBayW, fw.y / uFloorH), lod = log2(max(foot / 0.6, 1.0)), k = floor(lod);
   vec2 lit = mix(lv_block(uvm, seed, occupancy, k), lv_block(uvm, seed, occupancy, k + 1.0), lod - k);
-  mean.yz = share * level * lit;
+  mean.yz = share * level * shine * lit;
   float f = smoothstep(0.4, 0.8, foot);
   return mix(near, mean, f);
 }
