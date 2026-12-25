@@ -1,6 +1,7 @@
 // Las Vegas 3D viewer: loads the tile manifest, streams tiles, exposes window.__metrics for eval.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -422,7 +423,7 @@ const streamState = newStreamState();
 const tileGroups = new Map();
 const everLoaded = new Set();
 let streamAcc = 0, streamClock = 0;
-const gltfLoader = new GLTFLoader();
+const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 function currentViews() {
   const dir = new THREE.Vector3();

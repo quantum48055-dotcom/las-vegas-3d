@@ -1,11 +1,11 @@
 {
-  "_note": "Loop 12 (#7): viewer tile streaming, read by web/stream.js (main.js and eval/stream_check.mjs). Distances in metres from the camera to the tile's world bbox (manifest tiles[].bbox). A tile loads when it is within near_m (any direction, so orbiting does not pop) or within load_m and inside the view frustum widened by margin_deg. Resident tiles that are no longer wanted unload once farther than unload_m (hysteresis against load_m), or least-recently-wanted first when more than max_resident evictable tiles are resident. Kinds in always_kinds (the far terrain ring) load at start and never unload. During the tour the camera lookahead_s ahead also counts as a view, so tiles load before they enter the frame. Loop 13 (#44): a tile whose load fails retries after retry_s, then 2x, 4x...; after retry_max failures it stays failed (settle stops waiting for it).",
+  "_note": "Loop 12 (#7): viewer tile streaming, read by web/stream.js (main.js and eval/stream_check.mjs). Distances in metres from the camera to the tile's world bbox (manifest tiles[].bbox). A tile loads when it is within near_m (any direction, so orbiting does not pop) or within load_m and inside the view frustum widened by margin_deg. Resident tiles that are no longer wanted unload once farther than unload_m (hysteresis against load_m), or least-recently-wanted first when more than max_resident evictable tiles are resident. Kinds in always_kinds (the far terrain ring) load at start and never unload. During the tour the camera lookahead_s ahead also counts as a view, so tiles load before they enter the frame. Loop 13 (#44): a tile whose load fails retries after retry_s, then 2x, 4x...; after retry_max failures it stays failed (settle stops waiting for it). Loop 15: 133 building tiles of ~70 KB each: 8 loads in flight, up to 160 tiles resident.",
   "near_m": 700,
   "load_m": 6000,
-  "unload_m": 7500,
+  "unload_m": 9000,
   "margin_deg": 8,
-  "max_resident": 24,
-  "max_inflight": 2,
+  "max_resident": 160,
+  "max_inflight": 8,
   "update_s": 0.25,
   "lookahead_s": 4,
   "always_kinds": [
