@@ -1,8 +1,8 @@
 {
-  "loop": 20,
-  "lock": "2026-12-25T14:29Z loop-20",
-  "last_kept": 75,
-  "best": 75,
+  "loop": 21,
+  "lock": null,
+  "last_kept": 77,
+  "best": 77,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -22,9 +22,10 @@
     "loop-16": "363e947",
     "loop-17": "712e1b8",
     "loop-18": "5aabc00",
-    "loop-19": "40f6578"
+    "loop-19": "40f6578",
+    "loop-20": "8611b42"
   },
-  "next_hint": "Trees from lidar, rooftop detail, sign rim",
-  "best_loop": 19,
+  "next_hint": "Daylight: shared sky, env light, sun shadows, warm ground, image match check",
+  "best_loop": 20,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
