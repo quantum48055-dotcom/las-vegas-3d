@@ -18,7 +18,8 @@
         140,
         -3102.4
       ],
-      "fov_deg": 50
+      "fov_deg": 50,
+      "label": "Day aerial"
     },
     {
       "id": "night_street",
@@ -33,7 +34,8 @@
         150,
         -3102.4
       ],
-      "fov_deg": 60
+      "fov_deg": 60,
+      "label": "Night street"
     },
     {
       "id": "night_high_aerial",
@@ -48,7 +50,8 @@
         0,
         -3252.4
       ],
-      "fov_deg": 45
+      "fov_deg": 45,
+      "label": "Night from above"
     },
     {
       "id": "west_skyline",
@@ -64,7 +67,8 @@
         1640.0,
         -16109.5
       ],
-      "fov_deg": 30
+      "fov_deg": 30,
+      "label": "Mountains"
     },
     {
       "id": "strip_south",
@@ -82,7 +86,9 @@
       ],
       "fov_deg": 40,
       "radius_m": 6000,
-      "check_landmarks": true
+      "check_landmarks": true,
+      "label": "Strip by day",
+      "ui": true
     },
     {
       "id": "strip_night",
@@ -100,7 +106,9 @@
       ],
       "fov_deg": 40,
       "radius_m": 2500,
-      "check_landmarks": true
+      "check_landmarks": true,
+      "label": "Strip at night",
+      "ui": true
     },
     {
       "id": "golden_strip",
@@ -117,7 +125,9 @@
       "fov_deg": 50,
       "preset": "golden",
       "role": "check",
-      "radius_m": 2200
+      "radius_m": 2200,
+      "label": "Golden hour",
+      "ui": true
     },
     {
       "id": "canopy_night",

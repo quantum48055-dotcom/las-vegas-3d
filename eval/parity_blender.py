@@ -18,7 +18,7 @@ from facade_ref import facade_ref  # noqa: E402
 
 W_M, H_M, PX_PER_M = 30.0, 35.0, 4  # 120 x 140 px
 SEED = 0.37
-ST = (0.7, 0.35)  # open, blank (loop 18)
+ST = (0.7, 0.35, 3.0)  # open, blank, mull (loops 18, 27)
 OCC = load_json("data/lighting.json")["presets"]["night"]["window_occupancy"]  # loop 10: from the night preset
 
 
@@ -37,7 +37,7 @@ def make_plane(scene, group):
     grp.node_tree = group
     grp.inputs["Seed"].default_value = SEED
     grp.inputs["Occupancy"].default_value = OCC
-    grp.inputs["Open"].default_value, grp.inputs["Blank"].default_value = ST
+    grp.inputs["Open"].default_value, grp.inputs["Blank"].default_value, grp.inputs["Mull"].default_value = ST
     comb = nt.nodes.new("ShaderNodeCombineXYZ")
     emit = nt.nodes.new("ShaderNodeEmission")
     out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -85,27 +85,24 @@ def main():
     ys = (np.arange(h) + 0.5) / PX_PER_M
     U, V = np.meshgrid(xs, ys)
     win, lit, cool = facade_ref(U, V, SEED, OCC, p, ST)
-    bw, bl, bc = px[..., 0] > 0.5, px[..., 1] > 0.5, px[..., 2] > 0.5
-    mism_w = float(np.mean(bw != (win > 0.5)))
-    mism_l = float(np.mean(bl != (lit > 0.5)))
-    mism_c = float(np.mean(bc != (cool > 0.5)))
+    mism_w, mism_l, mism_c = (float(np.mean(np.abs(px[..., k] - r) > 0.02)) for k, r in enumerate((win, lit, cool)))  # brightness too (loop 27)
     # Occupancy statistic on a large reference grid (400 x 400 cells, one sample per window centre, 8 seeds):
     # share of windows lit must track the preset occupancy, cool share must track occupancy * cool_share.
     cu, cv = np.meshgrid(np.arange(400), np.arange(400))
     uc, vc = (cu + 0.5) * p["bay_w_m"], cv * p["floor_h_m"] + p["sill_m"] + p["window_h_m"] / 2
     shares = [facade_ref(uc, vc, s, OCC, p) for s in np.linspace(0.05, 0.95, 8)]
-    lit_share = float(np.mean([sh[1].mean() for sh in shares]))
-    cool_share = float(np.mean([sh[2].mean() for sh in shares]))
+    lit_share = float(np.mean([(sh[1] > 0).mean() for sh in shares]))
+    cool_share = float(np.mean([(sh[2] > 0).mean() for sh in shares]))
     # Neighbour independence (loop 10): the 1-D hash lit windows in diagonal stripes. |corr| of the lit mask
     # with itself shifted by small offsets must stay near 0.
-    L = shares[0][1]
+    L = (shares[0][1] > 0).astype(float)
     corr = max(abs(float(np.corrcoef(L[:-4, :-4].ravel(), np.roll(np.roll(L, -dy, 0), -dx, 1)[:-4, :-4].ravel())[0, 1]))
                for dx, dy in ((1, 0), (0, 1), (1, 1), (1, -1), (2, 1), (1, 2), (3, 1), (1, 3)))
     occ_ok = corr <= 0.05 and abs(lit_share - OCC) <= 0.05 and abs(cool_share - OCC * p["cool_share"]) <= 0.05
     res = {"pixels": int(w * h), "window_mismatch": round(mism_w, 4), "lit_mismatch": round(mism_l, 4),
            "cool_mismatch": round(mism_c, 4), "occupancy": OCC, "lit_share_ref": round(lit_share, 4),
            "cool_share_ref": round(cool_share, 4), "occupancy_ok": occ_ok, "neighbour_corr_max": round(corr, 4),
-           "window_frac": round(float(bw.mean()), 3), "lit_frac": round(float(bl.mean()), 3),
+           "window_frac": round(float((win > 0).mean()), 3), "lit_frac": round(float((lit > 0).mean()), 3),
            "pass": mism_w <= 0.02 and mism_l <= 0.02 and mism_c <= 0.01 and occ_ok}
     print("PARITY_JSON " + json.dumps(res))
 

@@ -32,7 +32,7 @@ def build_facade_group(params=None):
         bpy.data.node_groups.remove(bpy.data.node_groups[GROUP])
     g = bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
     for name, typ in (("U", "NodeSocketFloat"), ("V", "NodeSocketFloat"), ("Seed", "NodeSocketFloat"),
-                      ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat")):
+                      ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat"), ("Mull", "NodeSocketFloat")):
         g.interface.new_socket(name, in_out="INPUT", socket_type=typ)
     for name in ("Window", "Lit", "Cool"):
         g.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketFloat")
@@ -74,7 +74,24 @@ def build_facade_group(params=None):
     keep = _math(nodes, "GREATER_THAN", _math(nodes, "FRACT", _math(nodes, "MULTIPLY", h, links=links, val_b=17.0), links=links),
                  _math(nodes, "SUBTRACT", gi.outputs["Blank"], links=links, val_b=1e-6), links=links)
     win = _math(nodes, "MULTIPLY", rect, keep, links=links)
-    lit = _math(nodes, "MULTIPLY", win, _math(nodes, "LESS_THAN", h, O, links=links), links=links)
+    # Window bars and rooms (loop 27): the mirror of lv_frame and lv_level in web/facade.glsl.
+    M = gi.outputs["Mull"]
+    x = _math(nodes, "DIVIDE", _math(nodes, "SUBTRACT", lu, half_gap, links=links), ww, links=links)
+    y = _math(nodes, "DIVIDE", _math(nodes, "SUBTRACT", lv, sill, links=links), wh, links=links)
+    q = _math(nodes, "MULTIPLY", x, M, links=links)
+    dq = _math(nodes, "ABSOLUTE", _math(nodes, "SUBTRACT", q, _math(nodes, "FLOOR", _math(nodes, "ADD", q, links=links, val_b=0.5), links=links), links=links), links=links)
+    # |dq| * width / mull > frame, written without the division so that mull = 0 stays defined
+    free_v = _math(nodes, "GREATER_THAN", _math(nodes, "MULTIPLY", dq, ww, links=links), _math(nodes, "MULTIPLY", M, links=links, val_b=p["frame_m"]), links=links)
+    bars_v = _math(nodes, "MAXIMUM", free_v, _math(nodes, "LESS_THAN", M, links=links, val_b=0.5), links=links)
+    dy = _math(nodes, "MULTIPLY", _math(nodes, "ABSOLUTE", _math(nodes, "SUBTRACT", y, links=links, val_b=p["transom"]), links=links), wh, links=links)
+    bars_h = _math(nodes, "MAXIMUM", _math(nodes, "GREATER_THAN", dy, links=links, val_b=p["frame_m"]), _math(nodes, "LESS_THAN", M, links=links, val_b=1.5), links=links)
+    win = _math(nodes, "MULTIPLY", win, _math(nodes, "MULTIPLY", bars_v, bars_h, links=links), links=links)
+    room = lambda ka, kb: _math(nodes, "FRACT", _math(nodes, "ADD", _math(nodes, "MULTIPLY", a, links=links, val_b=ka), _math(nodes, "MULTIPLY", b, links=links, val_b=kb), links=links), links=links)  # noqa: E731
+    side = _math(nodes, "GREATER_THAN", _math(nodes, "ABSOLUTE", _math(nodes, "SUBTRACT", x, links=links, val_b=0.5), links=links), links=links, val_b=0.5 - p["curtain_part"])
+    drawn = _math(nodes, "MULTIPLY", side, _math(nodes, "LESS_THAN", room(3.73, 9.13), links=links, val_b=p["curtain_share"]), links=links)
+    level = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY_ADD", room(7.31, 5.17), links=links, val_b=p["level_span"], val_c=p["level_min"]),
+                  _math(nodes, "MULTIPLY_ADD", drawn, links=links, val_b=p["curtain_dim"] - 1.0, val_c=1.0), links=links)
+    lit = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY", win, level, links=links), _math(nodes, "LESS_THAN", h, O, links=links), links=links)
     links.new(win, go.inputs["Window"])
     links.new(lit, go.inputs["Lit"])
     cool_thr = _math(nodes, "MULTIPLY", O, links=links, val_b=p["cool_share"])
@@ -168,6 +185,9 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
         links.new(_math(nodes, "MULTIPLY_ADD", par.outputs[0], links=links, val_b=2.0, val_c=-1.0), grp.inputs["Open"])
         links.new(par.outputs[1], grp.inputs["Blank"])
         links.new(_math(nodes, "MULTIPLY", par.outputs[2], links=links, val_b=2.0 * occupancy), grp.inputs["Occupancy"])
+        mull = nodes.new("ShaderNodeSeparateColor")  # mull / 8
+        links.new(_ramp(nt, idx, [(s["mull"] / 8.0, 0, 0) for s in st]), mull.inputs[0])
+        links.new(_math(nodes, "MULTIPLY", mull.outputs[0], links=links, val_b=8.0), grp.inputs["Mull"])
         pane = _math(nodes, "MULTIPLY", grp.outputs["Window"], is_wall, links=links)
         links.new(_mix(nt, pane, wall, glass), bsdf.inputs["Base Color"])
         if wash > 0.0:  # coloured light on the walls, strongest at the base (loop 26)

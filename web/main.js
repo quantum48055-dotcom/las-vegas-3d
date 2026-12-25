@@ -11,7 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { blendPresets, blendLight, todSegment, tourView, flightView, presetT } from './tod.js';
 import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows, updateShadows } from './sky.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
-import { FACADE_UNIFORMS, LED_UNIFORMS, neonUniforms } from './shader_params.js';
+import { FACADE_UNIFORMS, LED_UNIFORMS, neonUniforms, roomUniforms } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
 import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
 import { patchZones, setZones } from './zones.js';
@@ -109,7 +109,9 @@ function applyFacade(o) {
     Object.assign(sh.uniforms, facadeUniforms);
     sh.uniforms.uStWall = { value: fp.styles.map((s) => new THREE.Vector3(...s.wall)) };
     sh.uniforms.uStGlass = { value: fp.styles.map((s) => new THREE.Vector3(...s.glass)) };
-    sh.uniforms.uStPar = { value: fp.styles.map((s) => new THREE.Vector3(s.open, s.blank, s.occ)) };
+    sh.uniforms.uStPar = { value: fp.styles.map((s) => new THREE.Vector4(s.open, s.blank, s.mull, s.occ)) };
+    sh.uniforms.uRoom = { value: new THREE.Vector4(...roomUniforms(fp).uRoom) };
+    sh.uniforms.uRoom2 = { value: new THREE.Vector3(...roomUniforms(fp).uRoom2) };
     sh.uniforms.uWashCol = { value: manifest.neon.washes.map((w) => new THREE.Vector3(...w)) };
     sh.uniforms.uWashH = { value: manifest.neon.wash_height_m };
     sh.uniforms.uGlass = { value: new THREE.Vector3(fp.wall_rough, fp.glass_rough, fp.glass_metal) };
@@ -118,12 +120,12 @@ function applyFacade(o) {
     sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\n' +
       sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = vec3(floor((1.055 * pow(lvFacadeCol.x, 1.0 / 2.4) - 0.055) * 255.0 + 0.5) / 255.0, lvFacadeCol.yz);\nvLvWash = lvFacadeCol.w;');
     sh.fragmentShader = `varying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\nuniform vec3 uWashCol[${manifest.neon.washes.length}];\nuniform float uWash;\nuniform float uWashH;\nuniform float uWinOcc;\nuniform float uWinEmission;\n` +
-      `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec3 uStPar[${n}];\nuniform vec3 uGlass;\n` +
+      `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec4 uStPar[${n}];\nuniform vec3 uGlass;\n` +
       facadeGLSL + '\n' + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (styled
-          ? 'int lvS = int(vLvSeed.z * 255.0 + 0.5);\nvec3 lvP = uStPar[lvS];\nfloat lvWall = step(0.001, vLvSeed.y);\n' +
-            'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.z, lvP.xy);\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x);'
-          : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec2(0.0));'))
+          ? 'int lvS = int(vLvSeed.z * 255.0 + 0.5);\nvec4 lvP = uStPar[lvS];\nfloat lvWall = step(0.001, vLvSeed.y);\n' +
+            'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.w, lvP.xyz);\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x);'
+          : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec3(0.0));'))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (styled ? '\nroughnessFactor = mix(uGlass.x, uGlass.y, lvF.x);' : ''))
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + (styled ? '\nmetalnessFactor = uGlass.z * lvF.x;' : ''))
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' +  // lower walls see less sky: the street and the blocks across hide it (loop 25; Cycles traces it)
@@ -384,11 +386,18 @@ function buildUI() {
   const slider = document.getElementById('tod');
   slider.addEventListener('input', () => applyTime(parseFloat(slider.value)));
   document.getElementById('tour').addEventListener('click', () => (tourOn ? stopTour() : startTour()));
+  const fold = document.getElementById('fold');
+  fold.addEventListener('click', () => {
+    const shut = document.getElementById('ui').classList.toggle('folded');
+    fold.textContent = shut ? 'Show controls' : 'Hide';
+    fold.setAttribute('aria-expanded', String(!shut));
+  });
   document.getElementById('tourpos').addEventListener('input', (e) => { flight = null; exitPano(); controls.enabled = !tourOn; tourAt(parseFloat(e.target.value)); });
   const box = document.getElementById('cams');
-  for (const c of manifest.cameras.cameras.filter((k) => k.role !== 'check')) {
+  const views = manifest.cameras.cameras.filter((k) => k.role !== 'check').concat(manifest.cameras.cameras.filter((k) => k.ui));
+  for (const c of views) {
     const b = document.createElement('button');
-    b.textContent = c.id.replace(/_/g, ' ');
+    b.textContent = c.label;
     b.addEventListener('click', () => { stopTour(); exitPano(); flyView({ pos: c.pos, target: c.target, fov_deg: c.fov_deg }, c.preset); });
     box.appendChild(b);
   }
@@ -396,8 +405,7 @@ function buildUI() {
     if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
     if (e.key === 't') (tourOn ? stopTour() : startTour());
     const k = parseInt(e.key, 10);
-    const cams = manifest.cameras.cameras.filter((c) => c.role !== 'check');
-    if (k >= 1 && k <= cams.length) document.getElementById('cams').children[k - 1].click();
+    if (k >= 1 && k <= views.length) document.getElementById('cams').children[k - 1].click();
   });
   applyTime(tod.start);
 }

@@ -71,6 +71,12 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   await page.waitForFunction(() => !window.__lv.flying());
   await page.evaluate(() => window.__stream.settle());
   await page.screenshot({ path: path.join(OUT, 'ui_desktop.png') });
+  // The panel folds away and comes back.
+  await page.click('#fold');
+  const folded = await page.evaluate(() => document.getElementById('tod').offsetParent === null);
+  await page.screenshot({ path: path.join(OUT, 'ui_folded.png') });
+  await page.click('#fold');
+  checks.panel_folds = folded && await page.evaluate(() => document.getElementById('tod').offsetParent !== null);
   // Crossfade: half faded lies between the far city and the detailed tiles, and differs from both.
   const shot = async (v) => { await page.evaluate((x) => { window.__lv.renderer.setAnimationLoop(null); window.__lv.setFade(x); }, v);
     return page.evaluate(() => { window.__lv.draw(); const c = window.__lv.renderer.domElement, k = document.createElement('canvas'); k.width = 240; k.height = 135; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 240, 135); return [...g.getImageData(0, 0, 240, 135).data]; }); };

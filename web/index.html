@@ -19,6 +19,9 @@
         border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 9px; }
   #ui .line { display: grid; grid-template-columns: 92px 1fr 88px; align-items: center; gap: 10px; }
   #ui .line span { color: var(--dim); text-align: right; }
+  #fold { position: absolute; right: 10px; top: -36px; padding: 4px 11px; background: var(--glass); }
+  #ui.folded { background: none; border-color: transparent; backdrop-filter: none; height: 0; padding-block: 0; }
+  #ui.folded > :not(#fold) { display: none; }
   #cams, #places { display: flex; gap: 6px; flex-wrap: wrap; }
   #ui h2 { margin: 2px 0 -4px; font-size: 11px; font-weight: 600; color: var(--dim); }
   #ui .hint { color: var(--dim); font-size: 11px; }
@@ -55,13 +58,14 @@
 <body>
 <div id="hud"></div>
 <div id="ui">
+  <button id="fold" aria-expanded="true" title="Hide the panel">Hide</button>
   <div class="line"><label for="tod">Time of day</label><input id="tod" type="range" min="0" max="1" step="0.001" value="0"><span id="todLabel"></span></div>
   <div class="line"><button id="tour" aria-pressed="false">Play tour</button><input id="tourpos" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Tour position"><span>Night flyover</span></div>
   <h2>Views</h2>
   <div id="cams"></div>
   <h2>Places</h2>
   <div id="places"></div>
-  <div class="hint">Drag to orbit, scroll to zoom, T for the tour, 1 to 3 for views, Esc to close</div>
+  <div class="hint">Drag to orbit, scroll to zoom, T for the tour, 1 to 6 for views, Esc to close</div>
 </div>
 <div id="spots"></div>
 <div id="card" hidden>

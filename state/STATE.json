@@ -1,8 +1,8 @@
 {
-  "loop": 27,
-  "lock": "2026-12-25T19:51Z loop-27",
-  "last_kept": 89,
-  "best": 89,
+  "loop": 26,
+  "lock": "2026-12-25T19:39Z loop-26",
+  "last_kept": 88,
+  "best": 88,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -28,10 +28,9 @@
     "loop-22": "4e8437f",
     "loop-23": "999b378",
     "loop-24": "8a989d9",
-    "loop-25": "133a44b",
-    "loop-26": "3ed0c2c"
+    "loop-25": "133a44b"
   },
-  "next_hint": "Framed windows with rooms, folding panel",
-  "best_loop": 26,
+  "next_hint": "Neon on towers, panel collapse, panes with frames",
+  "best_loop": 25,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

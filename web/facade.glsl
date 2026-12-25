@@ -28,17 +28,37 @@ vec3 lv_window(float open) {
   return vec3(uWinW + (uOpenW * uBayW - uWinW) * open, uWinH + (uOpenH * uFloorH - uWinH) * open, uSill + (uOpenSill * uFloorH - uSill) * open);
 }
 
-// uvm: facade UV in shader metres (TEXCOORD_0); seed: COLOR_0.r; st = (open, blank). Returns (window, lit, cool).
-vec3 lv_facade(vec2 uvm, float seed, float occupancy, vec2 st) {
-  vec2 cellSize = vec2(uBayW, uFloorH);
+uniform vec4 uRoom;      // level_min, level_span, curtain_share, curtain_part
+uniform vec3 uRoom2;     // curtain_dim, frame_m, transom
+
+// Brightness of the room behind pane coordinate x (0..1) of a cell (loop 27): steady numbers linear in the cell, equal in every renderer.
+float lv_level(vec2 cell, float seed, float x) {
+  vec2 q = fract((cell + seed * uHashSeed) * uHashKu);
+  float r1 = fract(q.x * 7.31 + q.y * 5.17), r2 = fract(q.x * 3.73 + q.y * 9.13);
+  float drawn = step(r2, uRoom.z) * step(0.5 - uRoom.w, abs(x - 0.5));
+  return (uRoom.x + uRoom.y * r1) * mix(1.0, uRoom2.x, drawn);
+}
+
+// Share of a point not covered by window bars; f = filter width in metres (tiny = hard edge).
+float lv_frame(vec2 p, vec3 w, float mull, vec2 f) {
+  float q = p.x * mull, keep = 1.0;
+  if (mull >= 0.5) keep *= clamp((abs(q - floor(q + 0.5)) * w.x / mull - uRoom2.y) / f.x + 0.5, 0.0, 1.0);
+  if (mull >= 1.5) keep *= clamp((abs(p.y - uRoom2.z) * w.y - uRoom2.y) / f.y + 0.5, 0.0, 1.0);
+  return keep;
+}
+
+// uvm: facade UV in shader metres (TEXCOORD_0); seed: byte / 255; st = (open, blank, mull). Returns (window, lit level, cool level).
+vec3 lv_facade(vec2 uvm, float seed, float occupancy, vec3 st) {
+  vec2 cellSize = vec2(uBayW, uFloorH), cell = floor(uvm / cellSize);
   vec2 local = fract(uvm / cellSize) * cellSize;
   vec3 w = lv_window(st.x);
   float halfGap = (uBayW - w.x) * 0.5;
   float inU = step(halfGap, local.x) * step(local.x, uBayW - halfGap);
   float inV = step(w.z, local.y) * step(local.y, w.z + w.y);
-  float h = lv_hash(floor(uvm / cellSize), seed);
-  float win = inU * inV * step(st.y, fract(h * 17.0));
-  float lit = win * step(h, occupancy);
+  vec2 p = vec2((local.x - halfGap) / w.x, (local.y - w.z) / w.y);
+  float h = lv_hash(cell, seed);
+  float win = inU * inV * step(st.y, fract(h * 17.0)) * step(0.5, lv_frame(p, w, st.z, vec2(1e-5)));
+  float lit = win * step(h, occupancy) * lv_level(cell, seed, p.x);
   float cool = lit * step(h, occupancy * uCoolShare);
   return vec3(win, lit, cool);
 }
@@ -58,7 +78,7 @@ vec2 lv_block(vec2 uvm, float seed, float occupancy, float k) {
   return vec2(mix(occupancy, step(h, occupancy), a), mix(occupancy * uCoolShare, step(h, occupancy * uCoolShare), a));
 }
 
-vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec2 st) {
+vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec3 st) {
   vec2 cellSize = vec2(uBayW, uFloorH);
   vec2 fw = max(fwidth(uvm), vec2(1e-4));
   vec2 local = fract(uvm / cellSize) * cellSize;
@@ -66,14 +86,18 @@ vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec2 st) {
   float halfGap = (uBayW - w.x) * 0.5;
   float h = lv_hash(floor(uvm / cellSize), seed);
   float win = lv_box(local.x, halfGap, uBayW - halfGap, fw.x) * lv_box(local.y, w.z, w.z + w.y, fw.y) * step(st.y, fract(h * 17.0));
-  vec3 near = win * vec3(1.0, step(h, occupancy), step(h, occupancy * uCoolShare));
-  float share = (w.x / uBayW) * (w.y / uFloorH) * (1.0 - st.y);
+  vec2 p = vec2((local.x - halfGap) / w.x, (local.y - w.z) / w.y);
+  win *= lv_frame(p, w, st.z, fw);
+  vec3 near = win * vec3(1.0, vec2(step(h, occupancy), step(h, occupancy * uCoolShare)) * lv_level(floor(uvm / cellSize), seed, p.x));
+  float bars = (1.0 - step(0.5, st.z) * 2.0 * uRoom2.y * st.z / w.x) * (1.0 - step(1.5, st.z) * 2.0 * uRoom2.y / w.y);
+  float share = (w.x / uBayW) * (w.y / uFloorH) * (1.0 - st.y) * bars;
+  float level = (uRoom.x + 0.5 * uRoom.y) * (1.0 - uRoom.z * 2.0 * uRoom.w * (1.0 - uRoom2.x));  // average room
   vec3 mean = vec3(share, share * occupancy, share * occupancy * uCoolShare);
   // Windows under a pixel (loop 22): blocks of 2^k cells stand in for them. A block that averages n windows keeps the spread such an
   // average has, 1 / sqrt(n), so far towers sparkle as in a path tracer instead of turning into flat slabs. The mean stays exact.
   float foot = max(fw.x / uBayW, fw.y / uFloorH), lod = log2(max(foot / 0.6, 1.0)), k = floor(lod);
   vec2 lit = mix(lv_block(uvm, seed, occupancy, k), lv_block(uvm, seed, occupancy, k + 1.0), lod - k);
-  mean.yz = share * vec2(lit.x, lit.y);
+  mean.yz = share * level * lit;
   float f = smoothstep(0.4, 0.8, foot);
   return mix(near, mean, f);
 }

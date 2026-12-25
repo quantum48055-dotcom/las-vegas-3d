@@ -180,7 +180,7 @@
     "threshold": 1.5,
     "radius": 0.0,
     "blender_size": 0.6,
-    "viewer_scale": 0.25
+    "viewer_scale": 0.17
   },
   "shadows": {
     "_note": "Viewer sun shadows (loop 21, web/sky.js): one map over a square of half width clamp(camera height x height_factor, min_half_m, max_half_m) where the camera looks; none when the key light is under min_light.",

@@ -1,5 +1,6 @@
 """Reference (numpy) implementation of the facade window function, used by the parity tests.
-Returns (window, lit, cool): cool marks the lit windows whose hash h < occupancy * cool_share. st = (open, blank) of a style."""
+Returns (window, lit, cool): lit is the room's brightness (0 = dark); cool = lit where the hash h < occupancy * cool_share.
+st = (open, blank, mull) of a style."""
 import numpy as np
 
 
@@ -18,6 +19,16 @@ def window_hash(cu, cv, seed, p):
     return x - np.floor(x)
 
 
+def room(cu, cv, seed, p):
+    """Two steady 0..1 numbers per cell (loop 27) for brightness and curtains; linear in the cell, so float32 agrees everywhere."""
+    f = np.float32
+    a = (cu.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    b = (cv.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    a, b = a - np.floor(a), b - np.floor(b)
+    r1, r2 = a * f(7.31) + b * f(5.17), a * f(3.73) + b * f(9.13)
+    return r1 - np.floor(r1), r2 - np.floor(r2)
+
+
 def window_rect(p, open_):
     """(width, height, sill) of the window for a style's open value."""
     return (p["window_w_m"] + (p["open_w"] * p["bay_w_m"] - p["window_w_m"]) * open_,
@@ -25,7 +36,7 @@ def window_rect(p, open_):
             p["sill_m"] + (p["open_sill"] * p["floor_h_m"] - p["sill_m"]) * open_)
 
 
-def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0)):
+def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0)):
     bay, flo = p["bay_w_m"], p["floor_h_m"]
     lu = np.mod(u / bay, 1.0) * bay
     lv = np.mod(v / flo, 1.0) * flo
@@ -34,6 +45,15 @@ def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0)):
     h = window_hash(np.floor(u / bay), np.floor(v / flo), seed, p)
     h17 = h * np.float32(17.0)
     win = ((lu > half_gap) & (lu < bay - half_gap) & (lv > sill) & (lv < sill + hgt) & (h17 - np.floor(h17) >= st[1])).astype(np.float32)
-    lit = win * (h < occupancy)
+    x, y = (lu - half_gap) / w, (lv - sill) / hgt  # inside the pane
+    if st[2] >= 1:
+        q = x * st[2]
+        win = win * (np.abs(q - np.floor(q + 0.5)) * w / st[2] > p["frame_m"])
+    if st[2] >= 2:
+        win = win * (np.abs(y - p["transom"]) * hgt > p["frame_m"])
+    r1, r2 = room(np.floor(u / bay), np.floor(v / flo), seed, p)
+    level = p["level_min"] + p["level_span"] * r1
+    level = np.where((r2 < p["curtain_share"]) & (np.abs(x - 0.5) > 0.5 - p["curtain_part"]), level * p["curtain_dim"], level)
+    lit = win * (h < occupancy) * level
     cool = lit * (h < occupancy * p["cool_share"])
     return win, lit, cool
