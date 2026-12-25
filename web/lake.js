@@ -35,9 +35,9 @@ void main() {
 }`,
 };
 
-export function newLake(cfg, scene, hidden) {
+export function newLake(cfg, scene, hidden, widthPx) {
   const shape = new THREE.Shape(cfg.lake.map(([e, n]) => new THREE.Vector2(e, n)));
-  const m = new Reflector(new THREE.ShapeGeometry(shape), { textureWidth: 1024, textureHeight: 576, color: new THREE.Color(...cfg.water), shader, multisample: 0 });
+  const m = new Reflector(new THREE.ShapeGeometry(shape), { textureWidth: widthPx, textureHeight: Math.round(widthPx * 0.5625), color: new THREE.Color(...cfg.water), shader, multisample: 0 });
   m.rotation.x = -Math.PI / 2;  // shape x, y = east, north
   m.position.y = cfg.lake_y;
   m.name = 'lake';

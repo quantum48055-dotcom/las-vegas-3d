@@ -183,8 +183,7 @@
     "viewer_scale": 0.17
   },
   "shadows": {
-    "_note": "Viewer sun shadows (loop 21, web/sky.js): one map over a square of half width clamp(camera height x height_factor, min_half_m, max_half_m) where the camera looks; none when the key light is under min_light.",
-    "map_px": 4096,
+    "_note": "Viewer sun shadows (loop 21, web/sky.js): one map over a square of half width clamp(camera height x height_factor, min_half_m, max_half_m) where the camera looks (map size per device tier: data/quality.json shadow_px); none when the key light is under min_light.",
     "min_half_m": 350,
     "max_half_m": 2600,
     "height_factor": 4.0,

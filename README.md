@@ -55,6 +55,10 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 `web/stream.js` loads tiles for the tour's next 6 seconds; `web/quality.js` lowers the drawing resolution when frames take over 24 ms and raises it again when there is room (`data/quality.json`, checked by `eval/quality_check.mjs`).
 
+## Phones (loop 37)
+
+A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.
+
 ## Web packing (loop 35)
 
 Tiles ship deflated (`<id>.glb.z`, `<id>.props.z`, `geo/pack.py`); the viewer inflates them with the browser's DecompressionStream, so any static host works without settings. Whole city about 23 MB, start view under 7 MB.

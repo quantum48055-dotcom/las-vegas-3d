@@ -2,6 +2,18 @@
 // The drawing resolution follows the measured frame time: slow frames lower it, fast frames raise it again up to the screen's own.
 // A level that proved too slow right after a rise becomes the ceiling, so the picture does not pump up and down.
 
+// Which tier a device gets (loop 37): ?tier=phone or ?tier=desktop decides; else a touch screen with a short side under phone_max_px is a phone.
+export function tierOf(params, device) {
+  if (params.tiers[device.asked]) return device.asked;
+  return device.coarse && device.short_px <= params.phone_max_px ? 'phone' : 'desktop';
+}
+
+// The manifest as a tier sees it: its streaming distances and its prop distances (phones draw less, nearer).
+export function tierManifest(m, tier) {
+  return { ...m, streaming: { ...m.streaming, ...tier.streaming },
+    props: m.props.map((t) => ({ ...t, max_m: t.max_m * tier.props_scale, near_m: t.near_m * tier.props_scale, still: !tier.props_shadows })) };
+}
+
 export function newQuality(base, params) {
   return { params, ratio: base, base, ceiling: base, ms: [], since: 0, rose: false, locked: false, changes: 0 };
 }

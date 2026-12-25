@@ -18,7 +18,7 @@ import { patchZones, setZones } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
 import { newLake, updateLake } from './lake.js';
-import { newQuality, stepQuality, lockQuality } from './quality.js';
+import { tierOf, tierManifest, newQuality, stepQuality, lockQuality } from './quality.js';
 import { aheadViews, newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
@@ -428,6 +428,7 @@ function buildUI() {
     fold.textContent = shut ? 'Show controls' : 'Hide';
     fold.setAttribute('aria-expanded', String(!shut));
   });
+  if (metrics.tier === 'phone') fold.click();  // the city first, the panel on demand
   document.getElementById('tourpos').addEventListener('input', (e) => { flight = null; exitPano(); controls.enabled = !tourOn; tourAt(parseFloat(e.target.value)); });
   const box = document.getElementById('cams');
   const views = manifest.cameras.cameras.filter((k) => k.role !== 'check').concat(manifest.cameras.cameras.filter((k) => k.ui));
@@ -754,7 +755,13 @@ async function settleTiles() {
 async function main() {
   cfg = await (await fetch('config.json')).json();
   manifest = await (await fetch(cfg.manifest)).json();
-  quality = newQuality(Math.min(window.devicePixelRatio, manifest.quality.max_ratio), manifest.quality);
+  metrics.tier = tierOf(manifest.quality, { asked: new URLSearchParams(window.location.search).get('tier'),
+    coarse: window.matchMedia('(pointer: coarse)').matches, short_px: Math.min(window.screen.width, window.screen.height) });
+  const tier = manifest.quality.tiers[metrics.tier];
+  manifest = tierManifest(manifest, tier);
+  quality = newQuality(Math.min(window.devicePixelRatio, tier.max_ratio), manifest.quality);
+  composer.renderTarget1.samples = composer.renderTarget2.samples = tier.samples;
+  applyRatio();
   facadeGLSL = await (await fetch('facade.glsl')).text();
   neonGLSL = await (await fetch('neon.glsl')).text();
   ledGLSL = await (await fetch('led.glsl')).text();
@@ -765,11 +772,11 @@ async function main() {
   bloomPass.radius = manifest.lighting.bloom.radius;
   facadeUniforms.uWinWarm.value.setRGB(...manifest.facade.window_warm);
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
-  shadows = setupShadows(renderer, sun, Math.min(manifest.lighting.shadows.map_px, renderer.capabilities.maxTextureSize));
+  shadows = setupShadows(renderer, sun, Math.min(tier.shadow_px, renderer.capabilities.maxTextureSize));
   initLod();
   props = newProps(manifest.props, scene);
   fountain = newFountain(manifest.fountain, scene);
-  lake = newLake(manifest.fountain, scene, mirrorHides);
+  lake = newLake(manifest.fountain, scene, mirrorHides, tier.mirror_px);
   buildUI();
   buildHotspots();
   setCamera(cfg.start_camera);

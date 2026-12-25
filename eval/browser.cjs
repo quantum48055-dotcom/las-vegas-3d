@@ -33,8 +33,8 @@ async function openBrowser(exe, viewport = { width: 640, height: 360 }) {
   const browser = await chromium.launch({ executablePath: exe,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [];
-  const newPage = async () => {
-    const page = await browser.newPage({ viewport });
+  const newPage = async (options = { viewport }) => {
+    const page = await browser.newPage(options);
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (route) => {

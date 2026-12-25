@@ -1,18 +1,16 @@
-# PENALTIES — Loop 36 evaluation
+# PENALTIES — Loop 32 evaluation
 
-Loop 36: 92.75 (geo 24, day 13.25, night 18.5, web 22.5, code 14.5), KEEP
+Loop 32: 92 (geo 24, day 13, night 18.5, web 22, code 14.5), KEEP
 
 | # | item | pts | effort |
 |---|---|---|---|
-| 1 | No 360 panos | 2 | M |
-| 2 | Median height error 4.6 %; 88.94 % of road length on asphalt | 1 | M |
-| 3 | Pale flat roofs, smooth lots, bare sand plane in golden_strip | 1 | M |
-| 4 | No real-GPU frame time | 0.5 | M |
-| 5 | street_day: no crosswalk, lane marks or kerb edge, pale patch at the feet | 0.5 | S |
-| 6 | Red arterials of Cycles night_high_aerial nearly absent in the viewer | 0.5 | S |
-| 7 | Viewer vs Cycles: canopy_night, sign_night, night_street, strip_night far towers greyer | 0.5 | M |
-| 8 | street_day match 13.17 over the limit 12 | 0.25 | S |
-| 9 | Distant towers speckle | 0.25 | S |
-| 10 | Aliasing: arch edges in canopy_night, dotted white specks in golden_strip | 0.25 | S |
-| 11 | Fountain jets near-identical | 0.25 | S |
-| 12 | Flat shopfronts | 0.25 | M |
+| 1 | Lake near-black, no reflections; jets uniform white, no mist | 0.5 | S |
+| 2 | Shopfronts flat blank panes, no depth or colour variety | 0.25 | S |
+| 3 | No 360 panos | 2 | L |
+| 4 | No daytime street camera: walls, windows and trees at eye level unproven | 1 | M |
+| 5 | Pale flat roofs from mid distance; large smooth lots in golden_strip | 1 | M |
+| 6 | No real-GPU frame time; stress run 12 thrash events, 2.56 % pop; no test that the water show animates | 1 | M |
+| 7 | Median height error 4.6 %; 88.9 % of road length on asphalt | 1 | M |
+| 8 | canopy_night 9.38, sign_night 8.96: viewer greyer floor, stronger lamp glare | 0.5 | M |
+| 9 | No long light trails; neon weaker in the viewer at strip_night | 0.5 | M |
+| 10 | Distant towers uniform white speckle | 0.25 | M |

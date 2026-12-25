@@ -8,5 +8,3 @@ Student:
 - `web/stream.js aheadViews`: tiles load for four points of the coming 6 s of the tour instead of one; 14 loads in flight.
 - `web/quality.js` + `data/quality.json`: drawing resolution follows the averaged frame time; `eval/quality_check.mjs` runs it against modelled chips.
 - A hidden tab no longer makes the tour and the traffic jump.
-
-Measured: tour late tiles 0.41 %, stress 1.99 % and 7 quick reloads (before 2.52 % and 12) with a stricter line model; resolution control passes all six cases. The packing of loop 35 is back with it: start load 7.36 MB.
