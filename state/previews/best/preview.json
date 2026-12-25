@@ -4,38 +4,56 @@
     {
       "camera": "day_aerial",
       "objects": 462,
-      "render_s": 47.47,
+      "render_s": 54.32,
       "path": "state/previews/latest/day_aerial.png"
     },
     {
       "camera": "night_street",
       "objects": 471,
-      "render_s": 44.5,
+      "render_s": 50.59,
       "path": "state/previews/latest/night_street.png"
     },
     {
       "camera": "night_high_aerial",
       "objects": 464,
-      "render_s": 41.77,
+      "render_s": 67.88,
       "path": "state/previews/latest/night_high_aerial.png"
     },
     {
       "camera": "west_skyline",
       "objects": 471,
-      "render_s": 40.33,
+      "render_s": 58.19,
       "path": "state/previews/latest/west_skyline.png"
     },
     {
       "camera": "strip_south",
       "objects": 494,
-      "render_s": 14.83,
+      "render_s": 44.22,
       "path": "state/previews/latest/strip_south.png"
     },
     {
       "camera": "strip_night",
       "objects": 472,
-      "render_s": 16.4,
+      "render_s": 29.93,
       "path": "state/previews/latest/strip_night.png"
+    },
+    {
+      "camera": "golden_strip",
+      "objects": 462,
+      "render_s": 23.91,
+      "path": "state/previews/latest/golden_strip.png"
+    },
+    {
+      "camera": "canopy_night",
+      "objects": 446,
+      "render_s": 50.2,
+      "path": "state/previews/latest/canopy_night.png"
+    },
+    {
+      "camera": "sign_night",
+      "objects": 446,
+      "render_s": 19.24,
+      "path": "state/previews/latest/sign_night.png"
     }
   ]
 }
