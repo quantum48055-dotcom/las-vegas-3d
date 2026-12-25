@@ -16,7 +16,9 @@ vec3 lv_zones(vec3 p, vec3 n) {
     vec3 a = (viewMatrix * vec4(uZoneA[i].xyz, 1.0)).xyz, ab = (viewMatrix * vec4(uZoneB[i], 1.0)).xyz - a;
     vec3 v = a + ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0) - p;
     float d2 = dot(v, v), r2 = uZoneA[i].w * uZoneA[i].w;
-    sum += uZoneC[i] * r2 / max(d2, r2) * clamp(dot(n, v) / sqrt(max(d2, 1e-3)) * 0.8 + 0.2, 0.0, 1.0);
+    float near = min(1.0, r2 / max(d2, 1e-3));
+    if (dot(ab, ab) > 16.0 * r2) near = sqrt(near);  // a long source fades with the distance, a compact one with its square
+    sum += uZoneC[i] * near * clamp(dot(n, v) / sqrt(max(d2, 1e-3)) * 0.8 + 0.2, 0.0, 1.0);
   }
   return sum;
 }

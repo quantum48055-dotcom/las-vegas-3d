@@ -102,32 +102,75 @@ def lane_rows(tile):
     return [np.stack([a[:, 0], a[:, 1], mesh_y(a[:, 0], a[:, 1]), a[:, 2], a[:, 3], np.full(len(a), 0.2), a[:, 4]], 1)] if len(a) else []
 
 
-def roof_rows(blds, cfg):
-    """Air handlers on flat roofs, larger housings on towers: fixed random points inside the roof level, 3 m from its edge."""
-    out, rc = [], cfg["roof"]
-    for b in blds:
-        area = b["poly"].area
-        if b["type"] in ("residential", "structure") or area < rc["min_area_m2"] or b["h"] < 3.5:
+def roof_rows(cells, blds, cfg):
+    """Rooftop plant where the lidar saw it (loop 32): raised blobs of the roof relief in the surface codes, the largest per cell."""
+    from scipy import ndimage as ndi
+    from geo.ground import surface_cell
+    rc, out = cfg["roof"], []
+    keep = [b for b in blds if b["type"] not in ("residential", "structure") and b["h"] >= 3.5]
+    if not keep:
+        return out
+    tree = shapely.STRtree([b["poly"] for b in keep])
+    for q in cells:
+        i, j = (int(v) for v in q.split("_"))
+        code = surface_cell(i, j)
+        if code is None:
             continue
-        inner = b["poly"].buffer(-3.2)
-        if inner.is_empty:
-            continue
-        rng = np.random.default_rng(int(b["seed"] * 1e6) + int(area))
-        want = int(min(rc["max_units"], max(1, area / rc["area_per_unit_m2"])))
-        x0, y0, x1, y1 = inner.bounds
-        pts = rng.uniform([x0, y0], [x1, y1], (want * 5, 2))
-        pts = pts[shapely.contains_xy(inner, pts[:, 0], pts[:, 1])][:want]
-        if not len(pts):
-            continue
-        ring = np.asarray(b["poly"].minimum_rotated_rectangle.exterior.coords)
-        yaw = math.atan2(*(ring[1] - ring[0])[::-1])
-        r = rng.uniform(1.1, 2.3, len(pts)) * (1.25 if area > 3000 else 1.0)
-        h = rng.uniform(1.3, 2.4, len(pts))
-        if b["h"] > rc["tower_penthouse_h_m"]:
-            r[0], h[0] = min(6.0, 0.25 * math.sqrt(area)), 4.2
-        k = len(pts)
-        out.append(np.stack([pts[:, 0], pts[:, 1], np.full(k, b["z0"] + b["h"]), np.full(k, 5), np.full(k, yaw) + (rng.random(k) < 0.3) * math.pi / 2, h, r], 1))
+        rel = np.where(code >> 5 == 2, (code & 31).astype(np.float32) - 16, 0) / 6
+        lab, k = ndi.label(rel > rc["min_m"])
+        rows = []
+        for n, sl in enumerate(ndi.find_objects(lab), 1):
+            yy, xx = np.nonzero(lab[sl] == n)
+            if not rc["min_cells"] <= len(yy) <= rc["max_cells"]:
+                continue
+            c = np.cov(np.stack([xx, yy])) + np.eye(2) / 12
+            val, vec = np.linalg.eigh(c)
+            half = 1.732 * math.sqrt(val[1])
+            if half > 9:  # parapets and walls
+                continue
+            rows.append([i * 500 + xx.mean() + sl[1].start + 0.5, j * 500 + yy.mean() + sl[0].start + 0.5, float(rel[sl][lab[sl] == n].max()), math.atan2(vec[1, 1], vec[0, 1]), half, len(yy)])
+        rows = np.array(sorted(rows, key=lambda r: (-r[5] * r[2], r[0], r[1]))[:rc["per_cell"]]).reshape(-1, 6)
+        at = tree.query(shapely.points(rows[:, 0], rows[:, 1]), predicate="within") if len(rows) else np.zeros((2, 0), int)
+        top = {}
+        for r, b in at.T:
+            top[r] = max(top.get(r, -1e9), keep[b]["z0"] + keep[b]["h"])
+        if top:
+            r = np.array(sorted(top))
+            out.append(np.stack([rows[r, 0], rows[r, 1], [top[k] for k in r], np.full(len(r), 5), rows[r, 3], np.clip(rows[r, 2] * 1.15, 1.0, 3.6), np.clip(rows[r, 4], 0.9, 8)], 1))
     return out
+
+
+def people_rows(tile, cfg):
+    """Pedestrians standing on the pavements: dense along the Boulevard and under the canopy, sparse elsewhere."""
+    from geo.pavement import strips
+    c, s, (cx, cn) = cfg["people"], tile["size_m"] / 2, tile["center_en"]
+    q = strips()
+    m = q.mean(1)
+    q = q[(np.abs(m[:, 0] - cx) <= s) & (np.abs(m[:, 1] - cn) <= s)]
+    out = []
+    if len(q):
+        m = q.mean(1)
+        east = np.interp(m[:, 1], *np.array(c["boulevard_ne"], float).T)  # the Boulevard's course: north -> east
+        n = np.where(np.abs(m[:, 0] - east) < c["boulevard_half_m"], c["per_strip_busy"], c["per_strip"])
+        for k in range(int(math.ceil(n.max()))):
+            use = hash01(m[:, 0], m[:, 1], 20.0 + k) < n - k
+            u, v = hash01(m[:, 0], m[:, 1], 30.0 + k)[:, None], 0.15 + 0.7 * hash01(m[:, 0], m[:, 1], 40.0 + k)[:, None]
+            p = (q[:, 0] * (1 - u) + q[:, 1] * u) * (1 - v) + (q[:, 3] * (1 - u) + q[:, 2] * u) * v
+            out.append(p[use])
+    lm = next(x for x in load_json("data/landmarks.json")["landmarks"] if "vault" in x)
+    x0, y0, x1, y1 = lm["vault"]["axis_en"]
+    k = np.arange(c["canopy"], dtype=float)
+    u, v = (k * 0.6180339887) % 1, hash01(k, k * 3.0, 50.0) - 0.5
+    d = np.array([x1 - x0, y1 - y0])
+    p = np.array([x0, y0]) + d * u[:, None] + np.array([-d[1], d[0]]) / np.hypot(*d) * (v * (lm["vault"]["width_m"] - 5))[:, None]
+    under = len(out)
+    out.append(p[(np.abs(p[:, 0] - cx) <= s) & (np.abs(p[:, 1] - cn) <= s)])
+    kerb = [np.full(len(o), 0.0 if i == under else 0.15) for i, o in enumerate(out)]
+    p, kerb = np.concatenate(out), np.concatenate(kerb)
+    if not len(p):
+        return []
+    e, n = p.T
+    return [np.stack([e, n, mesh_y(e, n) + kerb, np.full(len(p), 11), hash01(e, n, 60.0) * 2 * math.pi, 1.55 + 0.4 * hash01(e, n, 61.0), np.full(len(p), 0.3)], 1)]
 
 
 def tile_props(tile, cells, blds, lamps):
@@ -135,11 +178,15 @@ def tile_props(tile, cells, blds, lamps):
     cfg = load_json("data/props.json")
     s = tile["size_m"]
     w, north = tile["center_en"][0] - s / 2, tile["center_en"][1] + s / 2
-    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(blds, cfg) + car_rows(cells, cfg) + stall_rows(cells, cfg) + lane_rows(tile)
+    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(cells, blds, cfg) + car_rows(cells, cfg) + stall_rows(cells, cfg) + lane_rows(tile)
     a = np.concatenate(rows) if rows else np.zeros((0, 7))
     a = a[(a[:, 0] >= w) & (a[:, 0] < w + s) & (a[:, 1] <= north) & (a[:, 1] > north - s)]
     for e, n, r in landmark_zones():  # nothing grows inside a landmark or through the canopy
         a = a[np.hypot(a[:, 0] - e, a[:, 1] - n) > abs(r)] if len(a) else a
+    people = people_rows(tile, cfg) if tile["kind"] == "hero" else []
+    if people:
+        p = people[0]
+        a = np.concatenate([a, p[(p[:, 0] >= w) & (p[:, 0] < w + s) & (p[:, 1] <= north) & (p[:, 1] > north - s)]])
     if len(a) and blds:  # no lamp or tree trunk inside a building
         tree = shapely.STRtree([b["poly"] for b in blds])
         hit = np.zeros(len(a), bool)

@@ -715,7 +715,9 @@ def props_check(manifest, g2):
             continue
         g, tree = a[:, 3] != 5, shapely.STRtree([b["poly"] for b in blds])
         n += len(a)
-        off += int((np.abs(a[g, 1] + 0.1 * (a[g, 3] < 5) - mesh_y(a[g, 0], a[g, 2])) > 0.12).sum())
+        gap = a[g, 1] + 0.1 * (a[g, 3] < 5) - mesh_y(a[g, 0], a[g, 2])
+        gap = gap - np.where(a[g, 3] == 11, np.clip(gap, 0, 0.15), 0)  # people stand on the 15 cm pavements (loop 32) or on the street
+        off += int((np.abs(gap) > 0.12).sum())
         hits = np.zeros(len(a), bool)
         hits[tree.query(shapely.points(a[:, 0], a[:, 2]), predicate="within")[0]] = True
         inside += int((hits & g).sum())

@@ -134,6 +134,15 @@ def car(c, near):
     return [body, glass, roof] + tyres
 
 
+def person(c, near):
+    """Plain standing figure, unit height, unit half width: clothes in white (tinted per person), dark legs, bare head and hands."""
+    n, legs = 5 if near else 3, c["person_legs"]
+    body = [stick((0, 0.46, 0), (0, 0.8, 0), 0.5, 0.72, [1.0, 1.0, 1.0], n), stick((0, 0.8, 0), (0, 0.86, 0), 0.72, 0.2, [1.0, 1.0, 1.0], n, cap=True)]
+    head = blob((0, 0.93, 0), (0.33, 0.07, 0.33), c["person_skin"], c["person_skin"], 0, 0.0) if near else stick((0, 0.86, 0), (0, 1, 0), 0.3, 0.26, c["person_skin"], 3, cap=True)
+    feet = [stick((0.12 * k, 0, 0.3 * k), (0, 0.48, 0.22 * k), 0.2, 0.3, legs, n) for k in (-1, 1)] if near else [stick((0, 0, 0), (0, 0.46, 0), 0.35, 0.5, legs, 3)]
+    return body + [head] + feet
+
+
 def strip(half_z, color, n=(0,)):
     """Flat paint: |x| <= 1, one strip per z offset, 0.3 of the record height above the ground."""
     out = []
@@ -163,6 +172,7 @@ def shapes(cfg):
     s["lane_dash"] = (strip(0.06, c["paint"]),) * 2
     s["lane_line"] = (strip(0.012, c["paint"]),) * 2
     s["lane_yellow"] = (strip(0.012, c["paint_yellow"], (-0.03, 0.03)),) * 2
+    s["person"] = (person(c, True), person(c, False))
     return {k: {"near": merge(a), "simple": merge(b)} for k, (a, b) in s.items()}
 
 
