@@ -24,7 +24,7 @@ RAW_DIR = os.path.join(os.environ["LV_TILES_OUT"], "raw") if os.environ.get("LV_
 OUT_DIR = os.environ.get("LV_TILES_OUT") or os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
 DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif",
-               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz"]  # per-tile geometry inputs
+               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/ground.json"]  # per-tile geometry inputs
 GROUND = {"name": "desert_ground", "pbrMetallicRoughness":
           {"baseColorFactor": [0.38, 0.25, 0.14, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}  # linear (sRGB ~165,137,105)
 
@@ -49,12 +49,21 @@ def build_list(aoi):
     return [t for t in aoi["tiles"] if t["kind"] == "ring"] + [t for t in aoi["grid_tiles"] if t["kind"] in aoi["build_kinds"]]
 
 
+def surface_hash():
+    """Hash of the committed ground surface codes (one for all tiles; they change only when the lidar step is re-run)."""
+    h = hashlib.sha256()
+    for p in sorted(glob.glob(os.path.join(ROOT, "data", "lidar", "surface", "*.webp"))):
+        h.update(f"{os.path.basename(p)}{os.path.getsize(p)}".encode())
+    return h.hexdigest()
+
+
 def cells_of(tile):
     """500 m lidar cells a tile owns: itself (hero, id h_i_j) or its listed quadrants (context)."""
     return [q[2:] for q in tile.get("quadrants", [tile["id"]])]
 
 
 BUILDING = {"name": "building", "pbrMetallicRoughness": {"baseColorFactor": [0.42, 0.36, 0.29, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.8}}
+GROUND_PX = 512  # albedo texels per 500 m tile side (~1 m, the lidar cell)
 TERRAIN_STEP_M = 25.0  # the valley floor is nearly flat: 25 m keeps the DEM within centimetres at a sixth of the triangles
 
 
@@ -80,9 +89,14 @@ def build_hero(tile, raw_path):
     from geo.terrain import terrain_patch
     lm_mats = load_json("data/landmarks.json")["materials"]
     names = sorted(k for k in lm_mats if not k.startswith("_"))
-    mats = [GROUND] + [{"name": k, "pbrMetallicRoughness": lm_mats[k]} for k in names]
+    from geo.ground import tile_textures
+    s = tile["size_m"]
+    alb, glow, _ = tile_textures(tile["center_en"][0] - s / 2, tile["center_en"][1] - s / 2, s, GROUND_PX)
+    ground = {"name": "lidar_ground_" + tile["id"], "emissiveFactor": [1.0, 1.0, 1.0], "emissiveTexture": {"index": 1},
+              "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.92}}
+    mats = [ground] + [{"name": k, "pbrMetallicRoughness": lm_mats[k]} for k in names]
     index = {k: i + 1 for i, k in enumerate(names)}
-    meshes = [(tile["id"] + "_terrain", [terrain_patch(tile, step_m=TERRAIN_STEP_M, material=0)])]
+    meshes = [(tile["id"] + "_terrain", [terrain_patch(tile, step_m=TERRAIN_STEP_M, material=0, unit_uv=True)])]
     for k, lm in enumerate(landmarks_in_tile(tile)):
         seed = ((k + 1) * 0.6180339887 + 0.1959) % 1.0  # fixed, deterministic
         meshes += landmark_meshes(lm, index, seed)[0]
@@ -90,7 +104,8 @@ def build_hero(tile, raw_path):
     if blds:
         mats.append(BUILDING)
         meshes.append((tile["id"] + "_buildings", [blds]))
-    return write_glb(raw_path, meshes, mats, extras={"tile": tile["id"], "kind": tile["kind"]})
+    return write_glb(raw_path, meshes, mats, extras={"tile": tile["id"], "kind": tile["kind"]},
+                     images=[("lidar_albedo_" + tile["id"], alb), ("lidar_glow_" + tile["id"], glow)])
 
 
 def landmark_report(manifest_tiles):
@@ -217,7 +232,7 @@ def build_all(force=False):
                 "cameras": load_json("data/cameras.json"), "tour": load_json("data/splines.json")["tour"],
                 "streaming": load_json("data/streaming.json"), "tiles": []}
     tiles = build_list(aoi)
-    base, path = input_hash(), lambda d, t: os.path.join(d, t["id"] + ".glb")  # noqa: E731
+    base, path = input_hash() + surface_hash(), lambda d, t: os.path.join(d, t["id"] + ".glb")  # noqa: E731
     hashes = {t["id"]: tile_hash(t, base) for t in tiles}
     stale = [t for t in tiles if cache.get(t["id"]) != hashes[t["id"]] or not os.path.exists(path(OUT_DIR, t)) or not os.path.exists(path(RAW_DIR, t))]
     with ProcessPoolExecutor(4) as ex:

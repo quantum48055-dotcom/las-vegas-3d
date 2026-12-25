@@ -4,7 +4,7 @@ The Strip + Downtown as a detailed hero corridor inside a streamed valley ringed
 built by a 50-loop Teacher → Student → Evaluator run. The run spec is `state/SPEC.md`; run state is
 `state/STATE.json` + `state/loops.csv`.
 
-Geodata: © OpenStreetMap contributors (ODbL) · USGS 3DEP (public domain). See `ASSETS.md`.
+Geodata: USGS 3DEP elevation and lidar (public domain); © OpenStreetMap contributors (ODbL) for place references. See `ASSETS.md`.
 
 ## Quick start (Linux / Colab)
 
@@ -19,6 +19,25 @@ python3 -m http.server -d web 8000  # open http://localhost:8000
 ```
 
 With a Blender binary (Windows 5.2, Colab L4 5.3): `blender -b -P blender/preview.py -- <outdir>`.
+
+## Real city from lidar (loops 15–16)
+
+Buildings, streets, water, lawns and trees come from the USGS 3DEP lidar flown over Las Vegas in April 2023 (public domain):
+
+```bash
+python3 -m geo.lidar_fetch                 # one-off, ~8 min: point cloud (AWS open data) -> build/lidar/aoi_1m.npz (not committed)
+python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (committed, 26 MB): roof levels, surface codes, trees
+```
+
+- `geo/buildings.py` extrudes the roof levels (whole window bays per wall; 14 resort towers take their published heights).
+- `geo/ground.py` bakes each tile's albedo (asphalt, lane paint, concrete, soil, lawn, water) and night glow (streetlights placed
+  along the real roads) from the surface codes; colours and spacing in `data/ground.json`.
+- `geo/optimize.mjs` compresses tiles with meshopt for the viewer; Blender loads the raw GLBs from `build/raw/`.
+
+## Evaluation in a real browser (loop 14)
+
+`scripts/bootstrap.sh` installs a headless Chrome. `eval/probe.js` flies the tour and screenshots every camera, `eval/glsl_runtime.py` runs
+the viewer's shaders and compares them with the numpy references the Blender node groups are tested against.
 
 ## Conventions
 

@@ -1,0 +1,62 @@
+{
+ "_note": "Ground look (loop 16): geo/ground.py turns lidar surface codes into albedo and night glow textures. Tones are 0..31 = 31 * sqrt(intensity / 2000). Colours are linear RGB.",
+ "asphalt_tone": 17.0,
+ "paint_delta": 5.0,
+ "lawn_tone": 28.5,
+ "grain": 0.06,
+ "asphalt": [
+  0.075,
+  0.072,
+  0.068
+ ],
+ "paint": [
+  0.45,
+  0.44,
+  0.4
+ ],
+ "concrete": [
+  0.26,
+  0.235,
+  0.2
+ ],
+ "soil": [
+  0.42,
+  0.31,
+  0.2
+ ],
+ "lawn": [
+  0.075,
+  0.125,
+  0.035
+ ],
+ "planting": [
+  0.09,
+  0.085,
+  0.045
+ ],
+ "water": [
+  0.015,
+  0.05,
+  0.06
+ ],
+ "min_road_m": 7,
+ "max_road_m": 44,
+ "road_gap_m": 34,
+ "lot_gap_m": 46,
+ "road_pool_m": 12.0,
+ "lot_pool_m": 15.0,
+ "road_light": [
+  1.0,
+  0.62,
+  0.28
+ ],
+ "lot_light": [
+  0.95,
+  0.9,
+  0.78
+ ],
+ "road_strength": 0.3,
+ "lot_strength": 0.16,
+ "webp_quality": 72,
+ "lamp_glint": 0.9
+}

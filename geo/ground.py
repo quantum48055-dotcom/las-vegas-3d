@@ -1,0 +1,151 @@
+"""Ground from USGS 3DEP lidar surface codes (functions only): data/lidar/surface/<i>_<j>.webp -> per-tile textures.
+
+A surface code is class * 32 + tone: class ground / water / roof / tree / bridge deck, tone 0..31 = sqrt of the lidar return
+intensity (asphalt returns little, concrete more, bare soil and lawns most). From it, per tile:
+  albedo   RGB WebP: asphalt, lane paint, concrete, desert soil, lawn, water, planting beds (day look, both renderers)
+  glow     RGB WebP: night light pools under streetlights and over lit lots (emissive texture, scaled per lighting preset)
+Streetlights are placed on the real roads: greedy spacing along the edge of wide asphalt. Deterministic, numpy + scipy only.
+"""
+import io
+import os
+from functools import lru_cache
+
+import numpy as np
+from scipy import ndimage as ndi
+
+from geo.project import ROOT, load_json
+
+SURF_DIR = os.path.join(ROOT, "data", "lidar", "surface")
+CELL = 500
+PAD = 40
+
+
+@lru_cache(maxsize=256)
+def surface_cell(i, j):
+    """500 x 500 surface codes, row 0 = south, or None. Context cells are stored at 2 m and repeated to 1 m."""
+    from PIL import Image
+    p = os.path.join(SURF_DIR, f"{i}_{j}.webp")
+    if not os.path.exists(p):
+        return None
+    a = np.asarray(Image.open(p).convert("RGB"))[..., 0][::-1]
+    return a if a.shape[0] == CELL else np.repeat(np.repeat(a, 2, 0), 2, 1)
+
+
+def surface_window(e0, n0, size, pad=PAD):
+    """Codes over [e0 - pad, e0 + size + pad) x [n0 - pad, ...) at 1 m; missing cells read as bare soil (tone 24)."""
+    w = size + 2 * pad
+    out = np.full((w, w), 24, np.uint8)
+    x0, y0 = int(e0 - pad), int(n0 - pad)
+    for j in range(y0 // CELL, (y0 + w - 1) // CELL + 1):
+        for i in range(x0 // CELL, (x0 + w - 1) // CELL + 1):
+            c = surface_cell(i, j)
+            if c is None:
+                continue
+            ax, ay = i * CELL - x0, j * CELL - y0
+            sx, sy = max(0, -ax), max(0, -ay)
+            ex, ey = min(CELL, w - ax), min(CELL, w - ay)
+            out[ay + sy:ay + ey, ax + sx:ax + ex] = c[sy:ey, sx:ex]
+    return out
+
+
+def ground_classes(code, g):
+    """Masks from the codes with the thresholds in data/ground.json."""
+    cls, tone = code >> 5, (code & 31).astype(np.float32)
+    med = ndi.median_filter(tone, 7)
+    land = cls != 1
+    asphalt = land & (med < g["asphalt_tone"])
+    paint = asphalt & (tone - med > g["paint_delta"]) & (cls == 0)
+    lawn = land & (ndi.uniform_filter(tone, 9) > g["lawn_tone"])
+    return {"water": cls == 1, "asphalt": asphalt, "paint": paint, "lawn": lawn, "tree": cls == 3, "roof": cls == 2, "tone": tone, "med": med}
+
+
+def albedo_map(code, g, seed):
+    c = ground_classes(code, g)
+    t = np.clip((c["med"] * 0.6 + c["tone"] * 0.4 - g["asphalt_tone"]) / (31 - g["asphalt_tone"]), 0, 1)[..., None]
+    col = lambda k: np.asarray(g[k], np.float32)  # noqa: E731
+    out = col("concrete") + (col("soil") - col("concrete")) * np.clip(t * 1.6 - 0.2, 0, 1)
+    a = np.clip(c["tone"] / g["asphalt_tone"], 0, 1.4)[..., None]
+    out = np.where(c["asphalt"][..., None], col("asphalt") * (0.55 + 0.6 * a), out)
+    out = np.where(c["paint"][..., None], col("paint"), out)
+    out = np.where(c["lawn"][..., None], col("lawn") * (0.8 + 0.4 * t), out)
+    out = np.where(c["tree"][..., None], out * 0.55 + col("planting") * 0.45, out)
+    out = np.where(c["roof"][..., None], col("concrete") * 0.6, out)
+    rng = np.random.default_rng(seed)
+    out = out * (1.0 + g["grain"] * (ndi.gaussian_filter(rng.standard_normal(code.shape), 1.2)[..., None] * 2.0))
+    return np.where(c["water"][..., None], col("water"), out)
+
+
+def streetlights(code, g):
+    """Lamp positions (x, y, class) in window metres: local ridges of the distance to the road edge, thinned to a fixed spacing.
+    Roads = asphalt no wider than max_road_m (parking lots are wider and get lot lights on a grid instead)."""
+    c = ground_classes(code, g)
+    asphalt = ndi.binary_closing(c["asphalt"] & ~c["roof"], np.ones((3, 3)))
+    d = ndi.distance_transform_edt(asphalt)
+    edge = asphalt & (d > 1.0) & (d <= 2.2)
+    core = ndi.maximum_filter(d, 25)
+    pts = []
+    taken = np.zeros(code.shape, bool)
+    for kind, sel, gap in (("road", edge & (core >= g["min_road_m"] / 2) & (core <= g["max_road_m"] / 2), g["road_gap_m"]),
+                           ("lot", asphalt & (d > g["max_road_m"] / 2), g["lot_gap_m"])):
+        yy, xx = np.nonzero(sel)
+        if not len(yy):
+            continue
+        order = np.lexsort((xx * 7919 % 104729, (yy // gap) * 100000 + xx // gap))
+        r = int(gap * 0.9)
+        for q in order:
+            y, x = yy[q], xx[q]
+            if taken[y, x]:
+                continue
+            pts.append((x + 0.5, y + 0.5, kind))
+            taken[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1] = True
+    return pts
+
+
+def glow_map(code, g, pts, step=2):
+    """Night light pools (linear RGB) at step metres: a soft pool plus a small bright glint per lamp, dimmed on water and roofs."""
+    n = code.shape[0] // step
+    out, glint = np.zeros((n, n, 3), np.float32), np.zeros((n, n, 3), np.float32)
+    for kind in ("road", "lot"):
+        m = np.zeros((n, n), np.float32)
+        for x, y, k in pts:
+            if k == kind:
+                m[min(n - 1, int(y / step)), min(n - 1, int(x / step))] += 1
+        s = g[kind + "_pool_m"] / step
+        pool = ndi.gaussian_filter(m, s, truncate=3) * 2 * np.pi * s * s
+        core = ndi.gaussian_filter(m, 0.6, truncate=3) * 2 * np.pi * 0.36
+        out += (pool * g[kind + "_strength"])[..., None] * np.asarray(g[kind + "_light"], np.float32)
+        glint += core[..., None] * np.asarray(g[kind + "_light"], np.float32) * g["lamp_glint"]
+    c = ground_classes(code, g)
+    # Light lands on real surfaces: bright paving returns more than asphalt; roofs and water little.
+    refl = np.where(c["water"], 0.12, np.where(c["roof"], 0.2, 0.35 + 0.65 * np.clip(c["med"] / 31, 0, 1)))[::step, ::step]
+    return out * refl[..., None] + glint
+
+
+def srgb8(lin):
+    lin = np.clip(lin, 0, 1)
+    s = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(np.maximum(lin, 1e-9), 1 / 2.4) - 0.055)
+    return (s * 255 + 0.5).astype(np.uint8)
+
+
+def webp(rgb8, quality):
+    from PIL import Image
+    b = io.BytesIO()
+    Image.fromarray(rgb8[::-1], "RGB").save(b, "WEBP", quality=quality, method=4)  # row 0 = north
+    return b.getvalue()
+
+
+def tile_textures(e0, n0, size, px):
+    """(albedo webp, glow webp, lamps [[east, north, kind]]) for one square tile."""
+    from PIL import Image
+    g = load_json("data/ground.json")
+    code = surface_window(e0, n0, size)
+    s = slice(PAD, PAD + size)
+    alb = srgb8(albedo_map(code, g, abs(int(e0) * 73856093 ^ int(n0) * 19349663) % (2 ** 32)))[s, s]
+    if px != size:
+        alb = np.asarray(Image.fromarray(alb).resize((px, px), Image.LANCZOS if px < size else Image.BICUBIC))
+    pts = streetlights(code, g)
+    gl = glow_map(code, g, pts)[PAD // 2:(PAD + size) // 2, PAD // 2:(PAD + size) // 2]
+    gp = max(64, px // 2)
+    gl8 = np.asarray(Image.fromarray(srgb8(gl)).resize((gp, gp), Image.BICUBIC))
+    lamps = [[round(x - PAD + e0, 1), round(y - PAD + n0, 1), k] for x, y, k in pts if PAD <= x < PAD + size and PAD <= y < PAD + size]
+    return webp(alb, g["webp_quality"]), webp(gl8, 70), lamps

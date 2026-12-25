@@ -45,8 +45,9 @@ def mesh_primitive(positions, indices, normals=None, uvs=None, colors=None, mate
     return p
 
 
-def write_glb(path, meshes, materials, extras=None):
-    """meshes: list of (name, [primitive dicts]); materials: list of glTF material dicts."""
+def write_glb(path, meshes, materials, extras=None, images=None):
+    """meshes: list of (name, [primitive dicts]); materials: list of glTF material dicts; images: list of (name, WebP bytes),
+    texture k of the materials = image k (EXT_texture_webp, clamped sampler)."""
     blob = bytearray()
     views, accessors, gl_meshes, nodes = [], [], [], []
 
@@ -77,11 +78,22 @@ def write_glb(path, meshes, materials, extras=None):
         gl_meshes.append({"name": name, "primitives": gl_prims})
         nodes.append({"name": name, "mesh": len(gl_meshes) - 1})
 
+    gl_images = []
+    for iname, data in images or []:
+        off = len(blob)
+        blob.extend(_pad4(data))
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(data)})
+        gl_images.append({"name": iname, "mimeType": "image/webp", "bufferView": len(views) - 1})
+
     gltf = {"asset": {"version": "2.0", "generator": "las-vegas-3d geo/export.py",
                       "copyright": "© OpenStreetMap contributors (ODbL); USGS 3DEP (public domain)"},
             "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes,
             "meshes": gl_meshes, "materials": materials, "accessors": accessors,
             "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
+    if gl_images:
+        gltf.update(images=gl_images, samplers=[{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}],
+                    textures=[{"sampler": 0, "extensions": {"EXT_texture_webp": {"source": k}}} for k in range(len(gl_images))],
+                    extensionsUsed=["EXT_texture_webp"], extensionsRequired=["EXT_texture_webp"])
     if extras:
         gltf["scenes"][0]["extras"] = extras
     js = _pad4(json.dumps(gltf, separators=(",", ":")).encode(), b" ")

@@ -115,6 +115,9 @@ function applyFacade(o) {
 // Emission per blended preset (led_emission); the bands drift with uLedTime (Cycles renders t = 0).
 const ledUniforms = { uLedEmission: { value: 0.0 }, uLedTime: { value: 0.0 }, uLedA: { value: new THREE.Color() }, uLedB: { value: new THREE.Color() } };
 let ledGLSL = '';
+// Lidar ground (loop 16): baked albedo + night glow textures per tile; the glow scales with the preset (ground_glow).
+const groundMaterials = new Set();
+let groundGlow = 0;
 let ledMaterialNames = new Set();
 
 function isLedMesh(o) {
@@ -191,6 +194,8 @@ function applyTime(t) {
   facadeUniforms.uWinOcc.value = p.window_occupancy || 0.0;
   facadeUniforms.uWinEmission.value = p.window_emission || 0.0;
   ledUniforms.uLedEmission.value = p.led_emission || 0.0;
+  groundGlow = p.ground_glow || 0.0;
+  for (const m of groundMaterials) m.emissiveIntensity = groundGlow;
   bloomPass.strength = (p.bloom_strength || 0.0) * manifest.lighting.bloom.viewer_scale;
   renderer.toneMappingExposure = 2 ** (p.exposure || 0);  // stops, as Blender's view exposure (loop 14)
   hemi.intensity = p.hemi_strength;
@@ -446,6 +451,11 @@ function loadTile(t) {
       if (!o.isMesh || !o.material) return;
       o.material.vertexColors = false;
       applyCarpet(o.material);
+      if (o.material.name.startsWith('lidar_ground')) {
+        groundMaterials.add(o.material);
+        o.material.emissiveIntensity = groundGlow;
+        if (o.material.map) o.material.map.anisotropy = 8;
+      }
       if (isFacadeMesh(o)) applyFacade(o);
       else if (isLedMesh(o)) applyLed(o);
     });
@@ -463,7 +473,12 @@ function unloadTile(id) {
     scene.remove(g);
     g.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
-      for (const m of [].concat(o.material || [])) m.dispose();
+      for (const m of [].concat(o.material || [])) {
+        groundMaterials.delete(m);
+        if (m.map) m.map.dispose();
+        if (m.emissiveMap) m.emissiveMap.dispose();
+        m.dispose();
+      }
     });
     tileGroups.delete(id);
   }

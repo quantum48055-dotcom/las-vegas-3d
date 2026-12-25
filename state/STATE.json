@@ -1,8 +1,8 @@
 {
-  "loop": 16,
-  "lock": "2026-12-25T13:44Z loop-16",
-  "last_kept": 64,
-  "best": 64,
+  "loop": 17,
+  "lock": null,
+  "last_kept": 68,
+  "best": 68,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -18,9 +18,10 @@
     "loop-12": "c8a2203",
     "loop-13": "28a63c9",
     "loop-14": "d2585b2",
-    "loop-15": "42c578c"
+    "loop-15": "42c578c",
+    "loop-16": "363e947"
   },
-  "next_hint": "Loop 16: real ground, roads and lamps from lidar surface codes (geo/ground.py)",
-  "best_loop": 15,
+  "next_hint": "Loop 17: context ring tiles + always-loaded far city (LOD2) with dithered crossfade",
+  "best_loop": 16,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
