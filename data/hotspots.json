@@ -62,6 +62,15 @@
       "cam_frac": 0.3,
       "blurb": "The 1959 roadside sign in the Boulevard median, south of the Strip; its design was never copyrighted.",
       "pano": "welcome_sign"
+    },
+    {
+      "id": "lake_fountain",
+      "place": {"label": "Lake fountain", "en": [-104, -770], "base_y": 21.0, "height_m": 42, "facts": ["146 jets", "up to 42 m high"]},
+      "azimuth_deg": 65,
+      "fill": 0.34,
+      "cam_frac": 0.4,
+      "blurb": "Water show on the resort lake beside the Boulevard; the layout and the choreography are original.",
+      "pano": null
     }
   ]
 }

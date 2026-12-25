@@ -299,6 +299,8 @@ def build_all(force=False):
     manifest["roads"] = json.load(gzip.open(os.path.join(ROOT, "data", "road_lines.json.gz"), "rt"))["stats"]
     from geo.traffic import write_traffic
     manifest["traffic"] = {"url": "tiles/traffic.json", **write_traffic(os.path.join(OUT_DIR, "traffic.json"))}
+    from geo.fountain import manifest_entry
+    manifest["fountain"] = manifest_entry()
     manifest["zones"] = light_zones(manifest["landmarks"])
     from geo.hotspots import build_hotspots
     manifest["hotspots"] = build_hotspots(manifest["landmarks"])

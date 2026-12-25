@@ -103,7 +103,8 @@ def lamp(cfg, color, arm, near):
     parts = [stick((0, 0, 0), (0, 0.97, 0), 0.05, 0.03, c["metal"], s)]
     if arm:  # single arm over the road (+x), unit radius = arm length
         parts += [stick((0, 0.96, 0), (0.86, 0.995, 0), 0.03, 0.022, c["metal"], 3)] if near else []
-        parts.append(box((0.8, 0.975, -0.1), (1.16, 0.99, 0.1), color, 1.0, True))
+        parts.append(box((0.82, 0.975, -0.08), (1.14, 0.981, 0.08), color, 1.0, True))
+        parts += [box((0.79, 0.981, -0.1), (1.17, 0.995, 0.1), c["metal"], 0.0, True)] if near else []
     else:  # lot light: two heads
         parts += [box((0.12 * s0 - 0.16, 0.975, -0.12), (0.12 * s0 + 0.16, 0.99, 0.12), color, 1.0, True) for s0 in ((-2, 2) if near else (0,))]
     return parts

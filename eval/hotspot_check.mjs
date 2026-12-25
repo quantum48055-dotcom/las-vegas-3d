@@ -10,6 +10,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { projectPoint, toScreen, cardLines, nearestHotspot } = await import(pathToFileURL(join(ROOT, 'web', 'hotspots.js')).href);
 const manifest = JSON.parse(readFileSync(join(ROOT, 'web', 'tiles', 'manifest.json'), 'utf8'));
 const lms = Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'data', 'landmarks.json'), 'utf8')).landmarks.map((l) => [l.id, l]));
+const places = Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'data', 'hotspots.json'), 'utf8')).hotspots.filter((h) => h.place).map((h) => [h.id, h.place]));
 const js = readFileSync(join(ROOT, 'web', 'main.js'), 'utf8');
 const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
 const W = 640, H = 360, aspect = W / H, margin = 0.05;
@@ -17,7 +18,7 @@ const W = 640, H = 360, aspect = W / H, margin = 0.05;
 const built = new Set((manifest.landmarks || []).map((l) => l.id));
 const hs = manifest.hotspots || [];
 const rows = hs.map((h) => {
-  const rep = manifest.landmarks.find((l) => l.id === h.id);
+  const rep = manifest.landmarks.find((l) => l.id === h.id) || { base_y: h.base[1], measured_m: h.height_m };  // a place without a landmark mesh
   const top = rep.base_y + rep.measured_m;
   const v = h.view;
   const pb = projectPoint(v, aspect, h.base);
@@ -26,7 +27,7 @@ const rows = hs.map((h) => {
   const frac = Math.abs(sb.top - st.top) / H;
   const L = cardLines(h);
   const r = {
-    id: h.id, label_ok: L.title === lms[h.id].label && L.facts.length > 0 && L.blurb.length > 0,
+    id: h.id, label_ok: L.title === (lms[h.id] || places[h.id]).label && L.facts.length > 0 && L.blurb.length > 0,
     anchor_above_top_m: +(h.anchor[1] - top).toFixed(2), cam_above_ground_m: +(v.pos[1] - v.ground_y).toFixed(2),
     base_px: [Math.round(sb.left), Math.round(sb.top)], top_px: [Math.round(st.left), Math.round(st.top)],
     height_frac: +frac.toFixed(3), in_frame: sb.inside && st.inside,
@@ -48,5 +49,5 @@ const res = {
   count: hs.length, built: built.size, all_built_covered: [...built].every((id) => hs.some((h) => h.id === id)),
   rows, start_visible: startVisible, behind_hidden: !behind, tour_highlight: tourNear >= 0 ? hs[tourNear].id : null, wired,
 };
-res.pass = res.count === built.size && res.all_built_covered && rows.every((r) => r.pass) && res.behind_hidden && wired;
+res.pass = res.count === built.size + Object.keys(places).length && res.all_built_covered && rows.every((r) => r.pass) && res.behind_hidden && wired;
 console.log('HOTSPOT_JSON ' + JSON.stringify(res));

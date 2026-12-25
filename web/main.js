@@ -16,6 +16,7 @@ import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.
 import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
 import { patchZones, setZones } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
+import { newFountain, updateFountain } from './fountain.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
@@ -298,6 +299,7 @@ function applyTime(t) {
   propUniforms.uLampEmission.value = p.lamp_emission || 0.0;
   setZones(manifest.zones, p.led_emission || 0, p.landmark_glow || 0);
   trafficUniforms.uTrafficGlow.value = p.traffic_glow || 0;
+  sunShare = Math.max(0, Math.sin(p.sun_elevation * Math.PI / 180)) * Math.min(1, p.sun_strength / 3);
   trafficUniforms.uHaze.value = p.haze_density;
   landmarkGlow = p.landmark_glow || 0.0;
   for (const m of glowMaterials) m.emissiveIntensity = landmarkGlow;
@@ -590,6 +592,7 @@ function frame() {
   updateProps(props, camera.position, false);
   trafficT += dt;
   updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
+  updateFountain(fountain, trafficT + 16, camera, landmarkGlow, sunShare);
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
   metrics.cpuMs = 0.95 * (metrics.cpuMs || performance.now() - start) + 0.05 * (performance.now() - start);  // script time of a frame, drawing excluded
   draw();
@@ -603,7 +606,7 @@ const tileGroups = new Map();
 const everLoaded = new Set();
 // Traffic (loop 24): loaded after the start view, a pure function of trafficT.
 const trafficUniforms = { uTrafficGlow: { value: 0 }, uHaze: { value: 0 } };
-let traffic = null, trafficT = 0;
+let traffic = null, trafficT = 0, fountain = null, sunShare = 0;
 async function loadTraffic() {
   const data = await (await fetch(manifest.traffic.url)).json();
   traffic = newTraffic(data, scene, trafficUniforms, bodyMesh(manifest.props, 'traffic_car', 900));
@@ -719,6 +722,7 @@ async function settleTiles() {
   }
   updateProps(props, camera.position, true);
   updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
+  updateFountain(fountain, trafficT + 16, camera, landmarkGlow, sunShare);
   updateFades(1e6);  // settled views show the final LOD, no dither
 }
 
@@ -738,6 +742,7 @@ async function main() {
   shadows = setupShadows(renderer, sun, Math.min(manifest.lighting.shadows.map_px, renderer.capabilities.maxTextureSize));
   initLod();
   props = newProps(manifest.props, scene);
+  fountain = newFountain(manifest.fountain, scene);
   buildUI();
   buildHotspots();
   setCamera(cfg.start_camera);

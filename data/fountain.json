@@ -1,0 +1,16 @@
+{
+ "_note": "Loop 30: water show on the resort lake (lidar water, level_y). Original layout and choreography, one height function for web/fountain.js, blender/fountain.py and eval: groups of jets on rings and curves, four movements of move_s seconds that fade into each other over fade_s. Group: kind ring (centre + rx, ry) or curve (from, to, bow), n jets, height_m, width_m. Colours linear RGB; glow scales with the preset's landmark_glow, day with sunlight.",
+ "level_y": 21.0,
+ "move_s": 11.0,
+ "fade_s": 2.5,
+ "groups": [
+  {"kind": "ring", "c": [-104, -770], "rx": 9, "ry": 9, "n": 12, "height_m": 42, "width_m": 1.5},
+  {"kind": "ring", "c": [-104, -770], "rx": 26, "ry": 34, "n": 36, "height_m": 24, "width_m": 1.0},
+  {"kind": "curve", "from": [-62, -905], "to": [-62, -635], "bow": -9, "n": 64, "height_m": 17, "width_m": 0.8},
+  {"kind": "curve", "from": [-170, -760], "to": [-92, -880], "bow": 20, "n": 34, "height_m": 13, "width_m": 0.8}
+ ],
+ "color": [1.0, 0.86, 0.66],
+ "glow": 2.6,
+ "day": 0.9,
+ "far_m": 5000
+}

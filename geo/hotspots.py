@@ -78,15 +78,20 @@ def build_hotspots(landmark_report):
     cfg = load_json("data/hotspots.json")
     lms = {lm["id"]: lm for lm in load_json("data/landmarks.json")["landmarks"]}
     built = {r["id"]: r for r in landmark_report}
+    for h in cfg["hotspots"]:  # places that are no landmark mesh: position, size and facts stand in data/hotspots.json
+        if "place" in h:
+            p = h["place"]
+            built[h["id"]] = {"id": h["id"], "base_y": p["base_y"], "measured_m": p["height_m"]}
+            lms[h["id"]] = p
     out = []
     for h in cfg["hotspots"]:
         if h["id"] not in built:
             continue
         spec = {**cfg["defaults"], **h}
         lm, rep = lms[h["id"]], built[h["id"]]
-        e, n = anchor(lm)
+        e, n = lm["en"] if "place" in h else anchor(lm)
         base, top = rep["base_y"], rep["base_y"] + rep["measured_m"]
-        facts = [f"{lm['height_m']:g} m ({lm['height_ft']} ft) tall"]
+        facts = list(lm["facts"]) if "place" in h else [f"{lm['height_m']:g} m ({lm['height_ft']} ft) tall"]
         for k, unit in (("width_m", "wide"), ("diameter_m", "diameter")):
             if k in lm:
                 facts.append(f"{lm[k]:g} m {unit}")
