@@ -65,9 +65,9 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 - Water show (`data/fountain.json`, `geo/fountain.py`, `web/fountain.js`, `blender/fountain.py`): 146 jets on the resort lake, original layout and choreography, a pure function of time.
 - Viewer: the control panel folds, seven labelled views.
 
-## Roofs, pavements, people, water (loops 29 to 33)
+## Roofs, pavements, people, water (loops 29 to 34)
 
-The lidar's 1 m heights give every roof its relief (plant rooms, ducts, parapets) in the ground texture; roofs and pavements are part of the ground mesh, and the viewer computes their texture coordinates. `geo/props.py` places rooftop plant where that relief shows it and people on the pavements and under the canopy. `web/lake.js` mirrors towers, neon and the water show in the lake near the camera; Cycles traces rippled water.
+The lidar's 1 m heights give every roof its relief (plant rooms, ducts, parapets) in the ground texture; roofs and pavements are part of the ground mesh, and the viewer computes their texture coordinates. `geo/props.py` places rooftop plant where that relief shows it and people on the pavements and under the canopy. `web/lake.js` mirrors towers, neon and the water show in the lake near the camera; Cycles traces rippled water. Tree crowns break into leaves and gaps by the same noise in both renderers; `lv_relief` paints window reveals and floor joints (loop 34).
 
 ## Evaluation in a real browser (loop 14)
 

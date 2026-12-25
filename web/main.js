@@ -115,6 +115,7 @@ function applyFacade(o) {
     sh.uniforms.uRoom = { value: new THREE.Vector4(...roomUniforms(fp).uRoom) };
     sh.uniforms.uRoom2 = { value: new THREE.Vector3(...roomUniforms(fp).uRoom2) };
     sh.uniforms.uShop = { value: new THREE.Vector4(...roomUniforms(fp).uShop) };
+    sh.uniforms.uRelief = { value: new THREE.Vector4(...roomUniforms(fp).uRelief) };
     sh.uniforms.uStShop = { value: fp.styles.map((s) => s.shop) };
     sh.uniforms.uWashCol = { value: manifest.neon.washes.map((w) => new THREE.Vector3(...w)) };
     sh.uniforms.uWashH = { value: manifest.neon.wash_height_m };
@@ -128,7 +129,7 @@ function applyFacade(o) {
       facadeGLSL + '\n' + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (styled
           ? 'int lvS = int(vLvSeed.z * 255.0 + 0.5);\nvec4 lvP = uStPar[lvS];\nfloat lvWall = step(0.001, vLvSeed.y);\n' +
-            'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.w, vec4(lvP.xyz, uStShop[lvS]));\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x);'
+            'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.w, vec4(lvP.xyz, uStShop[lvS]));\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x) * mix(1.0, lv_relief(vLvUV, vLvSeed.x, vec4(lvP.xyz, uStShop[lvS])), lvWall * (1.0 - smoothstep(0.05, 0.25, max(fwidth(vLvUV.x), fwidth(vLvUV.y)))));'
           : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec4(0.0));'))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (styled ? '\nroughnessFactor = mix(uGlass.x, uGlass.y, lvF.x);' : ''))
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + (styled ? '\nmetalnessFactor = uGlass.z * lvF.x;' : ''))

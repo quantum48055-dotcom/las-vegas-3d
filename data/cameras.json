@@ -91,6 +91,17 @@
       "ui": true
     },
     {
+      "id": "street_day",
+      "pos": [-9, 24.6, 975],
+      "target": [6, 27.5, 850],
+      "fov_deg": 55,
+      "preset": "day",
+      "role": "check",
+      "radius_m": 1500,
+      "label": "Street by day",
+      "ui": true
+    },
+    {
       "id": "strip_night",
       "role": "check",
       "preset": "night",

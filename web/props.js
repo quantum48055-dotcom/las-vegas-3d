@@ -36,19 +36,32 @@ export function selectProps(tiles, types, pos) {
   return lists;
 }
 
-export function propMaterial(maxM) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+const LEAF = `
+float lf_hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float lf_noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(lf_hash(i), lf_hash(i + vec3(1, 0, 0)), f.x), mix(lf_hash(i + vec3(0, 1, 0)), lf_hash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(lf_hash(i + vec3(0, 0, 1)), lf_hash(i + vec3(1, 0, 1)), f.x), mix(lf_hash(i + vec3(0, 1, 1)), lf_hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+`;
+
+export function propMaterial(maxM, leafy) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: leafy ? THREE.DoubleSide : THREE.FrontSide });
   m.name = 'props';
   m.onBeforeCompile = (sh) => {
     patchZones(sh);
     sh.uniforms.uLampEmission = propUniforms.uLampEmission;
     sh.uniforms.uPropMax = { value: maxM };
-    sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvGlow = aGlow * color;\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
-    sh.fragmentShader = 'varying vec3 vGlow;\nuniform float uLampEmission;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+    sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nvarying vec4 vLeaf;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvGlow = max(aGlow, 0.0) * color;\nvLeaf = vec4((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz, step(aGlow, -0.5));\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
+    if (leafy) {  // crowns are clumps of leaves with gaps, not solid lumps (loop 34); far away the mean colour stays
+      sh.fragmentShader = LEAF + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  if (vLeaf.w > 0.5) { float d = distance(vLeaf.xyz, cameraPosition), k = 1.0 - smoothstep(60.0, 220.0, d), a = lf_noise(vLeaf.xyz * 2.6), b = lf_noise(vLeaf.xyz * 8.0);
+    if (a * 0.5 + b * 0.5 < 0.40 * k) discard;
+    diffuseColor.rgb *= mix(1.0, 0.45 + 1.1 * b, k); }`);
+    }
+    sh.fragmentShader = 'varying vec4 vLeaf;\nvarying vec3 vGlow;\nuniform float uLampEmission;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uLampEmission;');
   };
-  m.customProgramCacheKey = () => 'props';
+  m.customProgramCacheKey = () => (leafy ? 'props-leaf' : 'props');
   return m;
 }
 
@@ -74,7 +87,7 @@ export function bodyMesh(types, name, count) {
 }
 
 export function newProps(types, scene) {
-  const mats = types.map((t) => propMaterial(t.max_m));
+  const mats = types.map((t) => propMaterial(t.max_m, t.leafy));
   return { types, scene, tiles: new Map(), dirty: false, at: new THREE.Vector3(1e9, 0, 0), count: 0,
     geos: types.map((t) => [geometryOf(t.near), geometryOf(t.simple)]), mats, meshes: types.map(() => [null, null]) };
 }

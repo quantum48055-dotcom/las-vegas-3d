@@ -1,5 +1,5 @@
 {
- "_note": "Single source of truth for the facade window function. web/facade.glsl and blender/facade_nodes.py must match these (eval parity test). Loop 10: occupancy and emission per lighting preset (data/lighting.json window_occupancy / window_emission); a lit window whose hash h < occupancy*cool_share takes window_cool, else window_warm. Loop 27: mull = panes side by side in one window (frame_m wide bars; from 2 on also a transom at `transom` of its height); a lit room's brightness is level_min + level_span x a per-cell number, and curtain_share of the rooms have curtains over curtain_part of the pane on each side, dimmed to curtain_dim. Loop 31: shop = share of a style's ground-floor cells that are shopfronts: open panes in shop_mull parts, shop_level x brighter, lit with probability shop_occ whenever any window is.",
+ "_note": "Single source of truth for the facade window function. web/facade.glsl and blender/facade_nodes.py must match these (eval parity test). Loop 10: occupancy and emission per lighting preset (data/lighting.json window_occupancy / window_emission); a lit window whose hash h < occupancy*cool_share takes window_cool, else window_warm. Loop 27: mull = panes side by side in one window (frame_m wide bars; from 2 on also a transom at `transom` of its height); a lit room's brightness is level_min + level_span x a per-cell number, and curtain_share of the rooms have curtains over curtain_part of the pane on each side, dimmed to curtain_dim. Loop 31: shop = share of a style's ground-floor cells that are shopfronts: open panes in shop_mull parts, shop_level x brighter, lit with probability shop_occ whenever any window is. Loop 34: reveal = shadow under the head of each window, ledge = joint at each floor (metres, brightness).",
  "window_w_m": 1.8,
  "window_h_m": 2.2,
  "bay_w_m": 3.0,
@@ -271,5 +271,9 @@
  "curtain_dim": 0.35,
  "shop_occ": 0.85,
  "shop_level": 1.5,
- "shop_mull": 2
+ "shop_mull": 2,
+ "reveal_m": 0.22,
+ "reveal_shade": 0.4,
+ "ledge_m": 0.14,
+ "ledge_shade": 0.72
 }

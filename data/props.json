@@ -6,6 +6,7 @@
  "types": [
   {
    "name": "tree",
+   "leafy": true,
    "near_m": 420,
    "max_m": 1700
   },
@@ -16,6 +17,7 @@
   },
   {
    "name": "bush",
+   "leafy": true,
    "near_m": 250,
    "max_m": 700
   },

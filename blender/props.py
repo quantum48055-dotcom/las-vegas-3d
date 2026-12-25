@@ -54,6 +54,48 @@ def bake(name, shape, inst, mat, max_m, dist, tints=None):
     return ob
 
 
+def leaves(nt, at, b):
+    """Alpha -1 marks leaves: clumps and gaps from the same two noise scales as web/props.js."""
+    def node(kind, **kw):
+        n = nt.nodes.new("ShaderNode" + kind)
+        for k, v in kw.items():
+            setattr(n, k, v)
+        return n
+    geo = node("NewGeometry")
+    noise = []
+    for s in (2.6, 8.0):
+        t = node("TexNoise")
+        t.inputs["Scale"].default_value, t.inputs["Detail"].default_value = s, 0.0
+        nt.links.new(geo.outputs["Position"], t.inputs["Vector"])
+        noise.append(t.outputs[0])
+    is_leaf = node("Math", operation="LESS_THAN")
+    is_leaf.inputs[1].default_value = -0.5
+    nt.links.new(at.outputs["Alpha"], is_leaf.inputs[0])
+    mean = node("Math", operation="ADD")
+    nt.links.new(noise[0], mean.inputs[0]), nt.links.new(noise[1], mean.inputs[1])
+    gap = node("Math", operation="LESS_THAN")
+    gap.inputs[1].default_value = 0.86  # Cycles' noise is narrower around 0.5 than the viewer's: same share of gaps
+    nt.links.new(mean.outputs[0], gap.inputs[0])
+    hole = node("Math", operation="MULTIPLY")
+    nt.links.new(gap.outputs[0], hole.inputs[0]), nt.links.new(is_leaf.outputs[0], hole.inputs[1])
+    shade = node("Math", operation="MULTIPLY_ADD")  # 0.45 + 1.1 b on leaves, 1 elsewhere
+    nt.links.new(noise[1], shade.inputs[0])
+    shade.inputs[1].default_value, shade.inputs[2].default_value = 1.1, 0.45
+    mix = node("Mix", data_type="FLOAT")
+    nt.links.new(is_leaf.outputs[0], mix.inputs["Factor"])
+    fl = [i for i in mix.inputs if i.type == "VALUE" and i.name in ("A", "B")]
+    fl[0].default_value = 1.0
+    nt.links.new(shade.outputs[0], fl[1])
+    mul = node("VectorMath", operation="SCALE")
+    nt.links.new(at.outputs["Color"], mul.inputs[0])
+    nt.links.new(next(o for o in mix.outputs if o.type == "VALUE"), mul.inputs["Scale"])
+    nt.links.new(mul.outputs[0], b.inputs["Base Color"])
+    alpha = node("Math", operation="SUBTRACT")
+    alpha.inputs[0].default_value = 1.0
+    nt.links.new(hole.outputs[0], alpha.inputs[1])
+    nt.links.new(alpha.outputs[0], b.inputs["Alpha"])
+
+
 def prop_material():
     m = bpy.data.materials.new("LV_props")
     m.use_nodes = True
@@ -68,7 +110,12 @@ def prop_material():
     mul.operation, mul.label = "MULTIPLY", "LV_lamp_emission"
     mul.inputs[1].default_value = 0.0
     nt.links.new(at.outputs["Alpha"], mul.inputs[0])
-    nt.links.new(mul.outputs[0], b.inputs["Emission Strength"])
+    pos = nt.nodes.new("ShaderNodeMath")
+    pos.operation = "MAXIMUM"
+    pos.inputs[1].default_value = 0.0
+    nt.links.new(mul.outputs[0], pos.inputs[0])
+    nt.links.new(pos.outputs[0], b.inputs["Emission Strength"])
+    leaves(nt, at, b)
     return m
 
 

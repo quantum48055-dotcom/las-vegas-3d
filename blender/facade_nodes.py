@@ -34,7 +34,7 @@ def build_facade_group(params=None):
     for name, typ in (("U", "NodeSocketFloat"), ("V", "NodeSocketFloat"), ("Seed", "NodeSocketFloat"),
                       ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat"), ("Mull", "NodeSocketFloat"), ("Shop", "NodeSocketFloat")):
         g.interface.new_socket(name, in_out="INPUT", socket_type=typ)
-    for name in ("Window", "Lit", "Cool"):
+    for name in ("Window", "Lit", "Cool", "Relief"):
         g.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketFloat")
     nodes, links = g.nodes, g.links
     gi, go = nodes.new("NodeGroupInput"), nodes.new("NodeGroupOutput")
@@ -99,6 +99,12 @@ def build_facade_group(params=None):
                   _math(nodes, "MULTIPLY_ADD", drawn, links=links, val_b=p["curtain_dim"] - 1.0, val_c=1.0), links=links)
     level = _math(nodes, "MULTIPLY", level, _math(nodes, "MULTIPLY_ADD", shop, links=links, val_b=p["shop_level"] - 1.0, val_c=1.0), links=links)
     lit = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY", win, level, links=links), _math(nodes, "LESS_THAN", h, O, links=links), links=links)
+    # Painted relief (loop 34), the mirror of lv_relief: reveal shadow along the window tops, a joint at every floor
+    top = _math(nodes, "ADD", sill, wh, links=links)
+    reveal = _math(nodes, "MULTIPLY", rect, _math(nodes, "GREATER_THAN", lv, _math(nodes, "SUBTRACT", top, links=links, val_b=p["reveal_m"]), links=links), links=links)
+    joint = _math(nodes, "MULTIPLY", _math(nodes, "LESS_THAN", lv, links=links, val_b=p["ledge_m"]), _math(nodes, "MULTIPLY_ADD", reveal, links=links, val_b=-1.0, val_c=1.0), links=links)
+    links.new(_math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY_ADD", reveal, links=links, val_b=p["reveal_shade"] - 1.0, val_c=1.0),
+                    _math(nodes, "MULTIPLY_ADD", joint, links=links, val_b=p["ledge_shade"] - 1.0, val_c=1.0), links=links), go.inputs["Relief"])
     links.new(win, go.inputs["Window"])
     links.new(lit, go.inputs["Lit"])
     cool_thr = _math(nodes, "MULTIPLY", O, links=links, val_b=p["cool_share"])
@@ -197,7 +203,11 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
         links.new(mull.outputs[1], grp.inputs["Shop"])
         links.new(_math(nodes, "MULTIPLY", mull.outputs[0], links=links, val_b=8.0), grp.inputs["Mull"])
         pane = _math(nodes, "MULTIPLY", grp.outputs["Window"], is_wall, links=links)
-        links.new(_mix(nt, pane, wall, glass), bsdf.inputs["Base Color"])
+        relief = nodes.new("ShaderNodeVectorMath")
+        relief.operation = "SCALE"
+        links.new(_mix(nt, pane, wall, glass), relief.inputs[0])
+        links.new(_math(nodes, "MULTIPLY_ADD", is_wall, _math(nodes, "SUBTRACT", grp.outputs["Relief"], links=links, val_b=1.0), links=links, val_c=1.0), relief.inputs["Scale"])
+        links.new(relief.outputs[0], bsdf.inputs["Base Color"])
         if wash > 0.0:  # coloured light on the walls, strongest at the base (loop 26)
             nc = load_json("data/neon.json")
             wi = _math(nodes, "DIVIDE", _math(nodes, "ADD", _math(nodes, "ROUND", _math(nodes, "MULTIPLY", att.outputs["Alpha"], links=links, val_b=255.0), links=links),

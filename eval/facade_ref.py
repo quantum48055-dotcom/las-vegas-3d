@@ -51,6 +51,22 @@ def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0, 0.0)):
     return tuple(np.where(shop, s, w) for s, w in zip(front, base))
 
 
+def relief_ref(u, v, seed, p, st):
+    """Painted relief (loop 34): reveal shadow along the window tops, a joint at every floor."""
+    f, cu, cv = np.float32, np.floor(u / p["bay_w_m"]), np.floor(v / p["floor_h_m"])
+    lu, lv = np.mod(u / p["bay_w_m"], 1.0) * p["bay_w_m"], np.mod(v / p["floor_h_m"], 1.0) * p["floor_h_m"]
+    a = (cu.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    b = (cv.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    r = (a - np.floor(a)) * f(5.31) + (b - np.floor(b)) * f(8.77)
+    shop = (np.abs(cv) < 0.5) & (r - np.floor(r) + 1e-4 <= st[3])
+    out = np.ones(np.shape(u))
+    for sel, o in ((~shop, st[0]), (shop, 1.0)):
+        w, hgt, sill = window_rect(p, o)
+        rev = (np.abs(lu - p["bay_w_m"] / 2) <= w / 2) & (lv >= sill + hgt - p["reveal_m"]) & (lv <= sill + hgt)
+        out = np.where(sel & rev, p["reveal_shade"], np.where(sel & (lv <= p["ledge_m"]), p["ledge_shade"], out))
+    return out
+
+
 def facade_cells(u, v, seed, occupancy, p, st):
     bay, flo = p["bay_w_m"], p["floor_h_m"]
     lu = np.mod(u / bay, 1.0) * bay

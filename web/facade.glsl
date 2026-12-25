@@ -74,6 +74,18 @@ vec3 lv_facade(vec2 uvm, float seed, float occupancy, vec4 st) {
   return vec3(win, lit, cool);
 }
 
+uniform vec4 uRelief;    // reveal_m, reveal_shade, ledge_m, ledge_shade
+
+// Painted relief of a wall (loop 34): the shadow of the reveal along the top of every window, a dark joint at every floor.
+float lv_relief(vec2 uvm, float seed, vec4 st) {
+  vec2 cellSize = vec2(uBayW, uFloorH), local = fract(uvm / cellSize) * cellSize;
+  st.x = mix(st.x, 1.0, lv_shop(floor(uvm / cellSize), seed, st.w));
+  vec3 w = lv_window(st.x);
+  float top = w.z + w.y, inU = step(abs(local.x - uBayW * 0.5), w.x * 0.5);
+  float reveal = inU * step(top - uRelief.x, local.y) * step(local.y, top), joint = step(local.y, uRelief.z);
+  return mix(1.0, uRelief.y, reveal) * mix(1.0, uRelief.w, joint * (1.0 - reveal));
+}
+
 // Viewer-only filtered variant (loop 11, #37): same cells, hash and lit decision as lv_facade, but the window
 // box is integrated over the pixel footprint (fwidth) instead of hard step() edges, and when a bay or floor
 // shrinks toward ~1 px the result fades to its cell mean (window share, occupancy, cool share) so distant
