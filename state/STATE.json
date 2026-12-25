@@ -1,6 +1,6 @@
 {
-  "loop": 29,
-  "lock": "2026-12-25T20:59Z loop-29",
+  "loop": 30,
+  "lock": null,
   "last_kept": 90,
   "best": 90,
   "kept_commits": {
@@ -30,9 +30,10 @@
     "loop-24": "8a989d9",
     "loop-25": "133a44b",
     "loop-26": "3ed0c2c",
-    "loop-27": "c0ace58"
+    "loop-27": "c0ace58",
+    "loop-29": "89e5e04"
   },
-  "next_hint": "Same street edges inside the ground mesh; roof relief from the lidar",
+  "next_hint": "Water show on the lake; shopfronts at street level",
   "best_loop": 27,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
