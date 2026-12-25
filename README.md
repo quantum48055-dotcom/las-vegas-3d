@@ -47,6 +47,10 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 - `geo/lidar_valley.py` + `geo/valley.py`: the whole Las Vegas valley at 20 m from public-domain lidar, plus mountain colours from the DEM, as the texture of the far terrain.
 - `match` in the evaluation compares viewer and Cycles frames camera by camera.
 
+## Streets (loop 23)
+
+`geo/roads_fetch.py` (USGS National Map centrelines) and `geo/roads.py` (moved onto the lidar asphalt, width measured, lane paint), `geo/lidar_cars.py` (parked cars the lidar saw). All of it ships as props.
+
 ## Evaluation in a real browser (loop 14)
 
 `scripts/bootstrap.sh` installs a headless Chrome. `eval/probe.js` flies the tour and screenshots every camera, `eval/glsl_runtime.py` runs

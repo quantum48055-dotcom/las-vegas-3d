@@ -25,7 +25,7 @@ RAW_DIR = os.path.join(os.environ["LV_TILES_OUT"], "raw") if os.environ.get("LV_
 OUT_DIR = os.environ.get("LV_TILES_OUT") or os.path.join(ROOT, "web", "tiles")
 CACHE = os.path.join(OUT_DIR, ".cache.json")
 DATA_INPUTS = ["data/aoi.json", "data/landmarks.json", "data/facade.json", "data/dem/hero_10m.tif",
-               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/lidar/trees.json.gz", "data/ground.json", "data/props.json", "data/valley.json", "data/lidar/valley.webp"]  # per-tile geometry inputs
+               "data/dem/ring_30m.tif", "data/lidar/buildings.json.gz", "data/lidar/trees.json.gz", "data/ground.json", "data/props.json", "data/road_lines.json.gz", "data/lidar/cars.json.gz", "data/valley.json", "data/lidar/valley.webp"]  # per-tile geometry inputs
 GROUND = {"name": "desert_ground", "pbrMetallicRoughness":
           {"baseColorFactor": [0.38, 0.25, 0.14, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.95}}  # linear (sRGB ~165,137,105)
 
@@ -257,6 +257,8 @@ def build_all(force=False):
     stats = lidar_stats()
     manifest["coverage_pct"] = stats.get("hero_coverage_pct") if any(t["kind"] == "hero" for t in tiles) else None
     manifest["coverage_ref"] = "USGS 3DEP lidar building mask"
+    import gzip
+    manifest["roads"] = json.load(gzip.open(os.path.join(ROOT, "data", "road_lines.json.gz"), "rt"))["stats"]
     from geo.hotspots import build_hotspots
     manifest["hotspots"] = build_hotspots(manifest["landmarks"])
     with open(os.path.join(OUT_DIR, "manifest.json"), "w") as f:

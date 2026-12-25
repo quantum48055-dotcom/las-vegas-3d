@@ -1,4 +1,4 @@
-"""Prop instances per tile (loop 20, functions only): lidar trees, streetlights and rooftop units -> <tile>.props binaries.
+"""Prop instances per tile (loops 20, 23, functions only): lidar trees, streetlights, rooftop units, parked cars, lane paint -> <tile>.props binaries.
 
 Record, 12 bytes little-endian: x, z (uint16, 2 cm from the tile's west / north edge), y (int16, dm, scene height), type (uint8), yaw
 (uint8, 256 steps, counter-clockwise from +x), height (uint8, 0.2 m), radius (uint8, 0.1 m), shade (uint8, colour variation), spare."""
@@ -13,7 +13,7 @@ import shapely
 
 from geo.buildings import landmark_zones
 from geo.project import ROOT, load_json
-from geo.terrain import ground_y
+from geo.terrain import mesh_y
 
 REC = np.dtype([("x", "<u2"), ("z", "<u2"), ("y", "<i2"), ("t", "u1"), ("yaw", "u1"), ("h", "u1"), ("r", "u1"), ("s", "u1"), ("pad", "u1")])
 
@@ -41,7 +41,7 @@ def tree_rows(cells, cfg):
         palm = (h >= cfg["palm_h_m"]) & (r < h * cfg["palm_ratio"])
         kind = np.where(palm, 1, np.where(h < cfg["bush_h_m"], 2, 0))
         r = np.where(palm, np.clip(r, 1.9, 3.2), np.clip(r, 0.9, 8.0))
-        out.append(np.stack([e, n, ground_y(e, n) - 0.1, kind, hash01(e, n, 3.0) * 2 * math.pi, h, r], 1))
+        out.append(np.stack([e, n, mesh_y(e, n) - 0.1, kind, hash01(e, n, 3.0) * 2 * math.pi, h, r], 1))
     return out
 
 
@@ -51,7 +51,34 @@ def lamp_rows(lamps, cfg):
     a = np.array([[x, y, 3 if k == "road" else 4, yaw] for x, y, k, yaw in lamps], float)
     road = a[:, 2] == 3
     h = np.where(road, cfg["lamp"]["road_h_m"], cfg["lamp"]["lot_h_m"])
-    return [np.stack([a[:, 0], a[:, 1], ground_y(a[:, 0], a[:, 1]) - 0.1, a[:, 2], a[:, 3], h, np.where(road, 2.6, 1.4)], 1)]
+    return [np.stack([a[:, 0], a[:, 1], mesh_y(a[:, 0], a[:, 1]) - 0.1, a[:, 2], a[:, 3], h, np.where(road, 2.6, 1.4)], 1)]
+
+
+@lru_cache(maxsize=1)
+def car_cells():
+    p = os.path.join(ROOT, "data", "lidar", "cars.json.gz")
+    return json.load(gzip.open(p, "rt"))["cells"] if os.path.exists(p) else {}
+
+
+def car_rows(cells, cfg):
+    out = []
+    for q in cells:
+        c = np.asarray(car_cells().get(q, []), float).reshape(-1, 3)
+        if not len(c):
+            continue
+        i, j = (int(v) for v in q.split("_"))
+        e, n = i * 500 + c[:, 0] / 10, j * 500 + c[:, 1] / 10
+        turn = np.where(hash01(e, n, 5.0) < 0.5, 0, math.pi)
+        out.append(np.stack([e, n, mesh_y(e, n), np.full(len(c), 6), np.radians(c[:, 2]) + turn, np.full(len(c), cfg["car"]["height_m"]) * (0.95 + 0.3 * hash01(e, n, 6.0) ** 3),
+                             np.full(len(c), cfg["car"]["length_m"] / 2) * (0.92 + 0.16 * hash01(e, n, 7.0))], 1))
+    return out
+
+
+def lane_rows(tile):
+    from geo.roads import lane_paint
+    a, s = lane_paint(), tile["size_m"] / 2
+    a = a[(np.abs(a[:, 0] - tile["center_en"][0]) <= s) & (np.abs(a[:, 1] - tile["center_en"][1]) <= s)]
+    return [np.stack([a[:, 0], a[:, 1], mesh_y(a[:, 0], a[:, 1]), a[:, 2], a[:, 3], np.full(len(a), 0.2), a[:, 4]], 1)] if len(a) else []
 
 
 def roof_rows(blds, cfg):
@@ -87,7 +114,7 @@ def tile_props(tile, cells, blds, lamps):
     cfg = load_json("data/props.json")
     s = tile["size_m"]
     w, north = tile["center_en"][0] - s / 2, tile["center_en"][1] + s / 2
-    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(blds, cfg)
+    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(blds, cfg) + car_rows(cells, cfg) + lane_rows(tile)
     a = np.concatenate(rows) if rows else np.zeros((0, 7))
     a = a[(a[:, 0] >= w) & (a[:, 0] < w + s) & (a[:, 1] <= north) & (a[:, 1] > north - s)]
     for e, n, r in landmark_zones():  # nothing grows inside a landmark or through the canopy

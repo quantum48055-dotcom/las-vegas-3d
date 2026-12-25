@@ -74,7 +74,7 @@ function meshFor(p, k, l, need) {
     m = new THREE.InstancedMesh(p.geos[k][l], p.mats[k], Math.ceil(need * 1.4) + 64);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3);
     m.frustumCulled = false;
-    m.castShadow = true;
+    m.castShadow = !p.types[k].flat;
     m.receiveShadow = true;
     m.name = `props_${p.types[k].name}_${l ? 'simple' : 'near'}`;
     p.meshes[k][l] = m;
@@ -93,11 +93,11 @@ export function updateProps(p, pos, force) {
     if (!n) { if (p.meshes[k][l]) p.meshes[k][l].count = 0; return; }
     const m = meshFor(p, k, l, n), M = m.instanceMatrix.array, C = m.instanceColor.array;
     for (let q = 0; q < n; q += 1) {
-      const a = list[2 * q], o = list[2 * q + 1], c = Math.cos(a[o + 4]) * a[o + 6], s = Math.sin(a[o + 4]) * a[o + 6], w = q * 16, f = 0.72 + 0.56 * a[o + 7];
+      const a = list[2 * q], o = list[2 * q + 1], c = Math.cos(a[o + 4]) * a[o + 6], s = Math.sin(a[o + 4]) * a[o + 6], w = q * 16, f = 0.72 + 0.56 * a[o + 7], tn = p.types[k].tints, tc = tn && tn[Math.min(tn.length - 1, Math.floor(a[o + 7] * tn.length))];
       // yaw is counter-clockwise from +x seen from above; scene z points south
       M[w] = c; M[w + 1] = 0; M[w + 2] = -s; M[w + 3] = 0; M[w + 4] = 0; M[w + 5] = a[o + 5]; M[w + 6] = 0; M[w + 7] = 0;
       M[w + 8] = s; M[w + 9] = 0; M[w + 10] = c; M[w + 11] = 0; M[w + 12] = a[o]; M[w + 13] = a[o + 1]; M[w + 14] = a[o + 2]; M[w + 15] = 1;
-      C[q * 3] = f; C[q * 3 + 1] = f; C[q * 3 + 2] = f * 0.96;
+      if (tc) C.set(tc, q * 3); else { C[q * 3] = f; C[q * 3 + 1] = f; C[q * 3 + 2] = f * 0.96; }
     }
     m.count = n;
     p.count += n;

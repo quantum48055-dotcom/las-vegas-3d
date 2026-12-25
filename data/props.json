@@ -1,5 +1,5 @@
 {
- "_note": "Loop 20: instanced props shared by both renderers. Prototype meshes come from geo/prop_shapes.py (unit height, unit radius), instances from the lidar trees, the streetlight positions of geo/ground.py and roofs of geo/buildings.py. max_m: draw distance (props shrink away over the last 20 %); near_m: distance of the detailed mesh, beyond it the simple one. Colours linear RGB. Palms: lidar crowns at least palm_h_m tall whose radius is under palm_ratio x height.",
+ "_note": "Loop 20: instanced props shared by both renderers. Prototype meshes come from geo/prop_shapes.py (unit height, unit radius), instances from the lidar trees, the streetlight positions of geo/ground.py and roofs of geo/buildings.py. max_m: draw distance (props shrink away over the last 20 %); near_m: distance of the detailed mesh, beyond it the simple one. Colours linear RGB. Palms: lidar crowns at least palm_h_m tall whose radius is under palm_ratio x height. Loop 23: cars where the lidar saw car-sized blobs on asphalt (geo/lidar_cars.py; tints: paint colours picked per car); lane paint along the road lines (geo/roads.py), flat props that cast no shadow.",
  "palm_h_m": 6.5,
  "palm_ratio": 0.3,
  "bush_h_m": 3.0,
@@ -33,6 +33,40 @@
    "name": "roof_unit",
    "near_m": 600,
    "max_m": 1900
+  },
+  {
+   "name": "car",
+   "near_m": 160,
+   "max_m": 1100,
+   "tints": [
+    [0.75, 0.75, 0.74],
+    [0.75, 0.75, 0.74],
+    [0.02, 0.02, 0.024],
+    [0.05, 0.052, 0.056],
+    [0.28, 0.29, 0.3],
+    [0.42, 0.42, 0.42],
+    [0.3, 0.02, 0.018],
+    [0.025, 0.06, 0.2],
+    [0.32, 0.25, 0.17]
+   ]
+  },
+  {
+   "name": "lane_dash",
+   "near_m": 10,
+   "max_m": 420,
+   "flat": true
+  },
+  {
+   "name": "lane_line",
+   "near_m": 10,
+   "max_m": 420,
+   "flat": true
+  },
+  {
+   "name": "lane_yellow",
+   "near_m": 10,
+   "max_m": 420,
+   "flat": true
   }
  ],
  "colors": {
@@ -45,7 +79,11 @@
   "unit": [0.42, 0.42, 0.41],
   "unit_dark": [0.06, 0.06, 0.065],
   "lamp_warm": [1.0, 0.66, 0.34],
-  "lamp_white": [0.95, 0.92, 0.84]
+  "lamp_white": [0.95, 0.92, 0.84],
+  "paint": [0.62, 0.61, 0.57],
+  "paint_yellow": [0.62, 0.36, 0.03],
+  "car_glass": [0.012, 0.014, 0.018],
+  "car_tyre": [0.015, 0.015, 0.015]
  },
  "lamp": {
   "road_h_m": 10.5,
@@ -56,5 +94,15 @@
   "area_per_unit_m2": 420,
   "max_units": 12,
   "tower_penthouse_h_m": 45
+ },
+ "car": {
+  "length_m": 4.6,
+  "height_m": 1.5
+ },
+ "lanes": {
+  "lane_m": 3.5,
+  "dash_every_m": 12.0,
+  "dash_m": 3.0,
+  "junction_m": 16.0
  }
 }

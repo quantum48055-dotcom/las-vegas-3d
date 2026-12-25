@@ -98,4 +98,4 @@ def ring_assets(extent):
               ("lidar_albedo_outer", webp(srgb8(far), v["quality"]))]
     mat = lambda name, k, em: {"name": name, "pbrMetallicRoughness": {"baseColorTexture": {"index": k}, "metallicFactor": 0.0, "roughnessFactor": 0.95},  # noqa: E731
                                **({"emissiveFactor": [1.0, 1.0, 1.0], "emissiveTexture": {"index": em}} if em is not None else {})}
-    return [mat("far_ground_valley", 0, 1), mat("far_ground_outer", 2, None)], images
+    return [mat("far_ground_valley", 0, 1), mat("far_mountains", 2, None)], images

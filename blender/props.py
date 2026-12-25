@@ -21,7 +21,7 @@ def tile_instances(tile):
                      a["h"] / 5, a["r"] / 10, a["s"] / 255], 1)
 
 
-def bake(name, shape, inst, mat, max_m, dist):
+def bake(name, shape, inst, mat, max_m, dist, tints=None):
     """One mesh holding every instance: positions, flat colours (r, g, b, glow)."""
     p, c = np.array(shape["p"]).reshape(-1, 3), np.array(shape["c"]).reshape(-1, 4)
     i, nv, k = np.array(shape["i"]).reshape(-1, 3), len(shape["p"]) // 3, len(inst)
@@ -35,8 +35,9 @@ def bake(name, shape, inst, mat, max_m, dist):
     pos = np.stack([x, -z, y], -1).reshape(-1, 3).astype(np.float32)
     tri = (i[None] + (np.arange(k) * nv)[:, None, None]).reshape(-1)
     f = (0.72 + 0.56 * inst[:, 7:8])
+    tint = np.asarray(tints)[np.minimum((inst[:, 7] * len(tints)).astype(int), len(tints) - 1)] if tints else f * [1, 1, 0.96]
     col = np.empty((k, nv, 4), np.float32)
-    col[..., 0], col[..., 1], col[..., 2], col[..., 3] = c[:, 0] * f, c[:, 1] * f, c[:, 2] * f * 0.96, c[:, 3]
+    col[..., :3], col[..., 3] = c[None, :, :3] * tint[:, None], c[:, 3]
     me = bpy.data.meshes.new(name)
     me.vertices.add(len(pos))
     me.vertices.foreach_set("co", pos.ravel())
@@ -88,5 +89,5 @@ def add_props(tiles, cam_pos):
         for key, sel in (("near", d < t["near_m"]), ("simple", (d >= t["near_m"]) & (d < t["max_m"]))):
             q = sel & (a[:, 3] == k)
             if q.any():
-                out.append(bake(f"props_{t['name']}_{key}", t[key], a[q], mat, t["max_m"], d[q]).name)
+                out.append(bake(f"props_{t['name']}_{key}", t[key], a[q], mat, t["max_m"], d[q], t.get("tints")).name)
     return out

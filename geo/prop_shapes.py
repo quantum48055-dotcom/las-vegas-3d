@@ -109,6 +109,39 @@ def lamp(cfg, color, arm, near):
     return parts
 
 
+def prism(base, top, y0, y1, color):
+    """Box with its own bottom and top rectangle (x0, x1, half z): car bodies and cabins; flat normals, no bottom."""
+    a = [(base[0], y0, -base[2]), (base[1], y0, -base[2]), (base[1], y0, base[2]), (base[0], y0, base[2])]
+    b = [(top[0], y1, -top[2]), (top[1], y1, -top[2]), (top[1], y1, top[2]), (top[0], y1, top[2])]
+    p, n, i = [], [], []
+    for q in [(a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]) for k in range(4)] + [tuple(b[::-1])]:
+        q = np.array(q, float)
+        m = np.cross(q[1] - q[0], q[2] - q[0])
+        i += [len(p) * 4 + k for k in (0, 1, 2, 0, 2, 3)]
+        p.append(q), n.append(np.tile(m / np.linalg.norm(m), (4, 1)))
+    return np.concatenate(p), np.concatenate(n), color, 0.0, i
+
+
+def car(c, near):
+    """Unit half length along x, unit height: plain body in white (tinted per car), dark glass, tyres. No make, no badge."""
+    body = prism((-0.98, 0.98, 0.385), (-1.0, 0.96, 0.39), 0.16, 0.58, [1.0, 1.0, 1.0])
+    glass = prism((-0.72, 0.42, 0.36), (-0.5, 0.12, 0.3), 0.58, 0.96, c["car_glass"])
+    if not near:
+        return [body, glass]
+    roof = prism((-0.5, 0.12, 0.3), (-0.46, 0.08, 0.28), 0.965, 1.0, [1.0, 1.0, 1.0])
+    tyres = [prism((x - 0.14, x + 0.14, 0.40), (x - 0.12, x + 0.12, 0.40), 0.0, 0.4, c["car_tyre"]) for x in (-0.62, 0.6)]
+    return [body, glass, roof] + tyres
+
+
+def strip(half_z, color, n=(0,)):
+    """Flat paint: |x| <= 1, one strip per z offset, 0.3 of the record height above the ground."""
+    out = []
+    for z in n:
+        p = np.array([(-1, 0.3, z - half_z), (-1, 0.3, z + half_z), (1, 0.3, z + half_z), (1, 0.3, z - half_z)], float)
+        out.append((p, np.tile([0, 1.0, 0], (4, 1)), color, 0.0, [0, 1, 2, 0, 2, 3]))
+    return out
+
+
 def shapes(cfg):
     """{type: {near, simple}} -> (pos, nrm, col, glow, idx)."""
     c = cfg["colors"]
@@ -123,6 +156,10 @@ def shapes(cfg):
          "lot_lamp": (lamp(cfg, c["lamp_white"], False, True), lamp(cfg, c["lamp_white"], False, False)),
          "roof_unit": ([box((-1, 0, -0.7), (1, 0.86, 0.7), c["unit"]), stick((-0.45, 0.86, 0), (-0.45, 1, 0), 0.42, 0.42, c["unit_dark"], 8, cap=True),
                         stick((0.45, 0.86, 0), (0.45, 1, 0), 0.42, 0.42, c["unit_dark"], 8, cap=True)], [box((-1, 0, -0.7), (1, 0.95, 0.7), c["unit"])])}
+    s["car"] = (car(c, True), car(c, False))
+    s["lane_dash"] = (strip(0.06, c["paint"]),) * 2
+    s["lane_line"] = (strip(0.012, c["paint"]),) * 2
+    s["lane_yellow"] = (strip(0.012, c["paint_yellow"], (-0.03, 0.03)),) * 2
     return {k: {"near": merge(a), "simple": merge(b)} for k, (a, b) in s.items()}
 
 

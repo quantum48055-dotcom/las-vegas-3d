@@ -343,7 +343,7 @@ def geo_metrics():
     man = load_manifest()
     real_tiles = [t for t in man["tiles"] if t["kind"] != "placeholder"]
     return {"osm_files": len(osm), "real_tiles": len(real_tiles), "buildings": man.get("buildings", 0),
-            "coverage_pct": man.get("coverage_pct"), "landmark_err_pct": man.get("landmark_err_pct"),
+            "coverage_pct": man.get("coverage_pct"), "landmark_err_pct": man.get("landmark_err_pct"), "roads": man.get("roads"),
             "coverage_ref": man.get("coverage_ref"), "dem_files": len(glob.glob(os.path.join(ROOT, "data", "dem", "*.tif")))}
 
 
@@ -672,14 +672,14 @@ def match_check():
 
 
 def props_check(manifest, g2):
-    """Loop 20: .props files against the lidar: counts equal the manifest, trees and lamps stand on the DEM (<= 0.25 m), rooftop units
+    """Loop 20: .props files against the lidar: counts equal the manifest, trees and lamps, cars and paint sit on the terrain mesh (<= 0.12 m), rooftop units
     on a roof, no trunk inside a building; the browser drew instances (draw calls of the probe include them)."""
     import numpy as np
     import shapely
     sys.path.insert(0, ROOT)
     from geo.buildings import tile_buildings
     from geo.props import read_props
-    from geo.terrain import ground_y
+    from geo.terrain import mesh_y
     n = off = inside = air = 0
     tiles = [t for t in manifest["tiles"] if t.get("props") is not None]
     for t in tiles[::12]:
@@ -690,7 +690,7 @@ def props_check(manifest, g2):
             continue
         g, tree = a[:, 3] != 5, shapely.STRtree([b["poly"] for b in blds])
         n += len(a)
-        off += int((np.abs(a[g, 1] + 0.1 - ground_y(a[g, 0], a[g, 2])) > 0.25).sum())
+        off += int((np.abs(a[g, 1] + 0.1 * (a[g, 3] < 5) - mesh_y(a[g, 0], a[g, 2])) > 0.12).sum())
         hits = np.zeros(len(a), bool)
         hits[tree.query(shapely.points(a[:, 0], a[:, 2]), predicate="within")[0]] = True
         inside += int((hits & g).sum())

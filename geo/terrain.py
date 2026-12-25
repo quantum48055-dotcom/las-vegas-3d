@@ -48,6 +48,15 @@ def ground_y(east, north):
     return z - load_json("data/aoi.json")["datum_m"]
 
 
+def mesh_y(east, north, step=25.0):
+    """Height of the shipped terrain mesh (terrain_patch triangles on the `step` lattice), so flat props lie on it, not on the DEM."""
+    e, n = np.asarray(east, float), np.asarray(north, float)
+    i, j = np.floor(e / step), np.floor(n / step)
+    fx, fy = e / step - i, n / step - j
+    a, b, c, d = (ground_y((i + di) * step, (j + dj) * step) for dj, di in ((0, 0), (0, 1), (1, 0), (1, 1)))
+    return np.where(fx + fy <= 1, a + (b - a) * fx + (c - a) * fy, d + (c - d) * (1 - fx) + (b - d) * (1 - fy))
+
+
 def vertex_normals(pos, idx):
     """Area-weighted smooth vertex normals for an indexed triangle mesh."""
     pos = np.asarray(pos, np.float64).reshape(-1, 3)
