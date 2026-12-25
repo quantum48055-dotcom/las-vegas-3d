@@ -15,3 +15,6 @@ atlas each + hulls of the larger buildings) covers the whole AOI, so nothing pop
 ## Student
 geo/farcity.py, web/lod.js, per-kind load_m/unload_m, material patch chain in main.js, facade UVs as 16-bit decimetres, joined far meshes
 (geo/optimize.mjs), ground_y falls back to the ring DEM in nodata corners, determinism on a fixed 12-tile sample.
+
+## Evaluator / Decide
+Separate evaluator subagent: 71 (geo 22, day 10, night 10, web 16, code 13). Acceptance 1–4 pass. KEEP: 71 > 68.
