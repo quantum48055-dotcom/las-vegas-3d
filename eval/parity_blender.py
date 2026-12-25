@@ -18,6 +18,7 @@ from facade_ref import facade_ref  # noqa: E402
 
 W_M, H_M, PX_PER_M = 30.0, 35.0, 4  # 120 x 140 px
 SEED = 0.37
+ST = (0.7, 0.35)  # open, blank (loop 18)
 OCC = load_json("data/lighting.json")["presets"]["night"]["window_occupancy"]  # loop 10: from the night preset
 
 
@@ -36,6 +37,7 @@ def make_plane(scene, group):
     grp.node_tree = group
     grp.inputs["Seed"].default_value = SEED
     grp.inputs["Occupancy"].default_value = OCC
+    grp.inputs["Open"].default_value, grp.inputs["Blank"].default_value = ST
     comb = nt.nodes.new("ShaderNodeCombineXYZ")
     emit = nt.nodes.new("ShaderNodeEmission")
     out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -82,7 +84,7 @@ def main():
     xs = (np.arange(w) + 0.5) / PX_PER_M + (W_M - w / PX_PER_M) / 2
     ys = (np.arange(h) + 0.5) / PX_PER_M
     U, V = np.meshgrid(xs, ys)
-    win, lit, cool = facade_ref(U, V, SEED, OCC, p)
+    win, lit, cool = facade_ref(U, V, SEED, OCC, p, ST)
     bw, bl, bc = px[..., 0] > 0.5, px[..., 1] > 0.5, px[..., 2] > 0.5
     mism_w = float(np.mean(bw != (win > 0.5)))
     mism_l = float(np.mean(bl != (lit > 0.5)))

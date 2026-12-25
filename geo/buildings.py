@@ -1,7 +1,7 @@
 """Extruded buildings from data/lidar/buildings.json.gz (USGS 3DEP roof levels) as facade meshes (functions only).
 
 Facade convention (geo/export.py): TEXCOORD_0 = (u along the wall in metres, v height above ground), COLOR_0 = (seed, type/255,
-tint, 1). Every wall edge spans a whole number of window bays, so windows never cut across corners; walls too short for a bay
+style/255, 1). Every wall edge spans a whole number of window bays, so windows never cut across corners; walls too short for a bay
 keep u inside the window gap. Roofs carry type 0 (no windows). One primitive per tile.
 """
 import gzip
@@ -103,6 +103,49 @@ def facade_type(b, area):
     return "office"
 
 
+def style_index():
+    return {st["name"]: k for k, st in enumerate(load_json("data/facade.json")["styles"])}
+
+
+STYLE_POOL = {"resort": ("resort_tan", "resort_white", "resort_bronze_glass", "resort_blue_glass", "resort_terracotta", "resort_tan", "resort_white"),
+              "office": ("office_concrete", "office_glass", "resort_tan", "office_concrete", "resort_white"),
+              "retail": ("retail_stucco", "retail_white", "retail_stucco"), "garage": ("garage",), "structure": ("structure",),
+              "residential": ("house_tan", "house_white", "house_rose", "house_tan")}
+ROOF_POOL = {"residential": ("roof_tile", "roof_tan", "roof_tile", "roof_grey"), "structure": ("structure",)}
+
+
+def pick(pool, seed, salt):
+    v = math.sin(seed * 91.7 + salt) * 9301.13
+    return pool[int((v - math.floor(v)) * len(pool)) % len(pool)]
+
+
+def assign_styles(blds):
+    """One facade style per building: touching roof levels (podium parts, tower setbacks) of the same type share it, and a
+    published tower brings the style data/landmarks.json gives it. Deterministic (geometry order + footprint seeds)."""
+    lm_style = {lm["id"]: lm["style"] for lm in load_json("data/landmarks.json")["landmarks"] if "style" in lm}
+    names = style_index()
+    tree = shapely.STRtree([b["poly"] for b in blds])
+    group = list(range(len(blds)))
+
+    def root(k):
+        while group[k] != k:
+            group[k] = group[group[k]]
+            k = group[k]
+        return k
+    pairs = tree.query([b["poly"] for b in blds], predicate="dwithin", distance=1.5).T if blds else []
+    for a, b in pairs:
+        if a < b and blds[a]["type"] == blds[b]["type"]:
+            ra, rb = root(a), root(b)
+            group[max(ra, rb)] = min(ra, rb)
+    fixed = {root(k): lm_style[b["landmark"]] for k, b in enumerate(blds) if b.get("landmark") in lm_style}
+    for k, b in enumerate(blds):
+        r = root(k)
+        s0 = blds[r]["seed"]
+        b["style"] = names[fixed.get(r) or pick(STYLE_POOL[b["type"]], s0, 1.0)]
+        b["roof"] = names[pick(ROOF_POOL.get(b["type"], ("roof_light", "roof_light", "roof_tan", "roof_grey")), s0, 2.0)]
+    return blds
+
+
 def tile_buildings(cell_keys):
     out = []
     zones = landmark_zones()
@@ -122,7 +165,7 @@ def tile_buildings(cell_keys):
             b["type"] = facade_type(b, b["poly"].area)
             b["seed"] = seed_of(b)
             out.append(b)
-    return out
+    return assign_styles(out)
 
 
 def ccw(ring, want=True):
@@ -169,18 +212,19 @@ def buildings_primitive(blds, material):
     """All buildings of a tile as one primitive (walls first, then roofs)."""
     if not blds:
         return None
-    bay = load_json("data/facade.json")["bay_w_m"]
+    fp = load_json("data/facade.json")
     P, N, U, C, I, off = [], [], [], [], [], 0
     R = []
     for b in blds:
         ground, top = b["z0"], b["z0"] + b["h"]
-        t = FACADE_TYPES[b["type"]] / 255.0
+        t, st = FACADE_TYPES[b["type"]] / 255.0, fp["styles"][b["style"]]
+        scale = np.array([fp["bay_w_m"] / st["bay_m"], fp["floor_h_m"] / st["floor_m"]])  # real cells -> shader cells
         for k, ring in enumerate(b["rings"]):
-            pos, nrm, uv = wall_arrays(ccw(ring, k == 0), ground - 1.5, top, ground, bay)
+            pos, nrm, uv = wall_arrays(ccw(ring, k == 0), ground - 1.5, top, ground, st["bay_m"])
             q = np.arange(len(pos) // 4, dtype=np.uint32)[:, None] * 4 + off
             I.append((q + np.array([0, 1, 2, 0, 2, 3], np.uint32)).ravel())
-            P.append(pos), N.append(nrm), U.append(uv)
-            C.append(np.tile([b["seed"], t, 0.0, 1.0], (len(pos), 1)))
+            P.append(pos), N.append(nrm), U.append(uv * scale)
+            C.append(np.tile([b["seed"], t, b["style"] / 255.0, 1.0], (len(pos), 1)))
             off += len(pos)
         R.append((b, top))
     for b, top in R:
@@ -189,7 +233,7 @@ def buildings_primitive(blds, material):
             continue
         pos, idx = r
         P.append(pos), N.append(np.tile([0.0, 1.0, 0.0], (len(pos), 1))), U.append(np.zeros((len(pos), 2)))
-        C.append(np.tile([b["seed"], 0.0, 0.0, 1.0], (len(pos), 1)))
+        C.append(np.tile([b["seed"], 0.0, b["roof"] / 255.0, 1.0], (len(pos), 1)))
         I.append(idx + off)
         off += len(pos)
     return mesh_primitive(np.concatenate(P), np.concatenate(I), normals=np.concatenate(N), uvs=np.concatenate(U),

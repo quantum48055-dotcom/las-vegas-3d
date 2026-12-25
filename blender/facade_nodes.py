@@ -12,7 +12,7 @@ from common import load_json
 GROUP = "LV_Facade"
 
 
-def _math(nodes, op, a=None, b=None, links=None, val_b=None):
+def _math(nodes, op, a=None, b=None, links=None, val_b=None, val_c=None):
     n = nodes.new("ShaderNodeMath")
     n.operation = op
     if a is not None:
@@ -21,6 +21,8 @@ def _math(nodes, op, a=None, b=None, links=None, val_b=None):
         links.new(b, n.inputs[1])
     elif val_b is not None:
         n.inputs[1].default_value = val_b
+    if val_c is not None:
+        n.inputs[2].default_value = val_c
     return n.outputs[0]
 
 
@@ -30,7 +32,7 @@ def build_facade_group(params=None):
         bpy.data.node_groups.remove(bpy.data.node_groups[GROUP])
     g = bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
     for name, typ in (("U", "NodeSocketFloat"), ("V", "NodeSocketFloat"), ("Seed", "NodeSocketFloat"),
-                      ("Occupancy", "NodeSocketFloat")):
+                      ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat")):
         g.interface.new_socket(name, in_out="INPUT", socket_type=typ)
     for name in ("Window", "Lit", "Cool"):
         g.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketFloat")
@@ -41,12 +43,18 @@ def build_facade_group(params=None):
     # local coords inside the bay/floor cell
     lu = _math(nodes, "MULTIPLY", _math(nodes, "FRACT", _math(nodes, "DIVIDE", U, links=links, val_b=bay), links=links), links=links, val_b=bay)
     lv = _math(nodes, "MULTIPLY", _math(nodes, "FRACT", _math(nodes, "DIVIDE", V, links=links, val_b=flo), links=links), links=links, val_b=flo)
-    half_gap = (bay - p["window_w_m"]) / 2.0
-    in_u = _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", lu, links=links, val_b=half_gap),
-                 _math(nodes, "LESS_THAN", lu, links=links, val_b=bay - half_gap), links=links)
-    in_v = _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", lv, links=links, val_b=p["sill_m"]),
-                 _math(nodes, "LESS_THAN", lv, links=links, val_b=p["sill_m"] + p["window_h_m"]), links=links)
-    win = _math(nodes, "MULTIPLY", in_u, in_v, links=links)
+    # window rectangle of the style: base + (open share of the cell - base) * open
+    OP = gi.outputs["Open"]
+    lerp = lambda a, b: _math(nodes, "MULTIPLY_ADD", OP, links=links, val_b=b - a, val_c=a)  # noqa: E731
+    ww = lerp(p["window_w_m"], p["open_w"] * bay)
+    wh = lerp(p["window_h_m"], p["open_h"] * flo)
+    sill = lerp(p["sill_m"], p["open_sill"] * flo)
+    half_gap = _math(nodes, "MULTIPLY_ADD", ww, links=links, val_b=-0.5, val_c=bay / 2.0)
+    in_u = _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", lu, half_gap, links=links),
+                 _math(nodes, "LESS_THAN", lu, _math(nodes, "MULTIPLY_ADD", half_gap, links=links, val_b=-1.0, val_c=bay), links=links), links=links)
+    in_v = _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", lv, sill, links=links),
+                 _math(nodes, "LESS_THAN", lv, _math(nodes, "ADD", sill, wh, links=links), links=links), links=links)
+    rect = _math(nodes, "MULTIPLY", in_u, in_v, links=links)
     cu = _math(nodes, "FLOOR", _math(nodes, "DIVIDE", U, links=links, val_b=bay), links=links)
     cv = _math(nodes, "FLOOR", _math(nodes, "DIVIDE", V, links=links, val_b=flo), links=links)
     # 2-D sine-free hash (loop 10): a = fract(pu*k), b = fract(pv*k); d = a(b+k2) + b(a+k2) + a(a+k2);
@@ -63,6 +71,9 @@ def build_facade_group(params=None):
               _math(nodes, "ADD", _math(nodes, "ADD", a, b, links=links), _math(nodes, "MULTIPLY", d, links=links, val_b=2.0), links=links),
               _math(nodes, "ADD", a, d, links=links), links=links)
     h = _math(nodes, "FRACT", x, links=links)
+    keep = _math(nodes, "GREATER_THAN", _math(nodes, "FRACT", _math(nodes, "MULTIPLY", h, links=links, val_b=17.0), links=links),
+                 _math(nodes, "SUBTRACT", gi.outputs["Blank"], links=links, val_b=1e-6), links=links)
+    win = _math(nodes, "MULTIPLY", rect, keep, links=links)
     lit = _math(nodes, "MULTIPLY", win, _math(nodes, "LESS_THAN", h, O, links=links), links=links)
     links.new(win, go.inputs["Window"])
     links.new(lit, go.inputs["Lit"])
@@ -89,9 +100,33 @@ def _facade_mesh_materials():
     return out
 
 
-def apply_windows_to_material(mat, uv_name, col_name, occupancy, emission, fp):
-    """Lit windows -> emission. U, V from the glTF UV (the importer stores V as 1 - v), seed = colour R,
-    facade parts only (colour G = facade_type / 255 > 0; meshes without the attribute read 0)."""
+def _ramp(nt, fac, colors):
+    """Style lookup: constant colour ramp, entry k for fac in [k, k + 1) / n."""
+    n = nt.nodes.new("ShaderNodeValToRGB")
+    cr = n.color_ramp
+    cr.interpolation = "CONSTANT"
+    while len(cr.elements) < len(colors):
+        cr.elements.new(1.0)
+    for k, c in enumerate(colors):
+        cr.elements[k].position = max(0.0, k / len(colors) - 1e-4)
+        cr.elements[k].color = (*c, 1.0)
+    nt.links.new(fac, n.inputs[0])
+    return n.outputs[0]
+
+
+def _mix(nt, fac, a, b):
+    n = nt.nodes.new("ShaderNodeMix")
+    n.data_type = "RGBA"
+    nt.links.new(fac, n.inputs["Factor"])
+    for name, v in (("A", a), ("B", b)):
+        nt.links.new(v, next(s for s in n.inputs if s.name == name and s.type == "RGBA"))
+    return next(s for s in n.outputs if s.type == "RGBA")
+
+
+def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, styled):
+    """Walls, glass and lit windows (loop 18). U, V from the glTF UV (the importer stores V as 1 - v); COLOR_0 = (seed, type / 255,
+    style / 255). styled materials (buildings) take wall / glass colours and window shapes from the style table; landmark parts
+    keep their own material and the base window."""
     if mat.get(WIN_TAG):
         return False
     nt = mat.node_tree
@@ -118,44 +153,48 @@ def apply_windows_to_material(mat, uv_name, col_name, occupancy, emission, fp):
     links.new(sep.outputs["Y"], flip.inputs[1])
     links.new(flip.outputs[0], grp.inputs["V"])
     links.new(rgb.outputs[0], grp.inputs["Seed"])
+    is_wall = _math(nodes, "GREATER_THAN", rgb.outputs[1], links=links, val_b=0.001)
     grp.inputs["Occupancy"].default_value = occupancy
-    gate = _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", rgb.outputs[1], links=links, val_b=0.001),
-                 links=links, val_b=emission)
-    warm = _math(nodes, "MULTIPLY", _math(nodes, "SUBTRACT", grp.outputs["Lit"], grp.outputs["Cool"], links=links),
-                 gate, links=links)
-    cool = _math(nodes, "MULTIPLY", grp.outputs["Cool"], gate, links=links)
-    cols = []
-    for w, c in ((warm, fp["window_warm"]), (cool, fp["window_cool"])):
-        v = nodes.new("ShaderNodeVectorMath")
-        v.operation = "SCALE"
-        v.inputs[0].default_value = tuple(c)
-        links.new(w, v.inputs["Scale"])
-        cols.append(v.outputs[0])
-    add = nodes.new("ShaderNodeVectorMath")
-    add.operation = "ADD"
-    links.new(cols[0], add.inputs[0])
-    links.new(cols[1], add.inputs[1])
-    em_col = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
-    if em_col.is_linked:  # keep an existing emission and add the windows on top
-        prev = em_col.links[0].from_socket
-        add2 = nodes.new("ShaderNodeVectorMath")
-        add2.operation = "ADD"
-        links.new(prev, add2.inputs[0])
-        links.new(add.outputs[0], add2.inputs[1])
-        links.new(add2.outputs[0], em_col)
-    else:
-        links.new(add.outputs[0], em_col)
-    if "Emission Strength" in bsdf.inputs:
-        bsdf.inputs["Emission Strength"].default_value = 1.0
+    if styled:
+        st = fp["styles"]
+        n = len(st)
+        idx = _math(nodes, "DIVIDE", _math(nodes, "ROUND", _math(nodes, "MULTIPLY", rgb.outputs[2], links=links, val_b=255.0), links=links), links=links, val_b=float(n))
+        wall, glass = _ramp(nt, idx, [s["wall"] for s in st]), _ramp(nt, idx, [s["glass"] for s in st])
+        par = nodes.new("ShaderNodeSeparateColor")  # (open + 1) / 2, blank, occ / 2
+        links.new(_ramp(nt, idx, [((s["open"] + 1) / 2, s["blank"], s["occ"] / 2) for s in st]), par.inputs[0])
+        links.new(_math(nodes, "MULTIPLY_ADD", par.outputs[0], links=links, val_b=2.0, val_c=-1.0), grp.inputs["Open"])
+        links.new(par.outputs[1], grp.inputs["Blank"])
+        links.new(_math(nodes, "MULTIPLY", par.outputs[2], links=links, val_b=2.0 * occupancy), grp.inputs["Occupancy"])
+        pane = _math(nodes, "MULTIPLY", grp.outputs["Window"], is_wall, links=links)
+        links.new(_mix(nt, pane, wall, glass), bsdf.inputs["Base Color"])
+        links.new(_math(nodes, "MULTIPLY_ADD", pane, links=links, val_b=fp["glass_rough"] - fp["wall_rough"], val_c=fp["wall_rough"]), bsdf.inputs["Roughness"])
+        links.new(_math(nodes, "MULTIPLY", pane, links=links, val_b=fp["glass_metal"]), bsdf.inputs["Metallic"])
+    if occupancy > 0.0 and emission > 0.0:
+        gate = _math(nodes, "MULTIPLY", is_wall, links=links, val_b=emission)
+        warm = _math(nodes, "MULTIPLY", _math(nodes, "SUBTRACT", grp.outputs["Lit"], grp.outputs["Cool"], links=links), gate, links=links)
+        cool = _math(nodes, "MULTIPLY", grp.outputs["Cool"], gate, links=links)
+        cols = []
+        for w, c in ((warm, fp["window_warm"]), (cool, fp["window_cool"])):
+            v = nodes.new("ShaderNodeVectorMath")
+            v.operation = "SCALE"
+            v.inputs[0].default_value = tuple(c)
+            links.new(w, v.inputs["Scale"])
+            cols.append(v.outputs[0])
+        add = nodes.new("ShaderNodeVectorMath")
+        add.operation = "ADD"
+        links.new(cols[0], add.inputs[0])
+        links.new(cols[1], add.inputs[1])
+        links.new(add.outputs[0], bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission"))
+        if "Emission Strength" in bsdf.inputs:
+            bsdf.inputs["Emission Strength"].default_value = 1.0
     mat[WIN_TAG] = True
     return True
 
 
-def apply_windows(preset):
-    """Occupancy window lights (loop 10) on every facade material, from the preset's window_occupancy /
+def apply_facades(preset):
+    """Facades on every COLOR_0 material, day and night: styles always, lit windows from the preset's window_occupancy /
     window_emission (data/lighting.json). Call after the tiles are imported and before the haze mix."""
     occ, em = float(preset.get("window_occupancy", 0.0)), float(preset.get("window_emission", 0.0))
-    if occ <= 0.0 or em <= 0.0:
-        return 0
     fp = load_json("data/facade.json")
-    return sum(apply_windows_to_material(m, uv, col, occ, em, fp) for m, uv, col in _facade_mesh_materials())
+    return sum(apply_facade_to_material(m, uv, col, occ, em, fp, m.name.split(".")[0] in ("building", "far_building"))
+               for m, uv, col in _facade_mesh_materials())

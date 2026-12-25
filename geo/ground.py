@@ -75,14 +75,14 @@ def albedo_map(code, g, seed):
     return np.where(c["water"][..., None], col("water"), out)
 
 
-def streetlights(code, g):
+def streetlights(code, g, res=1):
     """Lamp positions (x, y, class) in window metres: local ridges of the distance to the road edge, thinned to a fixed spacing.
     Roads = asphalt no wider than max_road_m (parking lots are wider and get lot lights on a grid instead)."""
     c = ground_classes(code, g)
     asphalt = ndi.binary_closing(c["asphalt"] & ~c["roof"], np.ones((3, 3)))
-    d = ndi.distance_transform_edt(asphalt)
-    edge = asphalt & (d > 1.0) & (d <= 2.2)
-    core = ndi.maximum_filter(d, 25)
+    d = ndi.distance_transform_edt(asphalt) * res
+    edge = asphalt & (d > 1.0 * res) & (d <= 2.2 * res)
+    core = ndi.maximum_filter(d, 24 // res + 1)
     pts = []
     taken = np.zeros(code.shape, bool)
     for kind, sel, gap in (("road", edge & (core >= g["min_road_m"] / 2) & (core <= g["max_road_m"] / 2), g["road_gap_m"]),
@@ -90,6 +90,7 @@ def streetlights(code, g):
         yy, xx = np.nonzero(sel)
         if not len(yy):
             continue
+        gap = gap // res
         order = np.lexsort((xx * 7919 % 104729, (yy // gap) * 100000 + xx // gap))
         r = int(gap * 0.9)
         for q in order:
@@ -101,7 +102,7 @@ def streetlights(code, g):
     return pts
 
 
-def glow_map(code, g, pts, step=2):
+def glow_map(code, g, pts, step=2, res=1):
     """Night light pools (linear RGB) at step metres: a soft pool plus a small bright glint per lamp, dimmed on water and roofs."""
     n = code.shape[0] // step
     out, glint = np.zeros((n, n, 3), np.float32), np.zeros((n, n, 3), np.float32)
@@ -110,7 +111,7 @@ def glow_map(code, g, pts, step=2):
         for x, y, k in pts:
             if k == kind:
                 m[min(n - 1, int(y / step)), min(n - 1, int(x / step))] += 1
-        s = g[kind + "_pool_m"] / step
+        s = g[kind + "_pool_m"] / (step * res)
         pool = ndi.gaussian_filter(m, s, truncate=3) * 2 * np.pi * s * s
         core = ndi.gaussian_filter(m, 0.6, truncate=3) * 2 * np.pi * 0.36
         out += (pool * g[kind + "_strength"])[..., None] * np.asarray(g[kind + "_light"], np.float32)
@@ -138,17 +139,19 @@ def tile_textures(e0, n0, size, px):
     """(albedo webp, glow webp, lamps [[east, north, kind]], linear 4 m thumbnail [n, n, albedo + glow]) for one square tile."""
     from PIL import Image
     g = load_json("data/ground.json")
-    code = surface_window(e0, n0, size)
-    s = slice(PAD, PAD + size)
+    res = 2 if size > 500 else 1  # 1 km context tiles are stored at 2 m
+    code = surface_window(e0, n0, size)[::res, ::res]
+    pad, n = PAD // res, size // res
+    s = slice(pad, pad + n)
     lin = albedo_map(code, g, abs(int(e0) * 73856093 ^ int(n0) * 19349663) % (2 ** 32))[s, s]
     alb = srgb8(lin)
-    if px != size:
-        alb = np.asarray(Image.fromarray(alb).resize((px, px), Image.LANCZOS if px < size else Image.BICUBIC))
-    pts = streetlights(code, g)
-    gl = glow_map(code, g, pts)[PAD // 2:(PAD + size) // 2, PAD // 2:(PAD + size) // 2]
+    if px != n:
+        alb = np.asarray(Image.fromarray(alb).resize((px, px), Image.LANCZOS if px < n else Image.BICUBIC))
+    pts, step = streetlights(code, g, res), 2 // res
+    gl = glow_map(code, g, pts, step, res)[pad // step:(pad + n) // step, pad // step:(pad + n) // step]
     gp = max(64, px // 2)
     gl8 = np.asarray(Image.fromarray(srgb8(gl)).resize((gp, gp), Image.BICUBIC))
-    lamps = [[round(x - PAD + e0, 1), round(y - PAD + n0, 1), k] for x, y, k in pts if PAD <= x < PAD + size and PAD <= y < PAD + size]
+    lamps = [[round((x - pad) * res + e0, 1), round((y - pad) * res + n0, 1), k] for x, y, k in pts if pad <= x < pad + n and pad <= y < pad + n]
     mean = lambda a, k: a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, 3).mean((1, 3))  # noqa: E731
-    thumb = np.concatenate([mean(lin, 4), mean(gl, 2)], -1).astype(np.float32)
+    thumb = np.concatenate([mean(lin, 4 // res), mean(gl, 2)], -1).astype(np.float32)
     return webp(alb, g["webp_quality"]), webp(gl8, 70), lamps, thumb

@@ -103,20 +103,32 @@ function applyFacade(o) {
   // Own attribute names so three.js never treats them as albedo colour or a texture UV.
   g.setAttribute('lvFacadeUV', g.attributes.uv);
   g.setAttribute('lvFacadeCol', g.attributes.color);
+  const styled = /building$/.test(o.material.name);  // buildings take walls, glass and window shapes from the style table (loop 18)
   const material = o.material.clone();  // facade meshes only; other meshes keep the shared material
   material.name = o.material.name + '__facade';
   material.userData = {};
-  const fp = manifest.facade;
-  patchMaterial(material, 'facade', (sh) => {
+  const fp = manifest.facade, n = fp.styles.length;
+  patchMaterial(material, styled ? 'facade-styled' : 'facade', (sh) => {
     for (const [k, u] of Object.entries(FACADE_UNIFORMS)) sh.uniforms[u] = { value: fp[k] };
     Object.assign(sh.uniforms, facadeUniforms);
-    sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nvarying vec2 vLvSeed;\n' +
-      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = lvFacadeCol.xy;');
-    sh.fragmentShader = 'varying vec2 vLvUV;\nvarying vec2 vLvSeed;\nuniform float uWinOcc;\nuniform float uWinEmission;\n' +
-      'uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\n' + facadeGLSL + '\n' +
-      sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
-        'vec3 lvF = lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc);\n' +
-        'totalEmissiveRadiance += step(0.001, vLvSeed.y) * uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);');
+    sh.uniforms.uStWall = { value: fp.styles.map((s) => new THREE.Vector3(...s.wall)) };
+    sh.uniforms.uStGlass = { value: fp.styles.map((s) => new THREE.Vector3(...s.glass)) };
+    sh.uniforms.uStPar = { value: fp.styles.map((s) => new THREE.Vector3(s.open, s.blank, s.occ)) };
+    sh.uniforms.uGlass = { value: new THREE.Vector3(fp.wall_rough, fp.glass_rough, fp.glass_metal) };
+    // seed, type and style are flat: an interpolated seed drifts in the last bits and flips window hashes inside one wall.
+    sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nflat varying vec3 vLvSeed;\n' +
+      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = lvFacadeCol.xyz;');
+    sh.fragmentShader = `varying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nuniform float uWinOcc;\nuniform float uWinEmission;\n` +
+      `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec3 uStPar[${n}];\nuniform vec3 uGlass;\n` +
+      facadeGLSL + '\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + (styled
+          ? 'int lvS = int(vLvSeed.z * 255.0 + 0.5);\nvec3 lvP = uStPar[lvS];\nfloat lvWall = step(0.001, vLvSeed.y);\n' +
+            'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.z, lvP.xy);\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x);'
+          : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec2(0.0));'))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (styled ? '\nroughnessFactor = mix(uGlass.x, uGlass.y, lvF.x);' : ''))
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + (styled ? '\nmetalnessFactor = uGlass.z * lvF.x;' : ''))
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
+          'totalEmissiveRadiance += uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);');
   });
   o.material = material;
 }

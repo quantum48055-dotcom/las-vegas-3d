@@ -508,7 +508,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_blue_glass"
     },
     {
       "id": "resorts_world",
@@ -523,7 +524,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_bronze_glass"
     },
     {
       "id": "palazzo",
@@ -538,7 +540,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_tan"
     },
     {
       "id": "encore",
@@ -553,7 +556,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_bronze_glass"
     },
     {
       "id": "trump_tower",
@@ -568,7 +572,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_gold_glass"
     },
     {
       "id": "wynn",
@@ -583,7 +588,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_bronze_glass"
     },
     {
       "id": "cosmopolitan",
@@ -598,7 +604,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_blue_glass"
     },
     {
       "id": "aria",
@@ -613,7 +620,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_blue_glass"
     },
     {
       "id": "vdara",
@@ -628,7 +636,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_blue_glass"
     },
     {
       "id": "waldorf_astoria",
@@ -643,7 +652,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_blue_glass"
     },
     {
       "id": "new_york_new_york",
@@ -659,7 +669,8 @@
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
       ],
-      "note": "Skyline-replica massing incl. statue = low-detail silhouette only."
+      "note": "Skyline-replica massing incl. statue = low-detail silhouette only.",
+      "style": "resort_terracotta"
     },
     {
       "id": "bellagio",
@@ -674,7 +685,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_tan"
     },
     {
       "id": "mandalay_bay",
@@ -689,7 +701,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "resort_gold_glass"
     },
     {
       "id": "circa",
@@ -704,7 +717,8 @@
       "status": "verified",
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
-      ]
+      ],
+      "style": "office_glass"
     }
   ],
   "terrain": {

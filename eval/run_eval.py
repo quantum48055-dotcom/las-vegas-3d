@@ -303,19 +303,12 @@ def facade_parity():
     missing = [u for k, u in uniform_map.items() if k in params and f"uniform float {u};" not in glsl]
     structure = all(s in glsl for s in ("vec2 pc = cell + seed * uHashSeed", "a * (b + uHashK2) + b * (a + uHashK2) + a * (a + uHashK2)",
                                         "fract((a + b + 2.0 * d) * (a + d))", "step(h, occupancy * uCoolShare)",
-                                        "step(uSill, local.y)", "floor(uvm / cellSize)"))
-    # Loop 10: glslang compile of facade.glsl + the window-light lines main.js injects; a broken copy must fail.
-    node = shutil.which("node") or "node"
-    _, out2, _, _ = run([node, os.path.join(ROOT, "eval", "glsl_facade_check.mjs")], timeout=120)
-    comp = tagged_json(out2, "GLSL_FACADE_JSON")
-    _, out3, _, _ = run([node, os.path.join(ROOT, "eval", "glsl_facade_check.mjs"), "--self-test-broken"], timeout=120)
-    broken = tagged_json(out3, "GLSL_FACADE_JSON")
+                                        "floor(uvm / cellSize)"))
     js = open(os.path.join(ROOT, "web", "main.js")).read()
     wired = all(k in js for k in ("if (isFacadeMesh(o)) applyFacade(o)", "p.window_occupancy", "p.window_emission",
                                   "fetch('facade.glsl')"))
-    glsl_ok = not missing and structure and bool(comp and comp.get("pass")) and bool(broken) and not broken.get("pass")
+    glsl_ok = not missing and structure  # compiled and compared numerically by glsl_runtime() in a real browser (loop 14)
     return {"blender_numeric": blender, "glsl_structural": not missing and structure, "glsl_missing_uniforms": missing,
-            "glsl_compile": comp, "glsl_broken_self_test_fails": bool(broken) and not broken.get("pass"),
             "main_js_wired": wired,
             "pass": bool(blender and blender.get("pass")) and glsl_ok and wired, "secs": secs}
 
