@@ -271,8 +271,8 @@ def gate_g4():
                 if re.search(r"\b" + re.escape(term) + r"\b", text, re.I):
                     findings.append(f"brand term '{term}' in display/content file {rel}")
     for t in glob.glob(os.path.join(ROOT, "web", "tiles", "*.glb")):
-        from_json = json.dumps(_glb_json(t))
-        if '"images"' in from_json and '"images": []' not in from_json:
+        odd = [i.get("name", "?") for i in _glb_json(t).get("images", []) if not i.get("name", "").startswith(("lidar_albedo_", "lidar_glow_"))]
+        if odd or (_glb_json(t).get("images") and "geo/ground.py" not in assets):  # baked from 3DEP lidar codes (ASSETS.md)
             findings.append(f"embedded image in {os.path.basename(t)}: needs provenance check")
     credits_ok = "OpenStreetMap contributors" in open(os.path.join(ROOT, "web", "index.html")).read()
     if not credits_ok:

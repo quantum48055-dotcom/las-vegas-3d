@@ -5,6 +5,7 @@ from common import load_json
 from carpet_nodes import apply_carpet
 from facade_nodes import apply_windows
 from led_nodes import apply_led
+from ground import apply_ground_glow
 from haze import apply_haze, below_horizon_world
 from sun import sun_lamp_euler
 
@@ -50,6 +51,7 @@ def apply_day_rig(scene, preset_name="day"):
     apply_carpet(p)  # city carpet albedo + night emission (loop 6), before the haze mix
     apply_windows(p)  # occupancy window lights on facade parts (loop 10), before the haze mix
     apply_led(p)  # original generative LED content on LED parts (loop 13), before the haze mix
+    apply_ground_glow(p)  # light pools under the real streetlights (loop 16)
     apply_haze(p)
     scene.world = world
     scene.view_settings.exposure = p.get("exposure", 0.0)

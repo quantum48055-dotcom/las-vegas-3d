@@ -57,8 +57,8 @@ def vertex_normals(pos, idx):
     return vn / np.where(ln == 0, 1, ln)
 
 
-def terrain_patch(tile, step_m=10.0, material=0):
-    """Height-field primitive covering the tile on a step_m grid. UVs in metres (tile-local)."""
+def terrain_patch(tile, step_m=10.0, material=0, unit_uv=False):
+    """Height-field primitive covering the tile on a step_m grid. UVs in metres (tile-local), or 0..1 with v down for textures."""
     cx, cn = tile["center_en"]
     s = tile["size_m"]
     k = int(round(s / step_m)) + 1
@@ -72,6 +72,8 @@ def terrain_patch(tile, step_m=10.0, material=0):
     b, c, d = a + 1, a + k, a + k + 1
     idx = np.stack([a, b, c, b, d, c], 1).ravel()  # CCW seen from +y
     uv = np.stack([E - (cx - s / 2), N - (cn - s / 2)], -1).reshape(-1, 2)
+    if unit_uv:
+        uv = np.stack([uv[:, 0] / s, 1.0 - uv[:, 1] / s], -1)
     return mesh_primitive(pos, idx, normals=vertex_normals(pos, idx), uvs=uv, material=material)
 
 
