@@ -1,18 +1,18 @@
-# PENALTIES — Loop 18 evaluation
+# PENALTIES — Loop 19 evaluation
 
-Score **72/100** (geo 22, day 11, night 10, web 16, code 13). Gates G1–G4 pass (G2 live). Separate evaluator subagent.
+Loop 19: 75 (geo 22, day 11, night 12, web 17, code 13), KEEP
 
 | # | item | pts | effort |
 |---|---|---|---|
-| 1 | No panos; hotspot occlusion, smooth fly-to, tour scrub, in-browser click tests missing | 6 | L |
-| 2 | No neon tubes, chasers or light trails; LED on Sphere only | 4 | L |
-| 3 | Viewer strip_night: distant facades merge into beige slabs, some towers all black; STRAT pod shroud pale | 3 | M |
-| 4 | Landmarks mostly generic blocks; wheel, lattice tower, STRAT shaft unlit at night | 3 | M |
-| 5 | Viewer day differs from Blender: grey sky, near-black shaded faces, glass towers dark brown vs pale blue | 2 | S |
-| 6 | Roofs flat white with no detail; low-rise still plain boxes | 2 | M |
-| 7 | preview_checks fails (ground_warm); no image-level Blender-vs-viewer check, so the night_street window mismatch goes uncaught | 2 | S |
-| 8 | 11.13 MB initial load; frame time and hitches unmeasured; thrash events in stress | 2 | M |
-| 9 | Tour has 0 unloads; LOD crossfade lacks image proof | 1 | M |
-| 10 | City stops at bare desert in west_skyline; dashed road fragments beyond it in viewer | 1 | M |
-| 11 | Coverage circular (lidar vs lidar); median height error 4.6 % | 1 | M |
-| 12 | Night pools are blurry blobs; no visible lamps or road detail; oversized street-level panes | 1 | M |
+| 1 | No panos; no smooth fly-to, tour scrub or in-browser click tests | 5 | L |
+| 2 | No car light trails, neon tubes or chaser lights; roads empty at night | 4 | L |
+| 3 | strip_night: distant hotel facades merge into flat beige slabs (viewer) | 2 | M |
+| 4 | Viewer day differs from Blender: flat grey sky, near-black shaded faces | 2 | S |
+| 5 | Day buildings are plain boxes with flat pale roofs, no rooftop detail, no trees | 2 | M |
+| 6 | night_street differs between renderers (walls brown vs black); no image-level check | 2 | S |
+| 7 | preview_checks fails: Blender day ground neutral grey, not warm desert | 2 | S |
+| 8 | Landmarks unfinished: welcome sign blank dull panel, jagged rim; canopy casts no light on the street | 2 | M |
+| 9 | Night ground blurry, no lamp posts/lanes/kerbs; street-level panes oversized blank rectangles | 1 | M |
+| 10 | 11.23 MB initial load; frame time unmeasured; tour has 0 unloads; no crossfade image proof | 1 | M |
+| 11 | Coverage measured against the lidar mask only; median height error 4.6 % | 1 | M |
+| 12 | west_skyline: city stops abruptly at bare desert | 1 | M |
