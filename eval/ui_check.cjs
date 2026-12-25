@@ -1,0 +1,91 @@
+// UI check (loop 25): real clicks, keys and drags in headless Chrome. Prints UI_JSON {checks: {...}, ...}.
+// Usage: node eval/ui_check.cjs <chrome-path> [outdir]
+const fs = require('fs');
+const path = require('path');
+const { ROOT, openBrowser } = require('./browser.cjs');
+const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
+
+const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+
+(async () => {
+  const b = await openBrowser(process.argv[2], { width: 800, height: 450 });
+  const page = await b.newPage();
+  page.setDefaultTimeout(150000);
+  await page.goto(b.base + '/');
+  await page.waitForFunction(() => window.__metrics && window.__metrics.done && window.__metrics.trafficLanes, null, { timeout: 120000 });
+  const state = () => page.evaluate(() => ({ ...window.__lv.view(), tour: window.__lv.tour(), time: window.__lv.time(), flying: window.__lv.flying(), card: !document.getElementById('card').hidden,
+    title: document.querySelector('#card .title').textContent, label: document.getElementById('todLabel').textContent }));
+  const checks = {}, info = {};
+  const start = await state();
+  // Place marker: a visible one opens its card; Fly here glides there (in between at half time, there at the end).
+  const spot = await page.evaluate(() => { const e = [...document.querySelectorAll('.spot')].find((x) => !x.hidden); const r = e.getBoundingClientRect(); return { id: e.dataset.id, x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.click(spot.x, spot.y);
+  checks.marker_opens_card = (await state()).card;
+  await page.click('#card .fly');
+  const path3 = [];
+  for (let k = 0; k < 120; k += 1) { const s = await state(); path3.push(s.pos); if (!s.flying) break; await page.waitForTimeout(150); }
+  const want = await page.evaluate(async (id) => (await (await fetch('tiles/manifest.json')).json()).hotspots.find((h) => h.id === id).view, spot.id);
+  const end = await state();
+  checks.fly_arrives = dist(end.pos, want.pos) < 0.5 && dist(end.target, want.target) < 0.5;
+  checks.fly_glides = path3.some((p) => dist(p, start.pos) > 30 && dist(p, want.pos) > 30);
+  info.fly_samples = path3.length;
+  await page.keyboard.press('Escape');
+  checks.escape_closes_card = !(await state()).card;
+  // Time of day: dragging the slider to its right end is night.
+  const tod = await page.locator('#tod').boundingBox();
+  await page.mouse.move(tod.x + 4, tod.y + tod.height / 2); await page.mouse.down(); await page.mouse.move(tod.x + tod.width - 2, tod.y + tod.height / 2, { steps: 5 }); await page.mouse.up();
+  const night = await state();
+  checks.time_slider = night.time > 0.97 && night.label === 'Night';
+  // Tour: plays, moves, pauses in place, scrubs.
+  await page.click('#tour');
+  await page.waitForFunction(() => window.__lv.tour().u > 0.0002);
+  const t1 = await state();
+  await page.waitForFunction((u) => window.__lv.tour().u > u + 0.001, t1.tour.u);
+  const t2 = await state();
+  checks.tour_plays = t1.tour.on && t2.tour.u > t1.tour.u && dist(t1.pos, t2.pos) > 5;
+  await page.click('#tour');
+  const t3 = await state();
+  await page.waitForTimeout(500);
+  const t4 = await state();
+  checks.tour_pauses = !t3.tour.on && dist(t3.pos, t4.pos) < 0.5;
+  const bar = await page.locator('#tourpos').boundingBox();
+  await page.mouse.click(bar.x + bar.width * 0.5, bar.y + bar.height / 2);
+  const t5 = await state();
+  checks.tour_scrubs = Math.abs(t5.tour.u - 0.5) < 0.04 && dist(t5.pos, t4.pos) > 100;
+  // Keyboard: T toggles the tour, 1 flies to the first view.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('t');
+  checks.key_t = (await state()).tour.on;
+  await page.keyboard.press('1');
+  checks.key_1 = !(await state()).tour.on && (await state()).flying;
+  await page.waitForFunction(() => !window.__lv.flying());
+  // Dragging the city orbits it.
+  const o1 = await state();
+  await page.mouse.move(600, 150); await page.mouse.down(); await page.mouse.move(470, 140, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(600);
+  checks.drag_orbits = dist((await state()).pos, o1.pos) > 5;
+  // Places list.
+  await page.locator('#places button').nth(1).click();
+  const p1 = await state();
+  checks.places_list = p1.card && p1.title.length > 0 && p1.flying;
+  await page.waitForFunction(() => !window.__lv.flying());
+  await page.evaluate(() => window.__stream.settle());
+  await page.screenshot({ path: path.join(OUT, 'ui_desktop.png') });
+  // Crossfade: half faded lies between the far city and the detailed tiles, and differs from both.
+  const shot = async (v) => { await page.evaluate((x) => { window.__lv.renderer.setAnimationLoop(null); window.__lv.setFade(x); }, v);
+    return page.evaluate(() => { window.__lv.draw(); const c = window.__lv.renderer.domElement, k = document.createElement('canvas'); k.width = 240; k.height = 135; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 240, 135); return [...g.getImageData(0, 0, 240, 135).data]; }); };
+  const f0 = await shot(0), f5 = await shot(0.5), f1 = await shot(1);
+  const diff = (a, c) => a.reduce((s, x, i) => s + Math.abs(x - c[i]), 0) / a.length;
+  info.crossfade = { far_to_half: +diff(f0, f5).toFixed(2), half_to_tile: +diff(f5, f1).toFixed(2), far_to_tile: +diff(f0, f1).toFixed(2) };
+  checks.lod_crossfade = info.crossfade.far_to_tile > 0.5 && info.crossfade.far_to_half < info.crossfade.far_to_tile && info.crossfade.half_to_tile < info.crossfade.far_to_tile;
+  // Phone size: every control stays on screen.
+  await page.evaluate(() => window.__lv.resume());
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.waitForTimeout(400);
+  checks.phone_fits = await page.evaluate(() => ['ui', 'card', 'tour', 'tod', 'tourpos'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.top >= 0; }));
+  await page.screenshot({ path: path.join(OUT, 'ui_phone.png') });
+  info.cpu_ms_per_frame = +(await page.evaluate(() => window.__metrics.cpuMs)).toFixed(2);
+  info.errors = b.errors;
+  console.log('UI_JSON ' + JSON.stringify({ pass: Object.values(checks).every(Boolean) && !b.errors.length, checks, ...info }));
+  await b.close();
+})().catch((e) => { console.log('UI_JSON ' + JSON.stringify({ pass: false, error: String(e).slice(0, 400) })); process.exit(1); });

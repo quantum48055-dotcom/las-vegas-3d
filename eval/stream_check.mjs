@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const S = await import(pathToFileURL(join(ROOT, 'web', 'stream.js')).href);
 const { projectPoint, toScreen } = await import(pathToFileURL(join(ROOT, 'web', 'hotspots.js')).href);
-const { tourPoint } = await import(pathToFileURL(join(ROOT, 'web', 'tod.js')).href);
+const { tourView } = await import(pathToFileURL(join(ROOT, 'web', 'tod.js')).href);
 const manifest = JSON.parse(readFileSync(join(ROOT, 'web', 'tiles', 'manifest.json'), 'utf8'));
 const js = readFileSync(join(ROOT, 'web', 'main.js'), 'utf8');
 const P = manifest.streaming;
@@ -69,10 +69,9 @@ function simulate(params, extraViews = []) {
     const now = f / fps;
     let view, views2;
     if (s.kind === 'tour') {
-      const pos = tourPoint(manifest.tour.points, manifest.tour.closed, s.u);
-      view = { pos, target: manifest.tour.look_at, fov_deg: 50, aspect };
-      const ahead = tourPoint(manifest.tour.points, manifest.tour.closed, (s.u + params.lookahead_s / dur) % 1);
-      views2 = [view, { pos: ahead, target: manifest.tour.look_at, fov_deg: 50, aspect }];
+      const at = tourView(manifest.tour, s.u), next = tourView(manifest.tour, s.u + params.lookahead_s / dur);
+      view = { pos: at.pos, target: at.look, fov_deg: 50, aspect };
+      views2 = [view, { pos: next.pos, target: next.look, fov_deg: 50, aspect }];
     } else { view = s.v; views2 = [s.v]; }
     for (let i = pending.length - 1; i >= 0; i -= 1) {
       if (pending[i][0] <= now) { S.markLoaded(st, pending[i][1], now); log.seen.add(pending[i][1]); pending.splice(i, 1); }

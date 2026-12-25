@@ -20,6 +20,7 @@ from geo.buildings import buildings_primitive, tile_buildings
 from geo.export import mesh_primitive, write_glb
 from geo.project import ROOT, load_json
 from geo.prop_shapes import manifest_shapes
+from geo.tour import build_tour
 
 RAW_DIR = os.path.join(os.environ["LV_TILES_OUT"], "raw") if os.environ.get("LV_TILES_OUT") else os.path.join(ROOT, "build", "raw")
 OUT_DIR = os.environ.get("LV_TILES_OUT") or os.path.join(ROOT, "web", "tiles")
@@ -246,7 +247,7 @@ def build_all(force=False):
     manifest = {"crs": aoi["crs"], "origin": aoi["origin"], "datum_m": aoi["datum_m"],
                 "credits": ["© OpenStreetMap contributors", "USGS 3DEP"],
                 "facade": load_json("data/facade.json"), "led": load_json("data/led.json"), "led_materials": sorted({sp["material"] for lm in load_json("data/landmarks.json")["landmarks"] for sp in lm.get("parts", {}).values() if sp.get("led")}), "lighting": load_json("data/lighting.json"),
-                "cameras": load_json("data/cameras.json"), "tour": load_json("data/splines.json")["tour"],
+                "cameras": load_json("data/cameras.json"), "tour": build_tour(),
                 "streaming": load_json("data/streaming.json"), "props": manifest_shapes(load_json("data/props.json")), "tiles": []}
     tiles = build_list(aoi)
     base, path = input_hash() + surface_hash(), lambda d, t: os.path.join(d, t["id"] + ".glb")  # noqa: E731

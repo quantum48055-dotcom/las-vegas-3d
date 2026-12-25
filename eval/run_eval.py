@@ -656,6 +656,15 @@ def led_bloom_check(manifest):
             "strip_night_shell": shell, "night_clipped_pct": clip, "day_bloom_led_off": day_bloom_off, "pass": ok, "secs": secs}
 
 
+def ui_check():
+    """Loop 25: clicks, keys, drags, fly-to, tour, phone layout and the LOD crossfade in a real browser (eval/ui_check.cjs)."""
+    chrome = find_chromium()
+    if not chrome:
+        return {"pass": False, "error": "no Chrome"}
+    _, out, err, secs = run([shutil.which("node") or "node", os.path.join(ROOT, "eval", "ui_check.cjs"), chrome], timeout=420)
+    return {**(tagged_json(out, "UI_JSON") or {"pass": False, "error": err[-300:]}), "secs": secs}
+
+
 def match_check():
     """Loop 21: the viewer and Cycles frames of every camera compared as pictures: mean absolute sRGB difference over 20 px blocks."""
     import numpy as np
@@ -743,6 +752,7 @@ def main():
     m["parity"]["glsl_runtime"] = r["glsl_runtime"]["status"]
     for k in ("glsl_runtime", "determinism", "haze_parity", "viewer_controls", "hotspots", "streaming"):
         m[k] = r[k]
+    m["ui"] = ui_check()
     m["functions_only"] = functions_only()
     m["geo"] = geo_metrics()
     m["sun_parity"] = sun_parity()
@@ -763,7 +773,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
+                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "ui": m["ui"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

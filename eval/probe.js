@@ -24,7 +24,7 @@ const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
   await page.waitForFunction(() => window.__metrics.trafficLanes > 0, null, { timeout: 60000 });
   const tour = await page.evaluate(async () => {
     const seen = new Set();
-    for (let u = 0; u < 1; u += 0.02) {
+    for (let u = 0; u < 1; u += 0.0125) {
       window.__tourAt(u);
       await window.__stream.settle();
       Object.keys(window.__stream.state().resident).forEach((id) => seen.add(id));

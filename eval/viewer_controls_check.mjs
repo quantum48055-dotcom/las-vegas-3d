@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { blendPresets, tourPoint } = await import(pathToFileURL(join(ROOT, 'web', 'tod.js')).href);
 const lighting = JSON.parse(readFileSync(join(ROOT, 'data', 'lighting.json'), 'utf8'));
-const tour = JSON.parse(readFileSync(join(ROOT, 'data', 'splines.json'), 'utf8')).tour;
+const tour = JSON.parse(readFileSync(join(ROOT, 'web', 'tiles', 'manifest.json'), 'utf8')).tour;
 const html = readFileSync(join(ROOT, 'web', 'index.html'), 'utf8');
 const js = readFileSync(join(ROOT, 'web', 'main.js'), 'utf8');
 const { presets } = lighting;
@@ -67,7 +67,7 @@ for (let i = 1; i <= N; i += 1) {
 }
 const stepRatio = sMax / sMin;
 const tourOk = cpErr <= 1e-6 && (!tour.closed || closeErr <= 1e-6) && yMin >= yLo - band && yMax <= yHi + band &&
-  stepRatio <= 3 && Array.isArray(tour.look_at) && tour.duration_s > 0;
+  stepRatio <= 3 && tour.looks.length === pts.length && tour.duration_s > 0;
 
 // 3. wiring
 const scored = JSON.parse(readFileSync(join(ROOT, 'data', 'cameras.json'), 'utf8')).cameras.filter((c) => c.role !== 'check');

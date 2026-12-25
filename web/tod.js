@@ -55,6 +55,24 @@ export function tourPoint(points, closed, u) {
     (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * s3));
 }
 
+// Tour view at u: {pos, look, time}. Points and looks are evenly spaced samples (geo/tour.py); times [[u, slider t], ...] ascending.
+export function tourView(tour, u) {
+  const w = ((u % 1) + 1) % 1, T = tour.times;
+  let i = 0;
+  while (i < T.length - 2 && w >= T[i + 1][0]) i += 1;
+  const f = Math.min(1, Math.max(0, (w - T[i][0]) / (T[i + 1][0] - T[i][0])));
+  return { pos: tourPoint(tour.points, tour.closed, w), look: tourPoint(tour.looks, tour.closed, w), time: lerp(T[i][1], T[i + 1][1], f) };
+}
+
+// Camera flight between two views (fly-to): eased, over an arc that rises with the distance. w in [0, 1]; exact at both ends.
+export function flightView(a, b, w) {
+  if (w >= 1) return b;
+  const e = w * w * w * (w * (6 * w - 15) + 10), d = Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]);
+  const pos = a.pos.map((x, j) => lerp(x, b.pos[j], e));
+  pos[1] += Math.min(0.28 * d, 650) * 4 * e * (1 - e);
+  return { pos, target: a.target.map((x, j) => lerp(x, b.target[j], e)), fov_deg: lerp(a.fov_deg, b.fov_deg, e) };
+}
+
 // Stop t for a preset name (camera buttons jump the slider to their preset).
 export function presetT(stops, name) {
   const s = stops.find((x) => x.preset === name);

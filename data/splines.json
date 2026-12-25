@@ -1,37 +1,87 @@
 {
-  "_note": "Camera splines (local metres, scene axes). Loop 3: placeholder orbit around the STRAT; P5 replaces it with the night flyover. Loop 8: look_at (scene metres, the STRAT mid-height), duration_s per lap and time_of_day (slider t the tour plays at) drive the viewer's tour playback (web/tod.js tourPoint, uniform closed Catmull-Rom). Loop 11: highlight_m (horizontal metres) lights the nearest hotspot marker while the tour plays.",
-  "tour": {
-    "id": "strat_orbit",
-    "points": [
-      [
-        890.5999999999999,
-        260,
-        -2502.4
-      ],
-      [
-        2090.6,
-        260,
-        -2502.4
-      ],
-      [
-        2090.6,
-        260,
-        -3702.4
-      ],
-      [
-        890.5999999999999,
-        260,
-        -3702.4
-      ]
-    ],
-    "closed": true,
-    "look_at": [
-      1490.6,
-      140.0,
-      -3102.4
-    ],
-    "duration_s": 60,
-    "time_of_day": 1.0,
-    "highlight_m": 900
-  }
+ "_note": "Guided night flyover (loop 25): keys [camera position, look-at point] in scene metres, closed. geo/tour.py turns them into evenly spaced samples (constant speed), lifted clear of every lidar building by clear_m. times: [u, slider t], dusk at the start and end, night over the Strip. highlight_m lights the nearest place marker.",
+ "tour": {
+  "id": "strip_flyover",
+  "closed": true,
+  "duration_s": 240,
+  "samples": 360,
+  "clear_m": 28,
+  "highlight_m": 900,
+  "times": [
+   [0, 0.62],
+   [0.16, 1.0],
+   [0.9, 1.0],
+   [1, 0.62]
+  ],
+  "keys": [
+   [
+    [3100, 170, -6100],
+    [2467, 10, -5705]
+   ],
+   [
+    [2700, 95, -5250],
+    [2300, 30, -5790]
+   ],
+   [
+    [2080, 190, -4300],
+    [1490, 200, -3102]
+   ],
+   [
+    [1960, 240, -3050],
+    [1490, 250, -3102]
+   ],
+   [
+    [1560, 200, -2000],
+    [1000, 70, -300]
+   ],
+   [
+    [1330, 150, -900],
+    [956, 60, -176]
+   ],
+   [
+    [820, 175, -420],
+    [407, 85, 245]
+   ],
+   [
+    [640, 185, 420],
+    [43, 85, 800]
+   ],
+   [
+    [330, 215, 1350],
+    [-150, 60, 2500]
+   ],
+   [
+    [260, 175, 2350],
+    [-238, 50, 2677]
+   ],
+   [
+    [250, 75, 3650],
+    [62, 46, 4174]
+   ],
+   [
+    [-520, 170, 4750],
+    [0, 60, 3000]
+   ],
+   [
+    [-1900, 520, 3000],
+    [300, 80, 500]
+   ],
+   [
+    [-2300, 700, 0],
+    [700, 80, -800]
+   ],
+   [
+    [-1300, 600, -3200],
+    [1400, 100, -3000]
+   ],
+   [
+    [700, 380, -5900],
+    [2300, 30, -5600]
+   ],
+   [
+    [2150, 260, -6750],
+    [2467, 10, -5705]
+   ]
+  ]
+ }
 }

@@ -5,30 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Las Vegas 3D</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0b0f1a; overflow: hidden; font: 12px system-ui, sans-serif; }
-  #credits { position: fixed; right: 8px; bottom: 6px; color: #cfd6e4; opacity: .8; }
-  #hud { position: fixed; left: 8px; top: 6px; color: #cfd6e4; }
-  #ui { position: fixed; left: 8px; bottom: 6px; color: #cfd6e4; background: rgba(11,15,26,.72); padding: 8px 10px;
-        border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
-  #ui button { font: inherit; color: #cfd6e4; background: #1c2436; border: 1px solid #3a4660; border-radius: 4px;
-               padding: 3px 8px; cursor: pointer; }
-  #ui input[type=range] { width: 220px; }
-  #cams, #places { display: flex; gap: 4px; flex-wrap: wrap; max-width: 420px; }
+  :root { --ink: #e9edf5; --dim: #a9b3c6; --glass: rgba(13,17,28,.74); --line: rgba(160,176,210,.22); --warm: #ffb45e; }
+  html, body { margin: 0; height: 100%; background: #0b0f1a; overflow: hidden; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; }
+  button { color: var(--ink); background: rgba(255,255,255,.07); border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,.14); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+  input[type=range] { accent-color: var(--warm); height: 20px; margin: 0; }
+  #credits { position: fixed; right: 10px; bottom: 6px; color: var(--dim); font-size: 11px; text-shadow: 0 1px 2px #000; }
+  #hud { position: fixed; left: 12px; top: 8px; color: var(--dim); font-size: 11px; text-shadow: 0 1px 2px #000; }
+  #ui { position: fixed; left: 12px; bottom: 12px; width: min(430px, calc(100vw - 48px)); background: var(--glass); backdrop-filter: blur(10px);
+        border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 9px; }
+  #ui .line { display: grid; grid-template-columns: 92px 1fr 88px; align-items: center; gap: 10px; }
+  #ui .line span { color: var(--dim); text-align: right; }
+  #cams, #places { display: flex; gap: 6px; flex-wrap: wrap; }
+  #ui h2 { margin: 2px 0 -4px; font-size: 11px; font-weight: 600; color: var(--dim); }
+  #ui .hint { color: var(--dim); font-size: 11px; }
   #spots { position: fixed; inset: 0; pointer-events: none; }
-  .spot { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; padding: 0;
-          border: 2px solid #f2f5fb; background: rgba(255,170,60,.85); box-shadow: 0 0 6px rgba(0,0,0,.6);
-          pointer-events: auto; cursor: pointer; }
-  .spot.open, .spot.near { background: #ffd27a; border-color: #ffd27a; box-shadow: 0 0 10px #ffd27a; }
-  #card { position: fixed; right: 8px; top: 8px; width: 280px; color: #e6ebf4; background: rgba(11,15,26,.86);
-          border: 1px solid #3a4660; border-radius: 8px; padding: 10px 12px; }
-  #card .title { font-size: 15px; font-weight: 600; margin-right: 20px; }
-  #card .facts { opacity: .8; margin: 4px 0 6px; }
-  #card .blurb { line-height: 1.35; }
-  #card .row { display: flex; gap: 6px; margin-top: 8px; }
-  #card button { font: inherit; color: #cfd6e4; background: #1c2436; border: 1px solid #3a4660; border-radius: 4px;
-                 padding: 3px 8px; cursor: pointer; }
+  .spot { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 2px solid #fff;
+          background: rgba(255,170,70,.9); box-shadow: 0 0 8px rgba(0,0,0,.65); pointer-events: auto; transition: opacity .25s, background .2s; }
+  .spot:hover { background: #ffd27a; }
+  .spot.open, .spot.near { background: #ffd27a; box-shadow: 0 0 14px #ffc069; }
+  .spot.behind { opacity: .28; }
+  #card { position: fixed; right: 12px; top: 12px; width: min(300px, calc(100vw - 48px)); background: var(--glass); backdrop-filter: blur(10px);
+          border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; }
+  #card .title { font-size: 16px; font-weight: 600; margin-right: 26px; }
+  #card .facts { color: var(--dim); margin: 3px 0 7px; }
+  #card .row { display: flex; gap: 7px; margin-top: 11px; }
   #card button:disabled { opacity: .45; cursor: default; }
-  #card .close { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 16px; }
+  #card .close { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; padding: 0; border: 0; background: none; font-size: 18px; }
+  @media (max-width: 640px) {
+    #ui { left: 8px; right: 8px; bottom: 26px; width: auto; padding: 10px 12px; }
+    #ui .line { grid-template-columns: 74px 1fr 74px; }
+    #cams, #places { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #cams button, #places button { white-space: nowrap; min-height: 34px; }
+    #ui .hint, #hud { display: none; }
+    #card { left: 8px; right: 8px; top: 8px; width: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spot { transition: none; } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -40,10 +55,13 @@
 <body>
 <div id="hud"></div>
 <div id="ui">
-  <label>Time of day <input id="tod" type="range" min="0" max="1" step="0.001" value="0"> <span id="todLabel"></span></label>
-  <div><button id="tour">Play tour</button> <span style="opacity:.7">drag to orbit · T tour · 1–3 cameras · Esc close</span></div>
+  <div class="line"><label for="tod">Time of day</label><input id="tod" type="range" min="0" max="1" step="0.001" value="0"><span id="todLabel"></span></div>
+  <div class="line"><button id="tour" aria-pressed="false">Play tour</button><input id="tourpos" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Tour position"><span>Night flyover</span></div>
+  <h2>Views</h2>
   <div id="cams"></div>
+  <h2>Places</h2>
   <div id="places"></div>
+  <div class="hint">Drag to orbit, scroll to zoom, T for the tour, 1 to 3 for views, Esc to close</div>
 </div>
 <div id="spots"></div>
 <div id="card" hidden>

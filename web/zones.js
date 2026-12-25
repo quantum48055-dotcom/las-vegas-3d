@@ -20,12 +20,25 @@ vec3 lv_zones(vec3 p, vec3 n) {
   }
   return sum;
 }
+// The same zones seen in a mirror: a glowing disc of angular radius asin(r / d) around the direction to the zone.
+vec3 lv_zone_mirror(vec3 p, vec3 dir) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < ${MAX}; i++) {
+    vec3 a = (viewMatrix * vec4(uZoneA[i].xyz, 1.0)).xyz, ab = (viewMatrix * vec4(uZoneB[i], 1.0)).xyz - a, w = p - a;
+    float b = dot(ab, dir), c = dot(ab, ab), den = max(c - b * b, 1e-3), s = clamp((dot(ab, w) - b * dot(dir, w)) / den, 0.0, 1.0);  // point of the segment nearest to the ray
+    vec3 v = a + ab * (c > 1.0 ? s : 0.0) - p;
+    float d = max(length(v), 1e-3), k = clamp(uZoneA[i].w / d, 0.0, 0.99);
+    sum += uZoneC[i] * smoothstep(sqrt(1.0 - k * k) - 0.12, sqrt(1.0 - k * k) + 0.05, dot(v, dir) / d);
+  }
+  return sum;
+}
 `;
 
 export function patchZones(sh) {
   Object.assign(sh.uniforms, zoneUniforms);
   sh.fragmentShader = GLSL + sh.fragmentShader.replace('#include <lights_fragment_end>',
-    '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += material.diffuseColor * lv_zones(-vViewPosition, normal);');
+    '#include <lights_fragment_end>\nreflectedLight.directDiffuse += material.diffuseColor * lv_zones(-vViewPosition, normal);\n' +
+    'reflectedLight.directSpecular += material.specularColor * (1.0 - material.roughness) * lv_zone_mirror(-vViewPosition, reflect(-normalize(vViewPosition), normal));');
 }
 
 // zones: manifest.zones; led / glow: the preset's scales for LED and glow_* parts.

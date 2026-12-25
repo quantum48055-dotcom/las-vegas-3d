@@ -152,7 +152,8 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
     flip.inputs[0].default_value = 1.0
     links.new(sep.outputs["Y"], flip.inputs[1])
     links.new(flip.outputs[0], grp.inputs["V"])
-    links.new(rgb.outputs[0], grp.inputs["Seed"])
+    byte = _math(nodes, "MULTIPLY_ADD", _math(nodes, "POWER", rgb.outputs[0], links=links, val_b=1.0 / 2.4), links=links, val_b=1.055 * 255.0, val_c=-0.055 * 255.0)
+    links.new(_math(nodes, "DIVIDE", _math(nodes, "ROUND", byte, links=links), links=links, val_b=255.0), grp.inputs["Seed"])  # the byte / 255, as web/main.js
     is_wall = _math(nodes, "GREATER_THAN", rgb.outputs[1], links=links, val_b=0.001)
     grp.inputs["Occupancy"].default_value = occupancy
     if styled:

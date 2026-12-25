@@ -51,6 +51,12 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 `geo/roads_fetch.py` (USGS National Map centrelines) and `geo/roads.py` (moved onto the lidar asphalt, width measured, lane paint), `geo/lidar_cars.py` (parked cars the lidar saw). All of it ships as props.
 
+## Traffic, tour and controls (loops 24 and 25)
+
+- `geo/traffic.py`, `web/traffic.js`, `blender/traffic.py`: cars on every real lane, a pure function of time in both renderers. `web/zones.js`: light thrown by the canopy, the sphere and the sign.
+- `data/splines.json` keys, `geo/tour.py`: a 27 km night flyover, constant speed, lifted clear of every building. Viewer: play, pause, scrub, smooth fly-to, places fade behind buildings.
+- `eval/ui_check.cjs`: clicks, keys, drags, tour, phone layout and the LOD crossfade tested in headless Chrome.
+
 ## Evaluation in a real browser (loop 14)
 
 `scripts/bootstrap.sh` installs a headless Chrome. `eval/probe.js` flies the tour and screenshots every camera, `eval/glsl_runtime.py` runs

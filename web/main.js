@@ -8,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { blendPresets, blendLight, todSegment, tourPoint, presetT } from './tod.js';
+import { blendPresets, blendLight, todSegment, tourView, flightView, presetT } from './tod.js';
 import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows, updateShadows } from './sky.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { FACADE_UNIFORMS, LED_UNIFORMS } from './shader_params.js';
@@ -111,9 +111,10 @@ function applyFacade(o) {
     sh.uniforms.uStGlass = { value: fp.styles.map((s) => new THREE.Vector3(...s.glass)) };
     sh.uniforms.uStPar = { value: fp.styles.map((s) => new THREE.Vector3(s.open, s.blank, s.occ)) };
     sh.uniforms.uGlass = { value: new THREE.Vector3(fp.wall_rough, fp.glass_rough, fp.glass_metal) };
+    // The seed travels as the linear value of an sRGB byte; the hash takes the byte / 255, so 16-bit quantisation cannot shift it (loop 25).
     // seed, type and style are flat: an interpolated seed drifts in the last bits and flips window hashes inside one wall.
     sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nflat varying vec3 vLvSeed;\n' +
-      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = lvFacadeCol.xyz;');
+      sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = vec3(floor((1.055 * pow(lvFacadeCol.x, 1.0 / 2.4) - 0.055) * 255.0 + 0.5) / 255.0, lvFacadeCol.yz);');
     sh.fragmentShader = `varying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nuniform float uWinOcc;\nuniform float uWinEmission;\n` +
       `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec3 uStPar[${n}];\nuniform vec3 uGlass;\n` +
       facadeGLSL + '\n' + sh.fragmentShader
@@ -123,6 +124,8 @@ function applyFacade(o) {
           : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec2(0.0));'))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (styled ? '\nroughnessFactor = mix(uGlass.x, uGlass.y, lvF.x);' : ''))
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + (styled ? '\nmetalnessFactor = uGlass.z * lvF.x;' : ''))
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' +  // lower walls see less sky: the street and the blocks across hide it (loop 25; Cycles traces it)
+          'float lvOpen = mix(1.0, mix(0.55, 1.0, smoothstep(0.0, 75.0, vLvUV.y)), step(0.001, vLvSeed.y));\nreflectedLight.indirectDiffuse *= lvOpen;\nreflectedLight.indirectSpecular *= lvOpen;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
           'totalEmissiveRadiance += uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);');
   });
@@ -257,6 +260,7 @@ function applyTime(t) {
   sun.position.copy(sun.target.position).addScaledVector(lightDir, 6000);
   applySky(p, L);
   environment.dirty = true;
+  scene.environmentIntensity = p.env_gain;
   const slider = document.getElementById('tod');
   if (slider) slider.value = String(timeOfDay);
   const label = document.getElementById('todLabel');
@@ -277,6 +281,7 @@ function applyPreset(name) {
 function setCamera(id) {
   stopTour();
   exitPano();
+  flight = null;
   const cams = manifest.cameras;
   const c = cams.cameras.find((k) => k.id === id) || cams.cameras[0];
   camera.fov = c.fov_deg;
@@ -294,33 +299,64 @@ function setCamera(id) {
 // Eval hook: set a camera, stream its tile set in, then render and report (probe.js screenshots after this).
 window.__setCamera = async (id) => { trafficT = 0; ledUniforms.uLedTime.value = 0; setCamera(id); await settleTiles(); return setCamera(id); };
 
-// Tour playback (loop 8): closed Catmull-Rom through data/splines.json tour.points, one lap per duration_s,
-// looking at tour.look_at, played at tour.time_of_day. Orbit controls are off while it plays.
+// Tour playback (loops 8, 25): the night flyover of geo/tour.py, one lap per duration_s, scrubbable. Orbit controls are off while it plays.
 let tourU = 0, tourOn = false;
 function tourAt(u) {
-  const tour = manifest.tour;
-  const p = tourPoint(tour.points, tour.closed, u);
-  camera.position.set(...p);
-  controls.target.set(...tour.look_at);  // so a later controls.update() keeps this aim
+  const v = tourView(manifest.tour, u);
+  tourU = ((u % 1) + 1) % 1;
+  camera.position.set(...v.pos);
+  controls.target.set(...v.look);  // so a later controls.update() keeps this aim
   camera.lookAt(controls.target);
-  return p;
+  if (Math.abs(v.time - timeOfDay) > 0.004) applyTime(v.time);
+  const bar = document.getElementById('tourpos');
+  if (bar) bar.value = String(tourU);
+  return v.pos;
 }
 window.__tourAt = tourAt;
-window.__lv = { bloomPass, scene, camera, renderer, controls, sun, draw, resume: () => renderer.setAnimationLoop(frame) };  // eval + debugging handles
+
+// Fly-to (loop 25): the camera glides to a view instead of jumping; dragging or any other command takes over at once.
+let flight = null;
+function currentView() { return { pos: camera.position.toArray(), target: controls.target.toArray(), fov_deg: camera.fov }; }
+function setView(v) {
+  camera.fov = v.fov_deg;
+  camera.position.set(...v.pos);
+  controls.target.set(...v.target);
+  camera.lookAt(controls.target);
+  camera.updateProjectionMatrix();
+}
+function flyView(v, preset) {
+  const from = currentView(), d = Math.hypot(...v.pos.map((x, i) => x - from.pos[i]));
+  flight = { from, to: v, time: 0, dur: Math.min(4.5, 1.4 + d / 2200), t0: timeOfDay, t1: preset ? presetT(manifest.lighting.time_of_day.stops, preset) : timeOfDay };
+}
+function stepFlight(dt) {
+  flight.time += Math.min(dt, 0.25);  // a slow frame slows the glide, it never skips it
+  const w = Math.min(1, flight.time / flight.dur);
+  setView(flightView(flight.from, flight.to, w));
+  if (flight.t0 !== flight.t1) applyTime(flight.t0 + (flight.t1 - flight.t0) * w);
+  if (w >= 1) flight = null;
+}
+controls.addEventListener('start', () => { flight = null; });
+
+window.__lv = { bloomPass, scene, camera, renderer, controls, sun, draw, view: currentView, tour: () => ({ on: tourOn, u: tourU }), time: () => timeOfDay, flying: () => Boolean(flight),
+  setFade: (v) => { for (const f of Object.values(fades)) { f.fade = v; f.target = v || 0.001; } updateFades(0); draw(); }, resume: () => renderer.setAnimationLoop(frame) };  // eval + debugging handles
 
 function startTour() {
+  flight = null;
+  exitPano();
   tourOn = true;
   controls.enabled = false;
-  if (typeof manifest.tour.time_of_day === 'number') applyTime(manifest.tour.time_of_day);
+  camera.fov = 50;
+  camera.updateProjectionMatrix();
   document.getElementById('tour').textContent = 'Pause tour';
+  document.getElementById('tour').setAttribute('aria-pressed', 'true');
 }
 
 function stopTour() {
   if (!tourOn) return;
   tourOn = false;
-  controls.target.set(...manifest.tour.look_at);
   controls.enabled = true;
   document.getElementById('tour').textContent = 'Play tour';
+  document.getElementById('tour').setAttribute('aria-pressed', 'false');
 }
 
 function buildUI() {
@@ -328,11 +364,12 @@ function buildUI() {
   const slider = document.getElementById('tod');
   slider.addEventListener('input', () => applyTime(parseFloat(slider.value)));
   document.getElementById('tour').addEventListener('click', () => (tourOn ? stopTour() : startTour()));
+  document.getElementById('tourpos').addEventListener('input', (e) => { flight = null; exitPano(); controls.enabled = !tourOn; tourAt(parseFloat(e.target.value)); });
   const box = document.getElementById('cams');
   for (const c of manifest.cameras.cameras.filter((k) => k.role !== 'check')) {
     const b = document.createElement('button');
     b.textContent = c.id.replace(/_/g, ' ');
-    b.addEventListener('click', () => setCamera(c.id));
+    b.addEventListener('click', () => { stopTour(); exitPano(); flyView({ pos: c.pos, target: c.target, fov_deg: c.fov_deg }, c.preset); });
     box.appendChild(b);
   }
   window.addEventListener('keydown', (e) => {
@@ -340,7 +377,7 @@ function buildUI() {
     if (e.key === 't') (tourOn ? stopTour() : startTour());
     const k = parseInt(e.key, 10);
     const cams = manifest.cameras.cameras.filter((c) => c.role !== 'check');
-    if (k >= 1 && k <= cams.length) setCamera(cams[k - 1].id);
+    if (k >= 1 && k <= cams.length) document.getElementById('cams').children[k - 1].click();
   });
   applyTime(tod.start);
 }
@@ -352,17 +389,12 @@ let cfg = null, spotEls = [], openId = null, panoMesh = null;
 
 function hotspotById(id) { return manifest.hotspots.find((h) => h.id === id); }
 
-function flyTo(id) {
+function flyTo(id, instant) {
   const h = hotspotById(id);
   if (!h) return null;
   stopTour();
   exitPano();
-  camera.fov = h.view.fov_deg;
-  camera.position.set(...h.view.pos);
-  controls.target.set(...h.view.target);
-  camera.lookAt(controls.target);
-  camera.updateProjectionMatrix();
-  if (h.preset) applyPreset(h.preset);
+  if (instant) { flight = null; setView(h.view); if (h.preset) applyPreset(h.preset); } else flyView(h.view, h.preset);
   return h.view;
 }
 
@@ -392,7 +424,7 @@ function showPano(id) {
   const h = hotspotById(id);
   const url = h && h.pano && cfg.panos ? cfg.panos[h.pano] : null;
   if (!url) return false;
-  flyTo(id);
+  flyTo(id, true);
   new THREE.TextureLoader().load(url, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     exitPano();
@@ -441,6 +473,25 @@ function buildHotspots() {
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { exitPano(); closeCard(); } });
 }
 
+// A marker whose place hides behind buildings fades: one ray per frame, places in turn.
+const hiddenSpots = new Set(), ray = new THREE.Raycaster();
+let spotTurn = 0;
+function occlusionStep() {
+  const h = manifest.hotspots[spotTurn = (spotTurn + 1) % manifest.hotspots.length];
+  const to = new THREE.Vector3(...h.anchor).sub(camera.position), d = to.length();
+  ray.set(camera.position, to.divideScalar(d));
+  ray.far = d - 5;
+  const near = [];
+  for (const g of tileGroups.values()) g.traverse((o) => { if (o.isMesh && /building/.test(o.material.name)) near.push(o); });
+  let hit = false;
+  for (const o of near) {  // spheres first: only meshes the ray passes are tested triangle by triangle
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (!ray.ray.intersectsSphere(o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld))) continue;
+    if (ray.intersectObject(o, false).length) { hit = true; break; }
+  }
+  if (hit) hiddenSpots.add(h.id); else hiddenSpots.delete(h.id);
+}
+
 function updateHotspots() {
   const cam = { pos: camera.position.toArray(), target: controls.target.toArray(), fov_deg: camera.fov };
   const w = renderer.domElement.clientWidth, hgt = renderer.domElement.clientHeight;
@@ -451,6 +502,7 @@ function updateHotspots() {
     el.hidden = !s.inside || Boolean(panoMesh);
     el.style.transform = `translate(${s.left.toFixed(1)}px, ${s.top.toFixed(1)}px)`;
     el.classList.toggle('near', i === near);
+    el.classList.toggle('behind', hiddenSpots.has(h.id));
   });
 }
 
@@ -460,11 +512,15 @@ window.__hotspots = {
 };
 
 const clock = new THREE.Clock();
+let frames = 0;
 function frame() {
-  const dt = clock.getDelta();
+  const dt = clock.getDelta(), start = performance.now();
+  frames += 1;
+  if (frames % 6 === 0) occlusionStep();
   if (tourOn) {
-    tourU = (tourU + dt / manifest.tour.duration_s) % 1;
-    tourAt(tourU);
+    tourAt(tourU + dt / manifest.tour.duration_s);
+  } else if (flight) {
+    stepFlight(dt);
   } else {
     controls.update();
   }
@@ -477,6 +533,7 @@ function frame() {
   trafficT += dt;
   updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
+  metrics.cpuMs = 0.95 * (metrics.cpuMs || performance.now() - start) + 0.05 * (performance.now() - start);  // script time of a frame, drawing excluded
   draw();
 }
 
@@ -503,10 +560,10 @@ function currentViews() {
   const p = camera.position;
   const views = [{ pos: [p.x, p.y, p.z], target: [p.x + dir.x, p.y + dir.y, p.z + dir.z], fov_deg: camera.fov, aspect: camera.aspect }];
   if (tourOn) {
-    const tour = manifest.tour;
-    const ahead = tourPoint(tour.points, tour.closed, (tourU + manifest.streaming.lookahead_s / tour.duration_s) % 1);
-    views.push({ pos: ahead, target: tour.look_at, fov_deg: camera.fov, aspect: camera.aspect });
+    const v = tourView(manifest.tour, tourU + manifest.streaming.lookahead_s / manifest.tour.duration_s);
+    views.push({ pos: v.pos, target: v.look, fov_deg: camera.fov, aspect: camera.aspect });
   }
+  if (flight) views.push({ ...flight.to, aspect: camera.aspect });  // the destination loads while the camera is on its way
   return views;
 }
 
