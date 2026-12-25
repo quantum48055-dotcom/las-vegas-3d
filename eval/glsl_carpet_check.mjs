@@ -3,12 +3,11 @@
 import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
+import { pathToFileURL } from 'url';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const tools = process.env.LV_TOOLS || path.join(process.env.HOME, '.lv3d_tools');
 const require = createRequire(path.join(tools, 'node_modules', 'x.js'));
-const main = fs.readFileSync(path.join(ROOT, 'web/main.js'), 'utf8');
-const src = main.match(/function carpetDefines[\s\S]*?\n}\n/)[0];
-const carpetDefines = new Function(src + '; return carpetDefines;')();
+const { carpetDefines } = await import(pathToFileURL(path.join(ROOT, 'web/shader_params.js')).href);
 const cp = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/carpet.json'), 'utf8'));
 const fp = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/facade.json'), 'utf8'));
 let glsl = fs.readFileSync(path.join(ROOT, 'web/carpet.glsl'), 'utf8');

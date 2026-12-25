@@ -22,6 +22,7 @@ def apply_night_rig(scene, preset_name="night"):
     apply_led(p)  # original generative LED content on LED parts (loop 13), before the haze mix
     apply_haze(p)
     scene.world = world
+    scene.view_settings.exposure = p.get("exposure", 0.0)
     moon = bpy.data.lights.new("LV_moon", "SUN")
     moon.energy = p["moon_strength"]
     moon.color = p["moon_color"]

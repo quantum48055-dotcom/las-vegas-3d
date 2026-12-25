@@ -12,7 +12,7 @@ log() { echo "[bootstrap] $*"; }
 # 1. Python geo stack
 log "python geo stack"
 python3 -m pip install -q --disable-pip-version-check \
-  numpy shapely pyproj rasterio pillow 2>&1 | tail -2
+  numpy scipy shapely pyproj rasterio pillow 'laspy[lazrs]' 2>&1 | tail -2
 
 # 2. Blender: official Linux build first, fallback pip bpy
 BLENDER_BIN=""
@@ -43,8 +43,19 @@ fi
 
 # 4. Playwright Chromium (software WebGL via SwiftShader at launch time)
 log "playwright chromium"
-(cd "$TOOLS" && timeout 180 npx -y playwright install chromium >/dev/null 2>&1) \
-  || log "playwright chromium download failed -> static viewer check fallback"
+if ! [ -x "$TOOLS/cft/chrome-headless-shell-linux64/chrome-headless-shell" ] && ! ls "$HOME"/.cache/ms-playwright/chromium* >/dev/null 2>&1; then
+  if ! (cd "$TOOLS" && timeout 60 npx -y playwright install chromium >/dev/null 2>&1); then
+    # Loop 14: Google's own Chrome for Testing bucket, at the exact version this Playwright pins.
+    CFT_V="$(node -p "require('$TOOLS/node_modules/playwright-core/browsers.json').browsers.find(b=>b.name==='chromium-headless-shell').browserVersion" 2>/dev/null)"
+    log "playwright download blocked -> Chrome for Testing $CFT_V"
+    mkdir -p "$TOOLS/cft" && curl -fsSL --max-time 180 -o "$TOOLS/cft/shell.zip" \
+      "https://storage.googleapis.com/chrome-for-testing-public/$CFT_V/linux64/chrome-headless-shell-linux64.zip" \
+      && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$TOOLS/cft/shell.zip" "$TOOLS/cft" \
+      && chmod -R u+x "$TOOLS/cft/chrome-headless-shell-linux64" \
+      || log "no headless Chrome -> static viewer check fallback"
+    rm -f "$TOOLS/cft/shell.zip"
+  fi
+fi
 
 # 5. Record versions
 python3 - "$TOOLS" "$BLENDER_BIN" <<'EOF'
@@ -75,7 +86,7 @@ else:
 v["node"] = run(["node", "--version"])
 gt = os.path.join(tools, "node_modules/.bin/gltf-transform")
 v["gltf_transform"] = run([gt, "--version"]) if os.path.exists(gt) else None
-chrome = glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium*/chrome-linux*/chrome"))
+chrome = glob.glob(os.path.join(tools, "cft", "chrome-headless-shell-linux64", "chrome-headless-shell")) + glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium*/chrome-linux*/chrome"))
 v["playwright_chromium"] = chrome[0] if chrome else None
 v["tools_dir"] = tools
 os.makedirs("state", exist_ok=True)

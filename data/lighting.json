@@ -73,7 +73,7 @@
         0.016,
         0.035
       ],
-      "exposure": 1.0,
+      "exposure": 0.0,
       "haze": 0.2,
       "moon_elevation": 35,
       "moon_azimuth": 120,
@@ -123,9 +123,10 @@
     "start": 0.0
   },
   "bloom": {
-    "_note": "Loop 13 (#2): bloom in both renderers on the linear HDR image before the AgX view transform: three.js UnrealBloomPass (strength = preset bloom_strength, radius, threshold) + OutputPass; Blender compositor Glare type Bloom (Strength = bloom_strength, Threshold, Size). Off when bloom_strength is 0 (day). led_emission: LED part emission scale per preset (data/led.json).",
-    "threshold": 0.9,
-    "radius": 0.45,
-    "blender_size": 0.6
+    "_note": "Bloom in both renderers on the linear HDR image before the AgX view transform. Viewer: UnrealBloomPass strength = preset bloom_strength * viewer_scale, radius, threshold (loop 14: tuned in a real browser so halos sit on bright sources and dark ground does not lift). Blender: compositor Glare type Bloom, Strength = bloom_strength, Threshold, Size = blender_size. Off when bloom_strength is 0 (day). exposure (stops) drives toneMappingExposure and Blender's view exposure.",
+    "threshold": 1.5,
+    "radius": 0.0,
+    "blender_size": 0.6,
+    "viewer_scale": 0.25
   }
 }

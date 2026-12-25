@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.environ.get("LV_TOOLS", os.path.expanduser("~/.lv3d_tools"))
@@ -64,14 +65,33 @@ def tagged_json(stdout, tag):
     return None
 
 
-def gate_g1():
+def run_build():
     rc, out, err, secs = run([sys.executable, "-m", "geo.build_tiles", "--force"])
     build = tagged_json("BUILD " + out.strip().splitlines()[-1], "BUILD") if rc == 0 and out.strip() else None
-    prc, pout, perr, psecs = run(blender_cmd("blender/preview.py"))
-    preview = tagged_json(pout, "PREVIEW_OK")
-    ok = rc == 0 and prc == 0 and preview is not None and not tracebacks(out, err, pout, perr)
-    return {"pass": ok, "build": build, "build_s": secs, "preview": preview, "preview_s": psecs,
-            "errors": [x for x in (err[-800:] if rc else "", perr[-800:] if prc else "") if x]}
+    return {"rc": rc, "out": out, "err": err, "secs": secs, "build": build}
+
+
+def run_previews():
+    """Blender previews of every fixed camera, split over two processes (loop 14: evaluation time)."""
+    cams = [c["id"] for c in json.load(open(os.path.join(ROOT, "data", "cameras.json")))["cameras"]]
+    outdir = os.path.join(ROOT, "state", "previews", "latest")
+    with ThreadPoolExecutor(2) as ex:
+        rs = list(ex.map(lambda ids: run(blender_cmd("blender/preview.py", outdir, "--cams", ",".join(ids))), (cams[::2], cams[1::2])))
+    infos = [tagged_json(r[1], "PREVIEW_OK") for r in rs]
+    ok = all(r[0] == 0 for r in rs) and all(infos)
+    renders = sorted((x for i in infos if i for x in i["renders"]), key=lambda x: cams.index(x["camera"]))
+    info = {"blender": infos[0]["blender"], "renders": renders} if ok else None
+    if info:
+        with open(os.path.join(outdir, "preview.json"), "w") as f:
+            json.dump(info, f, indent=2)
+    return {"ok": ok, "info": info, "secs": max(r[3] for r in rs), "text": [r[1] for r in rs] + [r[2] for r in rs],
+            "err": "".join(r[2][-800:] for r in rs if r[0])}
+
+
+def gate_g1(b, p):
+    ok = b["rc"] == 0 and p["ok"] and not tracebacks(b["out"], b["err"], *p["text"])
+    return {"pass": ok, "build": b["build"], "build_s": b["secs"], "preview": p["info"], "preview_s": p["secs"],
+            "errors": [x for x in (b["err"][-800:] if b["rc"] else "", p["err"]) if x]}
 
 
 def load_manifest():
@@ -80,7 +100,8 @@ def load_manifest():
 
 
 def find_chromium():
-    hits = glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium*/chrome-linux*/chrome")) + \
+    hits = glob.glob(os.path.join(TOOLS, "cft", "chrome-headless-shell-linux64", "chrome-headless-shell")) + \
+        glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium*/chrome-linux*/chrome")) + \
         glob.glob("/opt/pw-browsers/chromium*/chrome-linux*/chrome")
     for name in ("chromium", "chromium-browser", "google-chrome"):
         if shutil.which(name):
@@ -101,7 +122,8 @@ def gate_g2(manifest):
         probe = tagged_json(out, "PROBE_JSON")
         # Loop 12: tiles stream by view, so the start view's wanted set must be resident (not every tile).
         ok = rc == 0 and probe is not None and not probe.get("errors") and probe.get("wantedMissing", 1) == 0
-        return {"pass": ok, "mode": "playwright", "probe": probe, "stderr": err[-500:]}
+        ok = ok and set(probe["tourTiles"]) >= {t["id"] for t in manifest["tiles"] if t["kind"] == "ring"}
+        return {"pass": ok, "mode": "live (headless Chrome, SwiftShader WebGL2)", "probe": probe, "secs": secs, "stderr": err[-500:]}
     # Static fallback: every tile referenced exists and parses, main.js parses, import map pinned and resolvable.
     issues = []
     for t in manifest["tiles"]:
@@ -143,7 +165,7 @@ def gate_g2(manifest):
 
 def gate_g3(manifest, g2):
     web = os.path.join(ROOT, "web")
-    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "hotspots.js", "stream.js",
+    shell = sum(os.path.getsize(os.path.join(web, f)) for f in ("index.html", "main.js", "tod.js", "hotspots.js", "stream.js", "shader_params.js", "led.glsl",
                                                                   "config.json", "facade.glsl", "carpet.glsl"))
     shell += os.path.getsize(os.path.join(web, "tiles", "manifest.json"))
     three_dir = os.path.join(TOOLS, "node_modules", "three")
@@ -286,7 +308,7 @@ def facade_parity():
     glsl_ok = not missing and structure and bool(comp and comp.get("pass")) and bool(broken) and not broken.get("pass")
     return {"blender_numeric": blender, "glsl_structural": not missing and structure, "glsl_missing_uniforms": missing,
             "glsl_compile": comp, "glsl_broken_self_test_fails": bool(broken) and not broken.get("pass"),
-            "main_js_wired": wired, "glsl_runtime": "pending (needs headless Chromium)",
+            "main_js_wired": wired,
             "pass": bool(blender and blender.get("pass")) and glsl_ok and wired, "secs": secs}
 
 
@@ -308,15 +330,28 @@ def carpet_parity():
 
 
 def determinism():
-    def digest():
+    """A second full build into a scratch folder gives byte-identical tiles."""
+    def digest(d):
         h = hashlib.sha256()
-        for p in sorted(glob.glob(os.path.join(ROOT, "web", "tiles", "*.glb"))):
+        for p in sorted(glob.glob(os.path.join(d, "*.glb"))):
             h.update(open(p, "rb").read())
         return h.hexdigest()[:16]
-    a = digest()
-    run([sys.executable, "-m", "geo.build_tiles", "--force"])
-    b = digest()
-    return {"pass": a == b, "digest": b}
+    alt = os.path.join(ROOT, "build", "determinism")
+    os.makedirs(alt, exist_ok=True)
+    rc, _, err, secs = run([sys.executable, "-m", "geo.build_tiles", "--force"], env={**os.environ, "LV_TILES_OUT": alt})
+    a, b = digest(os.path.join(ROOT, "web", "tiles")), digest(alt)
+    return {"pass": rc == 0 and a == b, "digest": a, "secs": secs, "error": err[-300:] if rc else None}
+
+
+def glsl_runtime():
+    """Loop 14: facade, carpet and LED shaders executed in headless Chrome against the numpy references."""
+    chrome = find_chromium()
+    if not chrome:
+        return {"pass": False, "status": "pending (no Chrome on this machine)"}
+    rc, out, err, secs = run([sys.executable, "eval/glsl_runtime.py", chrome], timeout=200)
+    r = tagged_json(out, "GLSL_RUNTIME_JSON") or {"pass": False, "error": err[-300:]}
+    r["status"] = "pass" if r["pass"] else "fail"
+    return r
 
 
 def functions_only():
@@ -658,22 +693,30 @@ def main():
     out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(ROOT, "state", "metrics.json")
     t0 = time.time()
     m = {"loop": loop}
-    m["G1"] = gate_g1()
+    built = run_build()
+    if built["rc"]:
+        print(built["err"][-2000:])
+        return 1
     manifest = load_manifest()
-    m["G2"] = gate_g2(manifest)
+    # Independent checks side by side; everything that reads the previews waits for them.
+    with ThreadPoolExecutor(4) as ex:
+        f = {"previews": ex.submit(run_previews), "G2": ex.submit(gate_g2, manifest), "determinism": ex.submit(determinism),
+             "glsl_runtime": ex.submit(glsl_runtime), "parity": ex.submit(facade_parity), "carpet_parity": ex.submit(carpet_parity),
+             "haze_parity": ex.submit(haze_parity), "G4": ex.submit(gate_g4), "viewer_controls": ex.submit(viewer_controls),
+             "hotspots": ex.submit(hotspot_check), "streaming": ex.submit(stream_check)}
+        r = {k: v.result() for k, v in f.items()}
+    m["G1"] = gate_g1(built, r["previews"])
+    m["G2"] = r["G2"]
     m["G3"] = gate_g3(manifest, m["G2"])
-    m["G4"] = gate_g4()
-    m["parity"] = facade_parity()
-    m["carpet_parity"] = carpet_parity()
-    m["determinism"] = determinism()
+    m["G4"] = r["G4"]
+    m["parity"] = r["parity"]
+    m["parity"]["glsl_runtime"] = r["glsl_runtime"]["status"]
+    for k in ("glsl_runtime", "carpet_parity", "determinism", "haze_parity", "viewer_controls", "hotspots", "streaming"):
+        m[k] = r[k]
     m["functions_only"] = functions_only()
     m["geo"] = geo_metrics()
     m["sun_parity"] = sun_parity()
-    m["haze_parity"] = haze_parity()
     m["preview_checks"] = preview_checks(manifest)
-    m["viewer_controls"] = viewer_controls()
-    m["hotspots"] = hotspot_check()
-    m["streaming"] = stream_check()
     m["flat_facade_u"] = flat_facade_check()
     m["led_bloom"] = led_bloom_check(manifest)
     m["auto_subscores"] = auto_scores(m)
@@ -683,7 +726,7 @@ def main():
     with open(out, "w") as f:
         json.dump(m, f, indent=2)
     print(json.dumps({"gates_automated_pass": m["gates_automated_pass"], "G1": m["G1"]["pass"], "G2": m["G2"]["pass"],
-                      "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"],
+                      "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "carpet_parity": m["carpet_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
                       "streaming": m["streaming"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
