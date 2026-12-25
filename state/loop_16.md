@@ -12,3 +12,6 @@ both renderers, from one bake.
 2. The Boulevard, I-15 ramps, golf course and the fountain lake are recognisable in strip_south / day_aerial in both renderers.
 3. Night: lamps follow the streets; clipped pixels ≤ 0.5 %.
 4. Bake is deterministic; provenance in ASSETS.md; G4 scan accepts only the two baked image families.
+
+## Evaluator / Decide
+Separate evaluator subagent: 68 (geo 21, day 10, night 10, web 14, code 13). Acceptance 1–4 pass. preview_checks ground_warm fails (Blender day light too blue) → loop 21. KEEP: 68 > 64.
