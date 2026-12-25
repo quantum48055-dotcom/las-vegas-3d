@@ -1,8 +1,8 @@
 {
-  "loop": 14,
-  "lock": "2026-12-25T13:05Z loop-14",
-  "last_kept": 48,
-  "best": 48,
+  "loop": 15,
+  "lock": null,
+  "last_kept": 51,
+  "best": 51,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -16,9 +16,10 @@
     "loop-10": "2504633",
     "loop-11": "1802dd0",
     "loop-12": "c8a2203",
-    "loop-13": "28a63c9"
+    "loop-13": "28a63c9",
+    "loop-14": "d2585b2"
   },
-  "next_hint": "Loop 14: OSM still absent (do not retry OSM hosts; use data/osm/raw/*.osm.json.gz or /mnt/project-files/uploads/ only if they appear). Loop 13 added Sphere LED content (data/led.json, web/led.glsl, blender/led_nodes.py, eval/parity_led.py) and bloom (blender/bloom.py, UnrealBloomPass), check camera strip_night, failed-tile retry. Top unblocked items: #5 welcome sign / Fremont canopy massing (4, M), #46 bloom reads as a veil: raise threshold / tighten radius so bright sources get halos without lifting dark ground (2, S), #47 LED dot structure, #44 remainder: settle should wait for retrying tiles (web/main.js wantedMissing).",
-  "best_loop": 13,
+  "next_hint": "Loop 15: lidar buildings (geo/lidar_fetch.py -> geo/lidar_features.py -> data/lidar/*.json.gz)",
+  "best_loop": 14,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

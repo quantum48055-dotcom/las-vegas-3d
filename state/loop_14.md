@@ -22,3 +22,6 @@ shows wrong at first sight (bloom veil, day frame bypassing the AgX output, expo
   whole frame; data/lighting.json bloom viewer_scale/radius/threshold, night exposure 0 (Blender never applied the old 1.0);
   facade AA fades to its cell mean later (0.5–1.0 of a bay).
 - geo/lidar_fetch.py lands here as groundwork for loop 15 (USGS 3DEP point cloud → 1 m raster cache).
+
+## Evaluator / Decide
+Separate evaluator subagent. Score 51 (geo 7, day 8, night 9, web 14, code 13), gates pass, acceptance 1–5 pass. KEEP: 51 > 48.
