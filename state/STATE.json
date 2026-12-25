@@ -1,8 +1,8 @@
 {
-  "loop": 22,
-  "lock": "2026-12-25T18:42Z loop-22",
-  "last_kept": 78,
-  "best": 78,
+  "loop": 23,
+  "lock": null,
+  "last_kept": 79,
+  "best": 79,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -24,9 +24,10 @@
     "loop-18": "5aabc00",
     "loop-19": "40f6578",
     "loop-20": "8611b42",
-    "loop-21": "6cd3bae"
+    "loop-21": "6cd3bae",
+    "loop-22": "4e8437f"
   },
-  "next_hint": "Real valley texture from coarse lidar, window sparkle at distance",
-  "best_loop": 21,
+  "next_hint": "Road lines, lane paint, parked cars; canopy light",
+  "best_loop": 22,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
