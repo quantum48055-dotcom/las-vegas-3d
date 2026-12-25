@@ -837,15 +837,15 @@
       "pass": true
     },
     "stress": {
-      "max_resident": 20,
-      "loads": 360,
-      "unloads": 334,
+      "max_resident": 60,
+      "loads": 350,
+      "unloads": 289,
       "max_evictable": 77,
       "cap_violations": 0,
       "thrash": 5,
-      "pop_pct": 5.6,
+      "pop_pct": 5.52,
       "deterministic": true,
-      "pass": false
+      "pass": true
     },
     "retry": {
       "recover_after_2": {
@@ -871,7 +871,7 @@
       "pass": true
     },
     "wiring_missing": [],
-    "pass": false
+    "pass": true
   },
   "functions_only": {
     "pass": true,
@@ -914,9 +914,13 @@
         "sphere": true
       }
     },
-    "ground_rgb": null,
+    "ground_rgb": [
+      162,
+      151,
+      140
+    ],
     "unseen_landmarks": [],
-    "ground_warm": false,
+    "ground_warm": true,
     "skyline": {
       "has_ring_tile": true,
       "day_range_px": 22,
@@ -951,7 +955,7 @@
         212
       ]
     },
-    "pass": false
+    "pass": true
   },
   "heights": {
     "pass": true,

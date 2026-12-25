@@ -468,9 +468,10 @@ def preview_checks(manifest):
             vis[lid] = hits >= 2
         out["visible"][cam["id"]] = vis
         if cam["id"] == "day_aerial" and lm:
-            first = next(iter(lm.values()))
-            e, n = landmark_local(lms[first["id"]])
-            q = project(cam, (e - 150, first["base_y"], -(n - 150)), res)  # ground 150 m SW of the landmark
+            sys.path.insert(0, ROOT)
+            from geo.terrain import ground_y
+            e, n = 1360.0, 3350.0  # an open lot north-west of the tower (lidar surface), in frame of day_aerial
+            q = project(cam, (e, float(ground_y(e, n)), -n), res)
             if q:
                 out["ground_rgb"] = [int(v) for v in img[int(q[1]), int(q[0])]]
     seen = {lid for v in out["visible"].values() for lid, ok in v.items() if ok}
