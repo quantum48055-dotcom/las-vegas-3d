@@ -1,16 +1,16 @@
-# PENALTIES — Loop 24 evaluation
+# PENALTIES — Loop 26 evaluation
 
-Loop 24: 83 (geo 24, day 13, night 16, web 17, code 13), KEEP
+Loop 26: 89 (geo 24, day 13, night 17, web 21, code 14), KEEP
 
 | # | item | pts | effort |
 |---|---|---|---|
-| 1 | No 360 panos; no smooth fly-to, guided flyover, tour scrub or in-browser click tests | 5 | L |
-| 2 | No neon tubes, edge lighting or chasing bulbs on buildings; tail streaks short, no long trails | 2 | L |
-| 3 | Tour 0 unloads; no frame time or hitch figure; no image proof of the LOD crossfade | 2 | M |
-| 4 | match fails on canopy_night 16.5, golden_strip 13.3, sign_night 12.3; no traffic position test | 2 | M |
-| 5 | canopy_night viewer: panes flat cream, glass black without pink reflection; street bare, ribs broken-looking | 1 | M |
-| 6 | Oversized blank pane in night_street; blocky panes on near towers | 1 | S |
-| 7 | Lamp glare larger in the viewer than in Blender; no motion check of the traffic | 1 | S |
-| 8 | Buildings plain boxes with pale flat roofs; empty lots | 1 | M |
-| 9 | No kerbs, pavements or stall lines | 1 | M |
-| 10 | Median height error 4.6 %; 11 % of road length off the asphalt | 1 | M |
+| 1 | No 360 panos | 2 | L |
+| 2 | Neon reads weaker in the viewer than in Blender; absent on many towers seen from the flyover; no long light trails | 1 | M |
+| 3 | Windows flat: blank cream panes on low buildings, uniform white speckle on towers | 1 | M |
+| 4 | canopy_night: glass near black in the viewer, bare walls and floor, ribs look like broken arcs | 1 | M |
+| 5 | No real-GPU frame time; stress run 12 thrash events, 2.59 % pop | 1 | M |
+| 6 | Control panel covers the view, no collapse control | 1 | S |
+| 7 | Buildings plain boxes with pale flat roofs, little relief | 1 | M |
+| 8 | Large empty lots smooth; no kerbs, pavements or stall lines | 1 | M |
+| 9 | Median height error 4.6 %; 88.9 % of road length on asphalt | 1 | M |
+| 10 | match fails on sign_night 13.2 and canopy_night 12.9; lamp glare larger in the viewer | 1 | S |
