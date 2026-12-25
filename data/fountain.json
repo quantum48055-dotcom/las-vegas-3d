@@ -1,5 +1,5 @@
 {
- "_note": "Loop 30: water show on the resort lake (lidar water, level_y). Original layout and choreography, one height function for web/fountain.js, blender/fountain.py and eval: groups of jets on rings and curves, four movements of move_s seconds that fade into each other over fade_s. Group: kind ring (centre + rx, ry) or curve (from, to, bow), n jets, height_m, width_m. Colours linear RGB; glow scales with the preset's landmark_glow, day with sunlight.",
+ "_note": "Loop 30: water show on the resort lake (lidar water, level_y). Original layout and choreography, one height function for web/fountain.js, blender/fountain.py and eval: groups of jets on rings and curves, four movements of move_s seconds that fade into each other over fade_s. Group: kind ring (centre + rx, ry) or curve (from, to, bow), n jets, height_m, width_m. Colours linear RGB; glow scales with the preset's landmark_glow, day with sunlight. Loop 33: the lake is a mirror (web/lake.js): outline from the lidar water inside lake_window [east, north, size], lake_lift_m above the ground mesh.",
  "level_y": 21.0,
  "move_s": 11.0,
  "fade_s": 2.5,
@@ -12,5 +12,10 @@
  "color": [1.0, 0.86, 0.66],
  "glow": 2.6,
  "day": 0.9,
- "far_m": 5000
+ "far_m": 5000,
+ "mirror_m": 700,
+ "mirror_near_m": 900,
+ "water": [0.012, 0.05, 0.055],
+ "lake_window": [-260, -980, 440],
+ "lake_lift_m": 0.3
 }

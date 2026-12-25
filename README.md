@@ -57,7 +57,7 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 - `data/splines.json` keys, `geo/tour.py`: a 27 km night flyover, constant speed, lifted clear of every building. Viewer: play, pause, scrub, smooth fly-to, places fade behind buildings.
 - `eval/ui_check.cjs`: clicks, keys, drags, tour, phone layout and the LOD crossfade tested in headless Chrome.
 
-## Night and street detail (loops 26 to 28)
+## Night and street detail (loops 26 to 31)
 
 - Neon (`data/neon.json`, `geo/neon.py`, `web/neon.glsl`, `blender/neon_nodes.py`): roof-line and corner tubes, chasing bulbs, colour waves and washed walls on the resort towers; original colours and programmes.
 - Rooms (`web/facade.glsl` `lv_level`, `lv_frame`): window bars, brightness per room, curtains, lit shopfronts on the ground floor (`lv_shop`, loop 31); the same pane by pane in GLSL, Cycles nodes and numpy.
@@ -65,9 +65,9 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 - Water show (`data/fountain.json`, `geo/fountain.py`, `web/fountain.js`, `blender/fountain.py`): 146 jets on the resort lake, original layout and choreography, a pure function of time.
 - Viewer: the control panel folds, seven labelled views.
 
-## Roofs, pavements, people (loops 29 and 32)
+## Roofs, pavements, people, water (loops 29 to 33)
 
-The lidar's 1 m heights give every roof its relief (plant rooms, ducts, parapets) in the ground texture; roofs and pavements are part of the ground mesh, and the viewer computes their texture coordinates. `geo/props.py` places rooftop plant where that relief shows it and people on the pavements and under the canopy.
+The lidar's 1 m heights give every roof its relief (plant rooms, ducts, parapets) in the ground texture; roofs and pavements are part of the ground mesh, and the viewer computes their texture coordinates. `geo/props.py` places rooftop plant where that relief shows it and people on the pavements and under the canopy. `web/lake.js` mirrors towers, neon and the water show in the lake near the camera; Cycles traces rippled water.
 
 ## Evaluation in a real browser (loop 14)
 

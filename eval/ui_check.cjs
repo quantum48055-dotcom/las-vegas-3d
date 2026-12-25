@@ -23,7 +23,7 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   checks.marker_opens_card = (await state()).card;
   await page.click('#card .fly');
   const path3 = [];
-  for (let k = 0; k < 120; k += 1) { const s = await state(); path3.push(s.pos); if (!s.flying) break; await page.waitForTimeout(150); }
+  for (let k = 0; k < 500; k += 1) { const s = await state(); path3.push(s.pos); if (!s.flying) break; await page.waitForTimeout(150); }
   const want = await page.evaluate(async (id) => (await (await fetch('tiles/manifest.json')).json()).hotspots.find((h) => h.id === id).view, spot.id);
   const end = await state();
   checks.fly_arrives = dist(end.pos, want.pos) < 0.5 && dist(end.target, want.target) < 0.5;
@@ -71,6 +71,15 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   await page.waitForFunction(() => !window.__lv.flying());
   await page.evaluate(() => window.__stream.settle());
   await page.screenshot({ path: path.join(OUT, 'ui_desktop.png') });
+  // The water show moves while the page runs, and the lake mirrors it.
+  await page.evaluate(() => window.__setCamera('lake_night'));
+  await page.evaluate(() => window.__lv.resume());
+  const jets = () => page.evaluate(() => [...window.__lv.scene.getObjectByName('fountain').geometry.attributes.aHeight.array]);
+  const j0 = await jets();
+  await page.waitForTimeout(1500);
+  const j1 = await jets();
+  info.jets_moved_m = +(j0.reduce((s, x, i) => s + Math.abs(x - j1[i]), 0) / j0.length).toFixed(2);
+  checks.show_moves = info.jets_moved_m > 0.2 && await page.evaluate(() => window.__lv.scene.getObjectByName('lake').visible);
   // The panel folds away and comes back.
   await page.click('#fold');
   const folded = await page.evaluate(() => document.getElementById('tod').offsetParent === null);

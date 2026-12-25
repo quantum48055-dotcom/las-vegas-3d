@@ -19,6 +19,32 @@ def jet_noise(x, seed):
     return fr(np.sin(i * 91.7 + seed) * 4375.5) * (1 - s) + fr(np.sin((i + 1) * 91.7 + seed) * 4375.5) * s
 
 
+def add_lake(man):
+    """The lake as rippled glossy water (viewer: web/lake.js)."""
+    me = bpy.data.meshes.new("lake")
+    me.from_pydata([(e, n, man["lake_y"]) for e, n in man["lake"]], [], [tuple(range(len(man["lake"])))])
+    me.update()
+    m = bpy.data.materials.new("LV_lake")
+    m.use_nodes = True
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (*man["water"], 1)
+    b.inputs["Roughness"].default_value = 0.05
+    b.inputs["IOR"].default_value = 1.33
+    geo, tex, bump = (nt.nodes.new("ShaderNode" + n) for n in ("NewGeometry", "TexNoise", "Bump"))
+    tex.inputs["Scale"].default_value, tex.inputs["Detail"].default_value = 0.8, 3.0
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.5, 0.12
+    nt.links.new(geo.outputs["Position"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs[0], bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], b.inputs["Normal"])
+    me.materials.append(m)
+    ob = bpy.data.objects.new("lake", me)
+    if me.polygons[0].normal.z < 0:
+        me.flip_normals()
+    bpy.context.scene.collection.objects.link(ob)
+    return ob.name
+
+
 def add_fountain(cam_pos, preset, t=16.0):
     man = load_json("web/tiles/manifest.json").get("fountain")
     cam = np.asarray(cam_pos, float)
@@ -69,4 +95,4 @@ def add_fountain(cam_pos, preset, t=16.0):
     me.materials.append(m)
     ob = bpy.data.objects.new("fountain", me)
     bpy.context.scene.collection.objects.link(ob)
-    return [ob.name]
+    return [ob.name, add_lake(man)]

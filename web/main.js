@@ -17,6 +17,7 @@ import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './pro
 import { patchZones, setZones } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
+import { newLake, updateLake } from './lake.js';
 import { newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
@@ -595,6 +596,7 @@ function frame() {
   trafficT += dt;
   updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
   updateFountain(fountain, trafficT + 16, camera, landmarkGlow, sunShare);
+  updateLake(lake, trafficT + 16, camera, 0.02 + 0.9 * sunShare);
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
   metrics.cpuMs = 0.95 * (metrics.cpuMs || performance.now() - start) + 0.05 * (performance.now() - start);  // script time of a frame, drawing excluded
   draw();
@@ -608,7 +610,7 @@ const tileGroups = new Map();
 const everLoaded = new Set();
 // Traffic (loop 24): loaded after the start view, a pure function of trafficT.
 const trafficUniforms = { uTrafficGlow: { value: 0 }, uHaze: { value: 0 } };
-let traffic = null, trafficT = 0, fountain = null, sunShare = 0;
+let traffic = null, trafficT = 0, fountain = null, lake = null, sunShare = 0;
 async function loadTraffic() {
   const data = await (await fetch(manifest.traffic.url)).json();
   traffic = newTraffic(data, scene, trafficUniforms, bodyMesh(manifest.props, 'traffic_car', 900));
@@ -616,6 +618,13 @@ async function loadTraffic() {
 let props = null;  // instanced trees, streetlights, rooftop units (loop 20, web/props.js)
 let streamAcc = 0, streamClock = 0;
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+// What the lake's mirror leaves out: instances and every tile further than mirror_near_m from the lake, so the second pass stays small.
+function mirrorHides() {
+  const c = lake.mid, far = manifest.fountain.mirror_near_m;
+  const away = manifest.tiles.filter((t) => tileGroups.has(t.id) && Math.hypot(t.center[0] - c.x, t.center[2] - c.z) > far).map((t) => tileGroups.get(t.id));
+  return [...props.meshes.flat(), traffic && traffic.mesh, traffic && traffic.body, ...away];
+}
 
 function currentViews() {
   const dir = new THREE.Vector3();
@@ -725,6 +734,7 @@ async function settleTiles() {
   updateProps(props, camera.position, true);
   updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
   updateFountain(fountain, trafficT + 16, camera, landmarkGlow, sunShare);
+  updateLake(lake, trafficT + 16, camera, 0.02 + 0.9 * sunShare);
   updateFades(1e6);  // settled views show the final LOD, no dither
 }
 
@@ -745,6 +755,7 @@ async function main() {
   initLod();
   props = newProps(manifest.props, scene);
   fountain = newFountain(manifest.fountain, scene);
+  lake = newLake(manifest.fountain, scene, mirrorHides);
   buildUI();
   buildHotspots();
   setCamera(cfg.start_camera);

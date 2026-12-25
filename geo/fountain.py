@@ -22,6 +22,23 @@ def jets(cfg):
     return out
 
 
+def lake_outline(cfg):
+    """Shore line [[east, north] ...] of the lidar water body in cfg['lake_window'], smoothed to about 1 m."""
+    import rasterio.features
+    from affine import Affine
+    from scipy import ndimage as ndi
+    from shapely.geometry import shape
+    from geo.ground import surface_window
+    e0, n0, s = cfg["lake_window"]
+    m = surface_window(e0, n0, s, 0) >> 5 == 1
+    lab, _ = ndi.label(m)
+    size = np.bincount(lab.ravel())
+    size[0] = 0
+    m = ndi.binary_opening(ndi.binary_closing(lab == size.argmax(), np.ones((9, 9))), np.ones((7, 7)))
+    g = max((shape(g) for g, _ in rasterio.features.shapes(m.astype(np.uint8), mask=m, transform=Affine(1, 0, e0, 0, 1, n0))), key=lambda g: g.area)
+    return [[round(float(x), 1), round(float(y), 1)] for x, y in g.buffer(3).buffer(-3).simplify(1.2).exterior.coords[:-1]]
+
+
 def height(j, t, cfg):
     """Height share (0..1) of jet rows j [n, 8] at time t. The same expression stands in web/fountain.js."""
     i, u, r = np.arange(len(j)), j[:, 4], j[:, 5]
@@ -39,4 +56,4 @@ def height(j, t, cfg):
 
 def manifest_entry():
     cfg = load_json("data/fountain.json")
-    return {k: cfg[k] for k in ("move_s", "fade_s", "color", "glow", "day", "far_m")} | {"jets": jets(cfg)}
+    return {k: cfg[k] for k in ("move_s", "fade_s", "color", "glow", "day", "far_m", "mirror_m", "mirror_near_m", "water")} | {"jets": jets(cfg), "lake": lake_outline(cfg), "lake_y": cfg["level_y"] + cfg["lake_lift_m"]}

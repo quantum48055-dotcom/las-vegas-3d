@@ -39,13 +39,14 @@ def streak_mesh(a, data, cam, glow, haze):
     d = np.linalg.norm(a[:, :3] - cam, axis=1)
     wide = np.maximum(k["half_wid"], d * k["widen"])
     far = np.clip((d / data["far_m"] - 0.85) / 0.15, 0, 1)
-    gain = k["half_wid"] / wide * np.exp(-(haze * d) ** 2) * (1 - far * far * (3 - 2 * far)) * glow
+    reach = np.clip(d * k["stretch"], k["half_len"], k["max_len"])
+    gain = k["half_wid"] / wide * np.sqrt(k["half_len"] / reach) * np.exp(-(haze * d) ** 2) * (1 - far * far * (3 - 2 * far)) * glow
     u, v = np.meshgrid(np.array([-1, -0.8, -0.6, -0.4, -0.2, -0.199, 0.199, 0.2, 0.4, 0.6, 0.8, 1]), np.array([-1, -0.5, 0, 0.5, 1]))
     u, v = u.ravel(), v.ravel()
     b, r = np.clip((u - 0.2) / 0.8, 0, 1), np.clip((-u - 0.2) / 0.8, 0, 1)
     col = ((u >= 0.2) * (1 - b) ** 2)[:, None] * np.array(k["beam"]) * k["beam_l"] + ((u <= -0.2) * (1 - r) ** 1.5)[:, None] * np.array(k["tail"]) * k["tail_l"]
     col = col * (1 - v * v)[:, None]
-    lx, lz = u[None] * k["half_len"] * a[:, 4:5], v[None] * wide[:, None] * a[:, 4:5]
+    lx, lz = u[None] * reach[:, None] * a[:, 4:5], v[None] * wide[:, None] * a[:, 4:5]
     c, s = np.cos(a[:, 3:4]), np.sin(a[:, 3:4])
     x, z = a[:, 0:1] + c * lx + s * lz, a[:, 2:3] - s * lx + c * lz
     pos = np.stack([x, -z, np.repeat(a[:, 1:2] + 0.22, len(u), 1)], -1).reshape(-1, 3)

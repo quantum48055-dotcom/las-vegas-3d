@@ -7,5 +7,5 @@
  "ends_m": 14,
  "far_m": 3200,
  "car_m": 420,
- "streak": {"half_len": 11.0, "half_wid": 1.25, "beam": [1.0, 0.86, 0.62], "tail": [1.0, 0.06, 0.02], "beam_l": 0.75, "tail_l": 1.5, "widen": 0.0011}
+ "streak": {"half_len": 11.0, "half_wid": 1.25, "beam": [1.0, 0.86, 0.62], "tail": [1.0, 0.06, 0.02], "beam_l": 0.75, "tail_l": 1.5, "widen": 0.0011, "stretch": 0.05, "max_len": 55.0}
 }
