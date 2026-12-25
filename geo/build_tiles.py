@@ -85,6 +85,11 @@ def build_placeholder(tile, raw_path):
                      extras={"tile": tile["id"], "kind": tile["kind"]})
 
 
+def landmark_material(name, spec):
+    em = {"emissiveFactor": spec["emissiveFactor"]} if "emissiveFactor" in spec else {}
+    return {"name": name, "pbrMetallicRoughness": {k: v for k, v in spec.items() if k != "emissiveFactor"}, **em}
+
+
 def build_hero(tile, raw_path):
     """Hero tile: DEM terrain patch + profiled landmarks whose anchor lies in the tile (OSM buildings in P1)."""
     from geo.landmarks import landmark_meshes, landmarks_in_tile
@@ -101,7 +106,7 @@ def build_hero(tile, raw_path):
         np.save(os.path.join(RAW_DIR, f"thumb_{q}.npy"), thumb[y:y + 125, x:x + 125])
     ground = {"name": "lidar_ground_" + tile["id"], "emissiveFactor": [1.0, 1.0, 1.0], "emissiveTexture": {"index": 1},
               "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.92}}
-    mats = [ground] + [{"name": k, "pbrMetallicRoughness": lm_mats[k]} for k in names]
+    mats = [ground] + [landmark_material(k, lm_mats[k]) for k in names]
     index = {k: i + 1 for i, k in enumerate(names)}
     keep = {tuple(int(v) for v in q.split("_")) for q in cells_of(tile)}
     meshes = [(tile["id"] + "_terrain", [terrain_patch(tile, step_m=TERRAIN_STEP_M, material=0, unit_uv=True, cells=keep)])]
@@ -119,9 +124,9 @@ def build_hero(tile, raw_path):
 def landmark_report(manifest_tiles):
     """Measure each built landmark's top above its DEM base from the shipped GLBs."""
     from geo.export import read_glb_json
-    from geo.landmarks import landmark_local
+    from geo.landmarks import anchor, is_built
     from geo.terrain import ground_y
-    lms = {lm["id"]: lm for lm in load_json("data/landmarks.json")["landmarks"] if "profile" in lm or "wheel" in lm}
+    lms = {lm["id"]: lm for lm in load_json("data/landmarks.json")["landmarks"] if is_built(lm)}
     out = []
     for t in manifest_tiles:
         g = read_glb_json(os.path.join(RAW_DIR, t["id"] + ".glb"))
@@ -130,7 +135,7 @@ def landmark_report(manifest_tiles):
                     for m in g["meshes"] if m["name"].startswith(lid + "__") for p in m["primitives"]]
             if not tops:
                 continue
-            base = float(ground_y(*landmark_local(lm)))
+            base = float(ground_y(*anchor(lm)))
             meas = max(tops) - base
             out.append({"id": lid, "tile": t["id"], "base_y": round(base, 3), "measured_m": round(meas, 2),
                         "height_m": lm["height_m"], "err_pct": round(abs(meas - lm["height_m"]) / lm["height_m"] * 100, 3)})

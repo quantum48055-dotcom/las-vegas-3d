@@ -108,7 +108,7 @@ def _ramp(nt, fac, colors):
     while len(cr.elements) < len(colors):
         cr.elements.new(1.0)
     for k, c in enumerate(colors):
-        cr.elements[k].position = max(0.0, k / len(colors) - 1e-4)
+        cr.elements[k].position = k / len(colors)
         cr.elements[k].color = (*c, 1.0)
     nt.links.new(fac, n.inputs[0])
     return n.outputs[0]
@@ -158,7 +158,9 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
     if styled:
         st = fp["styles"]
         n = len(st)
-        idx = _math(nodes, "DIVIDE", _math(nodes, "ROUND", _math(nodes, "MULTIPLY", rgb.outputs[2], links=links, val_b=255.0), links=links), links=links, val_b=float(n))
+        # middle of entry k: Cycles samples ramps from a 256-step table, so an exact k / n can land on the neighbour
+        idx = _math(nodes, "DIVIDE", _math(nodes, "ADD", _math(nodes, "ROUND", _math(nodes, "MULTIPLY", rgb.outputs[2], links=links, val_b=255.0), links=links),
+                                           links=links, val_b=0.5), links=links, val_b=float(n))
         wall, glass = _ramp(nt, idx, [s["wall"] for s in st]), _ramp(nt, idx, [s["glass"] for s in st])
         par = nodes.new("ShaderNodeSeparateColor")  # (open + 1) / 2, blank, occ / 2
         links.new(_ramp(nt, idx, [((s["open"] + 1) / 2, s["blank"], s["occ"] / 2) for s in st]), par.inputs[0])

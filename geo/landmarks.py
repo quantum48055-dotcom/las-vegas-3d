@@ -24,14 +24,29 @@ def landmark_local(lm):
     return lonlat_to_local(lm["lon"], lm["lat"])
 
 
+SPECS = ("profile", "wheel", "lattice", "vault", "sign")
+
+
+def is_built(lm):
+    return any(k in lm for k in SPECS)
+
+
+def anchor(lm):
+    """Local (east, north) of a landmark: its published point, or the middle of a measured axis (vault)."""
+    if "vault" in lm:
+        a = lm["vault"]["axis_en"]
+        return (a[0] + a[2]) / 2, (a[1] + a[3]) / 2
+    return landmark_local(lm)
+
+
 def landmarks_in_tile(tile):
     cx, cn = tile["center_en"]
     s = tile["size_m"] / 2.0
     out = []
     for lm in load_json("data/landmarks.json")["landmarks"]:
-        if "profile" not in lm and "wheel" not in lm:
+        if not is_built(lm):
             continue
-        e, n = landmark_local(lm)
+        e, n = anchor(lm)
         if cx - s <= e < cx + s and cn - s <= n < cn + s:
             out.append(lm)
     return out
@@ -131,8 +146,16 @@ def landmark_meshes(lm, material_index, seed):
     """Return (meshes, info) for one profiled landmark. material_index: material name -> glTF material id."""
     if "wheel" in lm:
         return wheel_meshes(lm, material_index)
-    e, n = landmark_local(lm)
+    e, n = anchor(lm)
     base = float(ground_y(e, n))
+    if "profile" not in lm:
+        from geo.landmark_parts import special_parts
+        meshes = []
+        for part, (pos, uv, idx) in special_parts(lm, e, n, base, ground_y).items():
+            pos, uv, idx = drop_degenerate(pos, uv, idx)
+            meshes.append((f"{lm['id']}__{part}", [mesh_primitive(pos, idx, normals=vertex_normals(pos, idx), uvs=uv,
+                                                                  material=material_index[lm["parts"][part]["material"]])]))
+        return meshes, {"id": lm["id"], "base_y": round(base, 3), "height_m": lm["height_m"]}
     cx, cz = e, -n
     segs, rot = int(lm.get("segments", SEGMENTS)), math.radians(lm.get("rotation_deg", 0.0))
     prof = lm["profile"]
@@ -270,7 +293,24 @@ def wheel_meshes(lm, material_index):
         foot[1] = base
         structure.append(box_between(foot, hub - hl * a, w["leg_w_m"]))
     meshes = []
-    for part, items in (("structure", structure), ("cabins", cabins)):
+    led = []
+    lt = w.get("led_tube_m")
+    if lt:  # thin LED tubes on both faces of the rim: uv = (angle fraction, 0.5) for data/led.json
+        for s in (-1.0, 1.0):
+            pos, uv, idx = [], [], []
+            for i in range(nseg + 1):
+                th = 2.0 * math.pi * i / nseg
+                radial = math.cos(th) * d + math.sin(th) * up
+                for j in range(7):
+                    ph = 2.0 * math.pi * j / 6
+                    pos.append(hub + (R + lt * 0.5 * math.cos(ph)) * radial + (s * tube + lt * 0.5 * math.sin(ph)) * a)
+                    uv.append([i / nseg, 0.5])
+            for i in range(nseg):
+                for j in range(6):
+                    p, q = i * 7 + j, (i + 1) * 7 + j
+                    idx += [p, q, p + 1, q, q + 1, p + 1]
+            led.append((np.array(pos), np.array(uv), np.asarray(idx, np.uint32)))
+    for part, items in (("structure", structure), ("cabins", cabins), *((("rim_led", led),) if led else ())):
         pos, uv, idx = drop_degenerate(*merge_parts(items))
         spec = lm["parts"][part]
         prim = mesh_primitive(pos, idx, normals=vertex_normals(pos, idx), uvs=uv,

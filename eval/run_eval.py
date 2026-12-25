@@ -445,7 +445,7 @@ def preview_checks(manifest):
     lm = {x["id"]: x for x in manifest.get("landmarks", [])}
     lms = {x["id"]: x for x in json.load(open(os.path.join(ROOT, "data", "landmarks.json")))["landmarks"]}
     sys.path.insert(0, ROOT)
-    from geo.landmarks import landmark_local
+    from geo.landmarks import anchor
     out = {"visible": {}, "ground_rgb": None}
     for cam in cams["cameras"]:
         if cam.get("role") == "check" and not cam.get("check_landmarks"):
@@ -454,7 +454,7 @@ def preview_checks(manifest):
         vis = {}
         radius = cam.get("radius_m", 3000.0)
         for lid, info in lm.items():
-            e, n = landmark_local(lms[lid])
+            e, n = anchor(lms[lid])
             if math.hypot(e - cam["pos"][0], -n - cam["pos"][2]) > radius:
                 continue  # tile not assembled for this camera
             qs = [project(cam, (e, info["base_y"] + frac * info["measured_m"], -n), res) for frac in (0.3, 0.6, 0.75)]

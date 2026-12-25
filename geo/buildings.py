@@ -39,7 +39,8 @@ def decode(cell_key, f):
 
 @lru_cache(maxsize=1)
 def landmark_zones():
-    """(east, north, radius) discs where a modelled landmark replaces the lidar massing."""
+    """(east, north, radius) discs where a modelled landmark replaces the lidar massing; a negative radius drops only
+    canopy-height structures (16-36 m), so the shops under the canopy stay."""
     from geo.landmarks import landmark_local
     out = []
     for lm in load_json("data/landmarks.json")["landmarks"]:
@@ -47,6 +48,12 @@ def landmark_zones():
             r = max(row[1] for row in lm["profile"]) * (0.75 if int(lm.get("segments", 48)) <= 8 else 1.0) + 8.0
         elif "wheel" in lm:
             r = lm["diameter_m"] / 2.0 + 6.0
+        elif "lattice" in lm:
+            r = 24.0
+        elif "vault" in lm:  # discs along the axis
+            a = lm["vault"]["axis_en"]
+            out += [(a[0] + (a[2] - a[0]) * f, a[1] + (a[3] - a[1]) * f, -17.0) for f in np.linspace(0, 1, 60)]
+            continue
         else:
             continue
         e, n = landmark_local(lm)
@@ -155,7 +162,7 @@ def tile_buildings(cell_keys):
             if (key, i) in tower_overrides():
                 b["h"], b["landmark"], _ = tower_overrides()[(key, i)]
             c = b["rings"][0].mean(0)
-            if any(math.hypot(c[0] - e, c[1] - n) < r for e, n, r in zones):
+            if any(math.hypot(c[0] - e, c[1] - n) < abs(r) and (r > 0 or 16 < b["h"] < 36) for e, n, r in zones):
                 continue
             b["poly"] = Polygon(b["rings"][0], b["rings"][1:])
             if not b["poly"].is_valid:

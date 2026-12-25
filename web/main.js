@@ -95,7 +95,8 @@ let facadeGLSL = '';
 
 function isFacadeMesh(o) {
   const c = o.geometry && o.geometry.attributes.color;
-  return Boolean(c && o.geometry.attributes.uv && c.itemSize >= 2 && c.count > 0 && c.getY(0) > 0.001);
+  if (!(c && o.geometry.attributes.uv && c.itemSize >= 2 && c.count > 0)) return false;
+  return /building$/.test(o.material.name) || c.getY(0) > 0.001;  // vertex order changes in compression: never judge a tile by vertex 0
 }
 
 function applyFacade(o) {
@@ -141,6 +142,8 @@ let ledGLSL = '';
 // Lidar ground (loop 16): baked albedo + night glow textures per tile; the glow scales with the preset (ground_glow).
 const groundMaterials = new Set();
 let groundGlow = 0;
+const glowMaterials = new Set();  // glow_* landmark materials (floodlights, bulbs), scaled by landmark_glow (loop 19)
+let landmarkGlow = 0;
 let ledMaterialNames = new Set();
 
 function isLedMesh(o) {
@@ -253,6 +256,8 @@ function applyTime(t) {
   ledUniforms.uLedEmission.value = p.led_emission || 0.0;
   groundGlow = p.ground_glow || 0.0;
   for (const m of groundMaterials) m.emissiveIntensity = groundGlow;
+  landmarkGlow = p.landmark_glow || 0.0;
+  for (const m of glowMaterials) m.emissiveIntensity = landmarkGlow;
   bloomPass.strength = (p.bloom_strength || 0.0) * manifest.lighting.bloom.viewer_scale;
   renderer.toneMappingExposure = 2 ** (p.exposure || 0);  // stops, as Blender's view exposure (loop 14)
   hemi.intensity = p.hemi_strength;
@@ -522,6 +527,7 @@ function loadTile(t) {
         o.material.emissiveIntensity = groundGlow;
         if (o.material.map) o.material.map.anisotropy = 8;
       }
+      if (o.material.name.startsWith('glow_')) { glowMaterials.add(o.material); o.material.emissiveIntensity = landmarkGlow; }
       if (isFacadeMesh(o)) applyFacade(o);
       else if (isLedMesh(o)) applyLed(o);
       if (t.kind !== 'ring' && !patched.has(o.material)) {
@@ -552,6 +558,7 @@ function freeTile(id) {
     if (o.geometry) o.geometry.dispose();
     for (const m of [].concat(o.material || [])) {
       groundMaterials.delete(m);
+      glowMaterials.delete(m);
       if (m.map) m.map.dispose();
       if (m.emissiveMap) m.emissiveMap.dispose();
       m.dispose();

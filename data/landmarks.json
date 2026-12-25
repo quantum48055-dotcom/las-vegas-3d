@@ -96,15 +96,27 @@
           "mast"
         ],
         [
+          346.0,
+          0.8,
+          0,
+          "mast"
+        ],
+        [
+          346.0,
+          1.4,
+          0,
+          "beacon"
+        ],
+        [
           350.2,
           0.6,
           0,
-          "mast"
+          "beacon"
         ]
       ],
       "parts": {
         "shaft": {
-          "material": "concrete"
+          "material": "glow_shaft"
         },
         "pod": {
           "material": "glass",
@@ -115,6 +127,9 @@
         },
         "mast": {
           "material": "steel"
+        },
+        "beacon": {
+          "material": "glow_red"
         }
       }
     },
@@ -274,7 +289,8 @@
         "spoke_w_m": 0.5,
         "leg_spread_m": 38.0,
         "leg_offset_m": 26.0,
-        "leg_w_m": 4.0
+        "leg_w_m": 4.0,
+        "led_tube_m": 1.1
       },
       "parts": {
         "structure": {
@@ -282,6 +298,10 @@
         },
         "cabins": {
           "material": "glass"
+        },
+        "rim_led": {
+          "material": "wheel_led",
+          "led": true
         }
       },
       "profile_note": "Loop 9: diameter_m read as the outer diameter to the cabins, so the hub sits at height - diameter/2 (88.35 m) and the lowest cabin clears grade by ~9 m. plane_yaw_deg 90 (wheel plane north-south) and the one-sided A-frame are massing estimates, not surveyed."
@@ -299,7 +319,25 @@
       "sources": [
         "https://en.wikipedia.org/wiki/Las_Vegas_sign"
       ],
-      "note": "Designer intended it as public domain; spec allows modelling it."
+      "note": "Designer intended it as public domain; spec allows modelling it.",
+      "sign": {
+        "yaw_deg": 0.0,
+        "width_m": 7.2
+      },
+      "parts": {
+        "posts": {
+          "material": "glow_blue"
+        },
+        "panel": {
+          "material": "glow_panel"
+        },
+        "rim": {
+          "material": "glow_bulb"
+        },
+        "star": {
+          "material": "glow_red"
+        }
+      }
     },
     {
       "id": "fremont_canopy",
@@ -319,7 +357,33 @@
       "sources": [
         "https://en.wikipedia.org/wiki/Fremont_Street_Experience"
       ],
-      "note": "Length and peak height verified; width (~90 ft) is the spec value, not stated in the source. Centre coordinate approximate: snap to the OSM Fremont St centreline between Main St and 4th St. Canopy content must be original generative only."
+      "note": "Length and peak height verified; width (~90 ft) is the spec value, not stated in the source. Centre coordinate approximate: snap to the OSM Fremont St centreline between Main St and 4th St. Canopy content must be original generative only. Loop 19: axis measured from the 3DEP lidar roof strip over Fremont St (413 m between its ends).",
+      "vault": {
+        "axis_en": [
+          2280.0,
+          5797.0,
+          2655.0,
+          5613.0
+        ],
+        "width_m": 27.4,
+        "spring_m": 14.5,
+        "peak_m": 27.4,
+        "bays": 14,
+        "col_w_m": 1.6,
+        "rib_w_m": 0.8
+      },
+      "parts": {
+        "shell": {
+          "material": "canopy_shell"
+        },
+        "screen": {
+          "material": "canopy_led",
+          "led": true
+        },
+        "frame": {
+          "material": "steel"
+        }
+      }
     },
     {
       "id": "pyramid",
@@ -373,127 +437,107 @@
       "sources": [
         "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Las_Vegas"
       ],
-      "segments": 4,
-      "rotation_deg": 45,
-      "profile": [
-        [
-          0,
-          44,
-          0,
-          "legs"
-        ],
-        [
-          15,
-          34,
-          0,
-          "legs"
-        ],
-        [
-          29,
-          26,
-          0,
-          "legs"
-        ],
-        [
-          29,
-          28,
-          0,
-          "deck1"
-        ],
-        [
-          33,
-          28,
-          0,
-          "deck1"
-        ],
-        [
-          33,
-          23,
-          0,
-          "mid"
-        ],
-        [
-          58,
-          13,
-          0,
-          "mid"
-        ],
-        [
-          58,
-          14.5,
-          0,
-          "deck2"
-        ],
-        [
-          61,
-          14.5,
-          0,
-          "deck2"
-        ],
-        [
-          61,
-          12,
-          0,
-          "upper"
-        ],
-        [
-          100,
-          6.5,
-          0,
-          "upper"
-        ],
-        [
-          138,
-          3.4,
-          0,
-          "upper"
-        ],
-        [
-          138,
-          4.2,
-          0,
-          "top"
-        ],
-        [
-          146,
-          3,
-          0,
-          "top"
-        ],
-        [
-          158,
-          1.0,
-          0,
-          "top"
-        ],
-        [
-          165.0,
-          0.3,
-          0,
-          "top"
-        ]
-      ],
       "parts": {
-        "legs": {
-          "material": "lattice_bronze"
+        "frame": {
+          "material": "glow_lattice"
         },
-        "deck1": {
-          "material": "lattice_bronze"
-        },
-        "mid": {
-          "material": "lattice_bronze"
-        },
-        "deck2": {
-          "material": "lattice_bronze"
-        },
-        "upper": {
-          "material": "lattice_bronze"
-        },
-        "top": {
+        "decks": {
           "material": "lattice_bronze"
         }
       },
-      "profile_note": "Loop 9: four-sided tapering silhouette of a half-scale lattice tower (base side ~62 m, decks at ~29 and ~58 m), radii = corner distance, massing estimates; height verified 165 m. Open lattice members are a later P2 detail."
+      "profile_note": "Loop 19: open lattice from data: levels [h, half side, leg width] (leg width 0 = the four legs have merged into one mast), X-braced beams, decks [h, half side, height], solid top [h, half side]. Massing estimates of a half-scale lattice tower; height verified 165 m.",
+      "lattice": {
+        "levels": [
+          [
+            0,
+            31.0,
+            7.5
+          ],
+          [
+            10,
+            26.5,
+            6.6
+          ],
+          [
+            20,
+            21.5,
+            5.6
+          ],
+          [
+            29,
+            18.0,
+            5.0
+          ],
+          [
+            44,
+            12.6,
+            4.4
+          ],
+          [
+            58,
+            9.6,
+            4.0
+          ],
+          [
+            74,
+            7.4,
+            0
+          ],
+          [
+            92,
+            5.6,
+            0
+          ],
+          [
+            112,
+            4.0,
+            0
+          ],
+          [
+            130,
+            2.8,
+            0
+          ],
+          [
+            138,
+            2.4,
+            0
+          ]
+        ],
+        "decks": [
+          [
+            29,
+            20.5,
+            4.0
+          ],
+          [
+            58,
+            11.0,
+            3.0
+          ],
+          [
+            138,
+            3.6,
+            4.0
+          ]
+        ],
+        "top": [
+          [
+            142,
+            2.2
+          ],
+          [
+            152,
+            1.2
+          ],
+          [
+            165.0,
+            0.25
+          ]
+        ],
+        "beam_w": 0.55,
+        "chord_w": 0.95
+      }
     },
     {
       "id": "fontainebleau",
@@ -737,7 +781,7 @@
     ]
   },
   "materials": {
-    "_note": "glTF PBR factors for landmark parts (procedural; textures arrive in P3).",
+    "_note": "glTF PBR factors for landmark parts (procedural; textures arrive in P3). Loop 19: glow_* materials carry an emissiveFactor scaled by the preset's landmark_glow (floodlights, bulbs).",
     "concrete": {
       "baseColorFactor": [
         0.7,
@@ -807,6 +851,136 @@
       ],
       "metallicFactor": 0.0,
       "roughnessFactor": 0.18
+    },
+    "canopy_shell": {
+      "baseColorFactor": [
+        0.55,
+        0.56,
+        0.58,
+        1
+      ],
+      "metallicFactor": 0.5,
+      "roughnessFactor": 0.45
+    },
+    "canopy_led": {
+      "baseColorFactor": [
+        0.05,
+        0.05,
+        0.055,
+        1
+      ],
+      "metallicFactor": 0.1,
+      "roughnessFactor": 0.5
+    },
+    "wheel_led": {
+      "baseColorFactor": [
+        0.1,
+        0.1,
+        0.1,
+        1
+      ],
+      "metallicFactor": 0.1,
+      "roughnessFactor": 0.5
+    },
+    "sign_post": {
+      "baseColorFactor": [
+        0.7,
+        0.7,
+        0.68,
+        1
+      ],
+      "metallicFactor": 0.4,
+      "roughnessFactor": 0.4
+    },
+    "glow_shaft": {
+      "baseColorFactor": [
+        0.7,
+        0.68,
+        0.64,
+        1
+      ],
+      "metallicFactor": 0,
+      "roughnessFactor": 0.85,
+      "emissiveFactor": [
+        0.085,
+        0.075,
+        0.06
+      ]
+    },
+    "glow_lattice": {
+      "baseColorFactor": [
+        0.2,
+        0.13,
+        0.08,
+        1
+      ],
+      "metallicFactor": 0.6,
+      "roughnessFactor": 0.6,
+      "emissiveFactor": [
+        0.75,
+        0.46,
+        0.16
+      ]
+    },
+    "glow_bulb": {
+      "baseColorFactor": [
+        0.9,
+        0.85,
+        0.7,
+        1
+      ],
+      "metallicFactor": 0,
+      "roughnessFactor": 0.4,
+      "emissiveFactor": [
+        1.0,
+        0.78,
+        0.42
+      ]
+    },
+    "glow_red": {
+      "baseColorFactor": [
+        0.7,
+        0.05,
+        0.04,
+        1
+      ],
+      "metallicFactor": 0,
+      "roughnessFactor": 0.4,
+      "emissiveFactor": [
+        1.0,
+        0.1,
+        0.05
+      ]
+    },
+    "glow_blue": {
+      "baseColorFactor": [
+        0.05,
+        0.15,
+        0.6,
+        1
+      ],
+      "metallicFactor": 0,
+      "roughnessFactor": 0.4,
+      "emissiveFactor": [
+        0.12,
+        0.3,
+        1.0
+      ]
+    },
+    "glow_panel": {
+      "baseColorFactor": [
+        0.85,
+        0.84,
+        0.8,
+        1
+      ],
+      "metallicFactor": 0,
+      "roughnessFactor": 0.5,
+      "emissiveFactor": [
+        0.5,
+        0.48,
+        0.42
+      ]
     }
   }
 }
