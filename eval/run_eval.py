@@ -131,7 +131,7 @@ def gate_g2(manifest):
         if not os.path.exists(path):
             issues.append("missing tile " + t["url"])
             continue
-        with open(inflated(t["url"]), "rb") as f:
+        with open(path, "rb") as f:
             if f.read(4) != b"glTF":
                 issues.append("bad GLB magic " + t["url"])
     rc, _, err, _ = run(["node", "--check", "web/main.js"])
@@ -153,7 +153,7 @@ def gate_g2(manifest):
     validated = 0
     if os.path.exists(gt):
         for t in manifest["tiles"]:
-            rc, out, err, _ = run([gt, "validate", inflated(t["url"]), "--format", "csv"], timeout=120)
+            rc, out, err, _ = run([gt, "validate", os.path.join("web", t["url"]), "--format", "csv"], timeout=120)
             rows = [r.split(",") for r in out.strip().splitlines()[1:] if r.count(",") >= 3]
             if rc != 0 or any(r[-2] == "0" for r in rows):  # severity 0 = error
                 issues.append(f"glTF validator errors in {t['url']}")
@@ -163,27 +163,17 @@ def gate_g2(manifest):
             "three_local": local}
 
 
-def inflated(url):
-    """A shipped tile unpacked into build/ for tools that want a plain GLB."""
-    sys.path.insert(0, ROOT)
-    from geo.pack import inflate_file
-    p = os.path.join(ROOT, "build", "check.glb")
-    with open(p, "wb") as f:
-        f.write(inflate_file(os.path.join(ROOT, "web", url)))
-    return p
-
-
 def gate_g3(manifest, g2):
     """Web budget, measured in the browser (loop 22): everything fetched until the start view stands, text files gzipped as any static
     host sends them; without a browser the tile bytes alone are known, so the gate fails."""
     probe = g2.get("probe") or {}
     load = probe.get("load") or {}
     initial_mb = load.get("transfer_mb", 1e9)
-    max_tile = max((t["bytes"] + t.get("props_bytes", 0) for t in manifest["tiles"]), default=0) / 1e6
+    max_tile = max((t["bytes"] + 12 * t.get("props", 0) for t in manifest["tiles"]), default=0) / 1e6
     calls, tris = probe.get("calls", 1e9), probe.get("triangles", 1e9)
     ok = initial_mb <= BUDGET["initial_mb"] and max_tile <= BUDGET["tile_mb"] and calls <= BUDGET["draw_calls"] and tris <= BUDGET["tris"]
     return {"pass": ok, "initial_mb": round(initial_mb, 3), "initial_raw_mb": round(load.get("raw_mb", 0), 3), "initial_files": load.get("files"),
-            "all_tiles_mb": round(sum(t["bytes"] + t.get("props_bytes", 0) for t in manifest["tiles"]) / 1e6, 2),
+            "all_tiles_mb": round(sum(t["bytes"] + 12 * t.get("props", 0) for t in manifest["tiles"]) / 1e6, 2),
             "max_tile_mb": round(max_tile, 3), "draw_calls": calls, "tris": tris, "measured": "probe" if probe else "no browser", "budget": BUDGET}
 
 
@@ -271,7 +261,7 @@ def gate_g4():
             for term in BRAND_TERMS:
                 if re.search(r"\b" + re.escape(term) + r"\b", text, re.I):
                     findings.append(f"brand term '{term}' in display/content file {rel}")
-    for t in glob.glob(os.path.join(ROOT, "web", "tiles", "*.glb.z")):
+    for t in glob.glob(os.path.join(ROOT, "web", "tiles", "*.glb")):
         odd = [i.get("name", "?") for i in _glb_json(t).get("images", []) if not i.get("name", "").startswith(("lidar_albedo_", "lidar_glow_"))]
         if odd or (_glb_json(t).get("images") and "geo/ground.py" not in assets):  # baked from 3DEP lidar codes (ASSETS.md)
             findings.append(f"embedded image in {os.path.basename(t)}: needs provenance check")
@@ -332,8 +322,8 @@ def determinism():
     def digest(d):
         h = hashlib.sha256()
         for i in ids:
-            for p in (os.path.join(d, i + ".glb.z"), os.path.join(d, i + ".props.z")):
-                h.update(open(p, "rb").read() if os.path.exists(p) else b"missing" if p.endswith(".glb.z") else b"")
+            for p in (os.path.join(d, i + ".glb"), os.path.join(d, i + ".props")):
+                h.update(open(p, "rb").read() if os.path.exists(p) else b"missing" if p.endswith("b") else b"")
         return h.hexdigest()[:16]
     alt = os.path.join(ROOT, "build", "determinism")
     os.makedirs(alt, exist_ok=True)
@@ -718,7 +708,7 @@ def props_check(manifest, g2):
     n = off = inside = air = 0
     tiles = [t for t in manifest["tiles"] if t.get("props") is not None]
     for t in tiles[::12]:
-        a = read_props(os.path.join(ROOT, "web", t["url"][:-6] + ".props.z"), t)
+        a = read_props(os.path.join(ROOT, "web", t["url"][:-4] + ".props"), t)
         blds = tile_buildings([q for q in t["cells"]])
         if len(a) != t["props"] or not len(a) or not blds:
             air += len(a) != t["props"]

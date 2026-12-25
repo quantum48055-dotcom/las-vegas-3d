@@ -8,7 +8,6 @@ Facade convention (shared with web/facade.glsl and blender/facade_nodes.py):
 """
 import json
 import struct
-import zlib
 
 import numpy as np
 
@@ -119,6 +118,6 @@ def write_glb(path, meshes, materials, extras=None, images=None):
 def read_glb_json(path):
     """Return the JSON chunk of a GLB (used by eval for triangle/draw-call estimates)."""
     with open(path, "rb") as f:
-        b = f.read()
-    b = zlib.decompress(b) if path.endswith(".z") else b
-    return json.loads(b[20:20 + struct.unpack("<I", b[12:16])[0]])
+        head = f.read(20)
+        jlen = struct.unpack("<I", head[12:16])[0]
+        return json.loads(f.read(jlen))

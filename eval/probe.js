@@ -19,7 +19,7 @@ const OUT = process.argv[3] || path.join(ROOT, 'state', 'previews', 'latest');
   for (const f of new Set(b.served)) {
     const raw = fs.readFileSync(f), text = /\.(js|json|html|glsl|css)$/.test(f), n = text ? zlib.gzipSync(raw).length : raw.length;
     load.files += 1; load.raw_mb += raw.length / 1e6; load.transfer_mb += n / 1e6;
-    if (/tiles\/.*\.(glb|props)\.z$/.test(f)) load.tiles_mb += n / 1e6;
+    if (/tiles\/.*\.(glb|props)$/.test(f)) load.tiles_mb += n / 1e6;
   }
   await page.waitForFunction(() => window.__metrics.trafficLanes > 0, null, { timeout: 60000 });
   const tour = await page.evaluate(async () => {

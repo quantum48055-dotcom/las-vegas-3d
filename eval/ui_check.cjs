@@ -103,4 +103,4 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   info.errors = b.errors;
   console.log('UI_JSON ' + JSON.stringify({ pass: Object.values(checks).every(Boolean) && !b.errors.length, checks, ...info }));
   await b.close();
-})().catch((e) => { console.log('UI_JSON ' + JSON.stringify({ pass: false, error: String(e).slice(0, 300), at: (String(e.stack).match(/ui_check.cjs:\d+/) || [])[0] })); process.exit(1); });
+})().catch((e) => { console.log('UI_JSON ' + JSON.stringify({ pass: false, error: String(e).slice(0, 400) })); process.exit(1); });

@@ -4,7 +4,6 @@
 // Usage: node geo/optimize.mjs <jobs.json>   jobs: [{raw, out, join}]; prints OPT_JSON {...}
 import fs from 'fs';
 import path from 'path';
-import zlib from 'zlib';
 import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
 const tools = process.env.LV_TOOLS || path.join(process.env.HOME, '.lv3d_tools');
@@ -37,7 +36,7 @@ for (const j of jobs) {
     quantize({ pattern: /^COLOR_0$/, quantizeColor: 16 }));
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
-  const glb = zlib.deflateSync(await io.writeBinary(doc), { level: 9 });  // meshopt streams still halve; the viewer inflates (geo/pack.py)
+  const glb = await io.writeBinary(doc);
   fs.writeFileSync(j.out, glb);
   bytes += glb.byteLength;
 }
