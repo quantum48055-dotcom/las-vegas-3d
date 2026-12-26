@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, storage, instanceIndex, vertexIndex, uniform, uniformArray, atomicAdd, atomicStore, float, int, uint, vec2, vec3, vec4, attribute, varying, varyingProperty, cameraPosition, transformNormalToView, positionWorld,
   normalWorld, normalView, wgslFn, mix, smoothstep, dot, length, max, abs, step, select, frontFacing, sin, cos } from 'three/tsl';
 import { parseProps } from './props_data.js';
-import { volumeLight, lit } from './light.js';
+import { groundLight, volumeLight, lit } from './light.js';
 
 export { parseProps };
 const PAGE = 256, STRIDE = 8, DRAWS = 2;  // near and simple shape per type
@@ -56,7 +56,7 @@ export function propMaterial({ inst, leafy, body, maxM, flat }) {
     col = col.mul(mix(float(1), q.y, leaf));
   }
   m.colorNode = col;
-  const E = volumeLight({ n: flat ? vec3(0, 1, 0) : N, push: 0, lit: 1.25 });
+  const E = flat ? groundLight(vec3(0, 1, 0), 1.25) : volumeLight({ n: N, push: 0, lit: 1.25 });
   let e = lit(col, float(0), float(0.85), E).add(glow.mul(propUniforms.lamp));
   if (body) e = e.add(col.mul(varying(propUniforms.rear.mul(max(n.x.negate(), 0)).add(propUniforms.front.mul(max(n.x, 0))).mul(float(0.55).sub(p.y.mul(0.3))), 'vPropPool')));
   m.emissiveNode = e;

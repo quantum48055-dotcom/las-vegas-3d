@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import { wgsl, wgslFn, texture, texture3D, sampler, uniform, uniformArray, positionWorld, normalWorld, cameraPosition, vec3, vec4, float, mix, max, reflect } from 'three/tsl';
 import { imageData, imageTexture } from './files.js';
 
-const ZONES = 6, P = 252;  // P: picture elements of one brick or ground sheet side
+const ZONES = 3, P = 252;  // P: picture elements of one brick or ground sheet side
 export const sky = {
   zenith: uniform(new THREE.Vector3()), horizon: uniform(new THREE.Vector3()), glowColor: uniform(new THREE.Vector3()), sunDir: uniform(new THREE.Vector3(0, 1, 0)),
   glow: uniform(0), falloff: uniform(5), disc: uniform(0), cube: uniformArray(Array.from({ length: 6 }, () => new THREE.Vector3()), 'vec3'),
@@ -171,11 +171,25 @@ export async function loadLight(manifest, info, grid, bytes) {
         if (m.y < 0.5) { v = textureSampleLevel(g0, smp, uv, k, 0.0).rgb; } else if (m.y < 1.5) { v = textureSampleLevel(g1, smp, uv, k, 0.0).rgb; } else { v = textureSampleLevel(g2, smp, uv, k, 0.0).rgb; }
         sum += m.x * v * v * v * m.w; }
       return sum; }`, []),
-    old: wgslFn(`fn lv_old_light(w: vec3f, n: vec3f, map: texture_2d<f32>, smp: sampler, rect: vec4f, st: vec4f, light: vec4f, bounce: f32, wall: f32, lit: f32, cube: vec3f) -> vec3f {
+    old: wgslFn(`fn lv_old_light(have: f32, w: vec3f, n: vec3f, map: texture_2d<f32>, smp: sampler, rect: vec4f, st: vec4f, light: vec4f, bounce: f32, wall: f32, lit: f32, cube: vec3f, A0: vec4f, B0: vec4f, C0: vec4f, A1: vec4f, B1: vec4f, C1: vec4f, A2: vec4f, B2: vec4f, C2: vec4f) -> vec3f {
+      if (have > 0.999) { return vec3f(0.0); }  // Blender's light covers this place
       var e = cube * lv_open(map, smp, w, rect, st.x, bounce, smoothstep(0.35, 0.8, abs(n.y))) * wall;
       if (light.r > 0.0) { e += lv_street(map, smp, w, n.y, lit, rect, st, light); }
+      if (C0.r > 0.0) { e += lv_zone(w, n, A0, B0, C0); } if (C1.r > 0.0) { e += lv_zone(w, n, A1, B1, C1); } if (C2.r > 0.0) { e += lv_zone(w, n, A2, B2, C2); }
       return e; }`, [OLD]),
-    zone: wgslFn('fn lv_zone_at(p: vec3f, n: vec3f, A: vec4f, B: vec4f, C: vec4f) -> vec3f { return lv_zone(p, n, A, B, C); }', [OLD]),
+    // Lamplight on whatever stands or lies on a street: the street's own pools are part of its picture, so Blender's light does not hold them.
+    lamps: wgslFn(`fn lv_lamps(w: vec3f, up: f32, lit: f32, map: texture_2d<f32>, smp: sampler, rect: vec4f, st: vec4f, light: vec4f) -> vec3f {
+      if (light.r <= 0.0 || up <= 0.0) { return vec3f(0.0); }
+      var q = vec2f(w.x - rect.x, rect.y + w.z) / rect.zw;
+      if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998) { return vec3f(0.0); }
+      q = vec2f(mix(st.x, 1.0, q.x), q.y * 0.5);
+      let h = max(w.y - (st.z + st.w * textureSampleLevel(map, smp, q + vec2f(0.0, 0.5), 0.0).r), 0.0); let g = textureSampleLevel(map, smp, q, clamp(log2(max(h, 1.0) / 6.0), 0.0, 5.0)).r;
+      return light.rgb * (g * g * st.y * lit * up * exp(-h * 0.4)); }`),
+    // Under the lit canopy the light changes faster than the 25 m grid can hold: there the tube of light from the first viewer stands in for it.
+    vault: wgslFn(`fn lv_vault(p: vec3f, A: vec4f, B: vec4f, C: vec4f) -> f32 {
+      if (C.w <= 0.0) { return 1.0; }
+      let ab = B.xyz - A.xyz; let v = p - A.xyz - ab * clamp(dot(p - A.xyz, ab) / dot(ab, ab), 0.0, 1.0);
+      return 1.0 - C.w * (1.0 - smoothstep(A.w * 1.4, A.w * 1.9, length(v))); }`),
   };
   nodes = { cells: texture(cells), vol: texture3D(volume), floors: texture(floors), ground: ground.map((t) => texture(t)), open: texture(openMap) };
   if (info.mirrors) await loadMirrors(info.mirrors);
@@ -205,27 +219,28 @@ const brick = () => { brickNode = brickNode || fns.brick(east(), nodes.cells); r
 
 const skyCube = (n) => { const c = sky.cube, q = n.mul(n); return q.x.mul(n.x.greaterThan(0).select(c.element(1), c.element(0))).add(q.y.mul(n.y.greaterThan(0).select(c.element(3), c.element(2)))).add(q.z.mul(n.z.greaterThan(0).select(c.element(5), c.element(4)))); };
 
-function oldLight(n, wall, lit) {
-  let e = fns.old(positionWorld, n, nodes.open, sampler(nodes.open), open.rect, open.street, open.light, open.bounce, wall, float(lit), skyCube(n));
-  for (let k = 0; k < 3; k += 1) e = e.add(fns.zone(positionWorld, n, zoneA.element(k), zoneB.element(k), zoneC.element(k)));
-  return e;
+function oldLight(have, n, wall, lit) {
+  const zones = [0, 1, 2].flatMap((k) => [zoneA.element(k), zoneB.element(k), zoneC.element(k)]);
+  return fns.old(have, positionWorld, n, nodes.open, sampler(nodes.open), open.rect, open.street, open.light, open.bounce, wall, float(lit), skyCube(n), ...zones);
 }
+const lamps = (n, lit) => fns.lamps(positionWorld, n.y, float(lit), nodes.open, sampler(nodes.open), open.rect, open.street, open.light);
+const vault = () => fns.vault(positionWorld, zoneA.element(2), zoneB.element(2), zoneC.element(2));
 
 // Light arriving on a surface of colour 1, sun excluded: walls, trees, cars, people. at: place (a car takes one for its whole body), n: direction it faces.
 export function volumeLight({ n = normalWorld, push = 7, wall = float(1), lit = 0, y = positionWorld.y } = {}) {
   const b = fns.brick(east().add(vec3(n.x, n.z.negate(), 0).xy.mul(push)), nodes.cells);
   const v = fns.volume(nodes.vol, sampler(nodes.vol), nodes.floors, sampler(nodes.floors), b, y, n, baked.mixA, baked.mixB);
-  const w = b.y.mul(baked.on);
-  return mix(oldLight(n, wall, lit), v, w);
+  const w = b.y.mul(baked.on).mul(vault());
+  return mix(oldLight(w, n, wall, lit), lit ? v.add(lamps(n, lit)) : v, w);
 }
 
 // The same for streets, lots and roofs, from the ground sheets (2 m).
-export function groundLight() {
-  const b = brick(), g = nodes.ground;
+export function groundLight(n = normalWorld, lit = 0) {
+  const b = brick(), g = nodes.ground, w = b.y.mul(baked.on);
   const v = fns.ground(b, g[0], g[1], g[2], sampler(g[0]), baked.mixA, baked.mixB);
-  return mix(oldLight(normalWorld, float(1), 0), v, b.y.mul(baked.on));
+  return mix(oldLight(w, n, float(1), lit), lit ? v.add(lamps(n, lit)) : v, w);
 }
-export const farLight = (wall = float(1)) => oldLight(normalWorld, wall, 0);
+export const farLight = (wall = float(1)) => oldLight(float(0), normalWorld, wall, 0);
 
 // Light a surface throws back: matt part + mirrored part. E: light arriving (above); shine: what a glass pane mirrors, or null for matt things.
 export function lit(color, metal, rough, E, shine = null) {
@@ -257,6 +272,6 @@ export function setStreetLight(cfg, glow) { open.light.value.set(cfg.color[0] * 
 export function setZones(zones, led, glow) {
   zones.slice(0, ZONES).forEach((z, i) => {
     const k = z.kind === 'led' ? led : glow;
-    zoneA.array[i].set(...z.a, z.r); zoneB.array[i].set(...z.b, 0); zoneC.array[i].set(z.color[0] * k, z.color[1] * k, z.color[2] * k, 0);
+    zoneA.array[i].set(...z.a, z.r); zoneB.array[i].set(...z.b, 0); zoneC.array[i].set(z.color[0] * k, z.color[1] * k, z.color[2] * k, z.id === 'fremont_canopy' ? Math.min(1, k * 2) : 0);
   });
 }
