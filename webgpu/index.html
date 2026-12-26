@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Las Vegas 3D, WebGPU</title>
+<style>
+  :root { --ink: #e9edf5; --dim: #a9b3c6; --glass: rgba(13,17,28,.74); --line: rgba(160,176,210,.22); --warm: #ffb45e; }
+  html, body { margin: 0; height: 100%; background: #0b0f1a; overflow: hidden; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; }
+  button { color: var(--ink); background: rgba(255,255,255,.07); border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,.14); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+  input[type=range] { accent-color: var(--warm); height: 20px; margin: 0; }
+  #credits { position: fixed; right: 10px; bottom: 6px; color: var(--dim); font-size: 11px; text-shadow: 0 1px 2px #000; }
+  #hud { position: fixed; left: 12px; top: 8px; color: var(--dim); font-size: 11px; text-shadow: 0 1px 2px #000; }
+  #ui { position: fixed; left: 12px; bottom: 12px; width: min(430px, calc(100vw - 48px)); background: var(--glass); backdrop-filter: blur(10px);
+        border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 9px; }
+  #ui .line { display: grid; grid-template-columns: 92px 1fr 88px; align-items: center; gap: 10px; }
+  #ui .line span { color: var(--dim); text-align: right; }
+  #fold { position: absolute; right: 10px; top: -36px; padding: 4px 11px; background: var(--glass); }
+  #ui.folded { background: none; border-color: transparent; backdrop-filter: none; height: 0; padding-block: 0; }
+  #ui.folded > :not(#fold) { display: none; }
+  #cams, #places { display: flex; gap: 6px; flex-wrap: wrap; }
+  #ui h2 { margin: 2px 0 -4px; font-size: 11px; font-weight: 600; color: var(--dim); }
+  #ui .foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  #link { white-space: nowrap; }
+  .in-pano #ui, .in-pano #hud, .in-pano #spots { visibility: hidden; }
+  #ui .hint { color: var(--dim); font-size: 11px; }
+  #spots { position: fixed; inset: 0; pointer-events: none; }
+  .spot { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 2px solid #fff;
+          background: rgba(255,170,70,.9); box-shadow: 0 0 8px rgba(0,0,0,.65); pointer-events: auto; transition: opacity .25s, background .2s; }
+  .spot:hover { background: #ffd27a; }
+  .spot.open, .spot.near { background: #ffd27a; box-shadow: 0 0 14px #ffc069; }
+  .spot.behind { opacity: .28; }
+  #card { position: fixed; right: 12px; top: 12px; width: min(300px, calc(100vw - 48px)); background: var(--glass); backdrop-filter: blur(10px);
+          border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; }
+  #card .title { font-size: 16px; font-weight: 600; margin-right: 26px; }
+  #card .facts { color: var(--dim); margin: 3px 0 7px; }
+  #card .row { display: flex; gap: 7px; margin-top: 11px; }
+  #card button:disabled { opacity: .45; cursor: default; }
+  #card .close { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; padding: 0; border: 0; background: none; font-size: 18px; }
+  select { font: inherit; color: var(--ink); background: #1b2232; border: 1px solid var(--line); border-radius: 7px; padding: 4px 6px; }
+  #report { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(620px, calc(100vw - 32px)); background: rgba(13,17,28,.94); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  #report pre { margin: 0 0 12px; white-space: pre-wrap; font: 12px/1.6 ui-monospace, Consolas, monospace; user-select: text; }
+  #report .row { display: flex; gap: 8px; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; justify-items: center; background: #0b0f1a; transition: opacity .6s; text-align: center; padding: 24px; }
+  #loading.done { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+  #loading h1 { font-size: 24px; font-weight: 600; margin: 0; }
+  #loadbar { width: min(280px, 70vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+  #loadbar i { display: block; height: 100%; width: 0; background: var(--warm); transition: width .2s; }
+  #loadtext { color: var(--dim); margin: 0; max-width: 46ch; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  canvas:focus-visible { outline: 2px solid var(--warm); outline-offset: -4px; }
+  @media (max-width: 640px) {
+    #ui { left: 8px; right: 8px; bottom: 26px; width: auto; padding: 10px 12px; }
+    #ui .line { grid-template-columns: 74px 1fr 74px; }
+    #cams, #places { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #cams button, #places button { white-space: nowrap; min-height: 34px; }
+    #ui .hint, #hud { display: none; }
+    #card { left: 8px; right: 8px; top: 8px; width: auto; }
+  }
+  @media (max-height: 560px) { #ui { gap: 5px; padding-block: 8px; } #ui h2, #ui .hint { display: none; } #cams, #places { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #cams button, #places button { white-space: nowrap; } }
+  @media (prefers-reduced-motion: reduce) { .spot, #loading, #loading.done, #loadbar i { transition: none; } }
+</style>
+</head>
+<body>
+<div id="loading">
+  <h1>Las Vegas 3D</h1>
+  <div id="loadbar" role="progressbar" aria-label="Loading the city" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <p id="loadtext">Loading the city</p>
+  <button id="retry" hidden>Try again</button>
+</div>
+<div id="live" class="sr" role="status"></div>
+<div id="hud"></div>
+<div id="ui">
+  <button id="fold" aria-expanded="true" title="Hide the panel">Hide</button>
+  <div class="line"><label for="tod">Time of day</label><input id="tod" type="range" min="0" max="1" step="0.001" value="0"><span id="todLabel"></span></div>
+  <div class="line"><button id="tour" aria-pressed="false">Play tour</button><input id="tourpos" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Tour position"><span>Night flyover</span></div>
+  <h2>Views</h2>
+  <div id="cams"></div>
+  <h2>Places</h2>
+  <div id="places"></div>
+  <div class="foot"><div class="hint">Drag to orbit, scroll to zoom. Keys: arrows move, + and − zoom, T tour, 1 to 7 views.</div><button id="link">Copy link</button></div>
+  <div class="foot"><label>Detail <select id="detail"></select></label><button id="speed">Speed test</button></div>
+</div>
+<div id="spots"></div>
+<div id="card" role="region" aria-label="Place" hidden>
+  <button class="close" aria-label="Close">×</button>
+  <div class="title"></div>
+  <div class="facts"></div>
+  <div class="blurb"></div>
+  <div class="row"><button class="fly">Fly here</button><button class="pano">Panorama</button></div>
+</div>
+<div id="report" role="dialog" aria-label="Speed test" hidden>
+  <pre></pre>
+  <div class="row"><button onclick="navigator.clipboard.writeText(this.closest('#report').querySelector('pre').textContent); this.textContent = 'Copied'">Copy</button><button onclick="this.closest('#report').hidden = true">Close</button></div>
+</div>
+<div id="credits">© OpenStreetMap contributors · USGS 3DEP · USGS The National Map</div>
+<script src="app.js"></script>
+</body>
+</html>

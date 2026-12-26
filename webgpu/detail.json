@@ -1,0 +1,8 @@
+{
+  "_note": "Detail levels of the WebGPU version (webgpu/main.js). auto: graphics chips that share the computer's memory (Intel, most AMD laptops, software) start on 'balanced', own graphics cards on 'high'; the Detail menu or ?detail=light overrides it and is remembered. ratio: canvas pixels per screen pixel, [least, at the start, most]; it follows the frame time inside these limits (web/quality.js with slow_ms / fast_ms from data/quality.json). samples: edge samples. props: distances of trees, cars, people and paint against data. stream: loading distances. mirror_px: width of the lake's mirror. glass: Blender's reflection pictures on panes.",
+  "levels": {
+    "light": {"label": "Light", "ratio": [0.5, 0.7, 0.85], "samples": 1, "fxaa": true, "shadow_px": 1536, "mirror_px": 512, "bloom_scale": 0.25, "props": 0.6, "stream": {"near_m": 600, "load_m": {"hero": 2400, "context": 1200}, "unload_m": {"hero": 3200, "context": 1900}, "max_resident": 100}},
+    "balanced": {"label": "Balanced", "ratio": [0.55, 0.85, 1.1], "samples": 4, "fxaa": true, "shadow_px": 2048, "mirror_px": 640, "bloom_scale": 0.33, "props": 0.85, "stream": {"load_m": {"hero": 3200, "context": 1700}, "unload_m": {"hero": 4100, "context": 2500}, "max_resident": 140}},
+    "high": {"label": "High", "ratio": [0.75, 1.25, 2], "samples": 4, "fxaa": true, "shadow_px": 4096, "mirror_px": 1024, "bloom_scale": 0.5, "props": 1.3, "stream": {}}
+  }
+}
