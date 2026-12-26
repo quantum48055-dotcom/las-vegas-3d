@@ -1,8 +1,8 @@
 {
-  "loop": 37,
-  "lock": "2026-12-25T23:38Z loop-37",
-  "last_kept": 92,
-  "best": 92,
+  "loop": 42,
+  "lock": null,
+  "last_kept": 94,
+  "best": 94,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -37,9 +37,14 @@
     "loop-32": "a5331b7",
     "loop-33": "988d851",
     "loop-34": "0f19369",
-    "loop-36": "0584f61"
+    "loop-36": "0584f61",
+    "loop-37": "acf9d91",
+    "loop-38": "889cb34",
+    "loop-39": "740f86d",
+    "loop-40": "f23c0a9",
+    "loop-41": "b9f6f0a"
   },
-  "next_hint": "Phone tier",
-  "best_loop": 32,
+  "next_hint": "Loop 42: crossings, true tower tops, road measurement, tests for errors, zoom keys and reduced motion",
+  "best_loop": 39,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
