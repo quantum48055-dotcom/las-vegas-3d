@@ -1,17 +1,16 @@
-# PENALTIES — Loop 49 evaluation
+# PENALTIES — Loop 50 evaluation
 
-Loop 49: 97 (geo 24.5, day 14.25, night 18.75, web 24.5, code 15), KEEP
+Loop 50: 97.25 (geo 24.5, day 14.25, night 19.25, web 24.25, code 15), KEEP. What a later run could take up
 
 | # | item | pts | effort |
 |---|---|---|---|
 | 1 | No frame time from a real GPU | 0.5 | M |
-| 2 | golden_strip: shaded middle of the empty lot still blue-grey | 0.25 | S |
-| 3 | Laser check of towers: 5 of 14 off by 3 to 7 % | 0.25 | M |
-| 4 | Roads tested against the asphalt they were moved onto; 27 % hidden | 0.25 | M |
-| 5 | Pull-back film: haze flattens the city at the end | 0.25 | S |
-| 6 | Junctions: lane dashes run through the crosswalk, a lamp post on the asphalt, median nose fades out in pale ground | 0.25 | S |
-| 7 | Viewer night_street: tail-light spill weaker | 0.25 | S |
-| 8 | Distant towers speckle in strip_night | 0.25 | M |
-| 9 | lake_night: fountain streaks shorter in the viewer | 0.25 | S |
-| 10 | canopy_night: glass panes show the bands less crisply than Cycles | 0.25 | M |
-| 11 | Kerb brightness at night differs between the renderers (sign_night, night_street) | 0.25 | S |
+| 2 | 5 of 14 towers more than 3 % off the laser's highest point (they are built to the published height) | 0.25 | S |
+| 3 | Roads tested against the asphalt they were moved onto; 27 % hidden | 0.25 | M |
+| 4 | golden_strip: shaded middle of the empty lot blue-grey | 0.25 | S |
+| 5 | Pull-back film: far third of the last picture flat brown haze | 0.25 | M |
+| 6 | Junctions: moving cars pass over crosswalks (no traffic lights), median nose fades into pale ground | 0.25 | M |
+| 7 | strip_night: far towers paler and more speckled in the viewer | 0.25 | M |
+| 8 | lake_night: light streaks on the water shorter in the viewer | 0.25 | M |
+| 9 | canopy_night: mirrored bands in the left-hand glass mostly missing in the viewer | 0.25 | M |
+| 10 | Viewer: car shade near sunset a hard dark slab (softened after the evaluation, not scored again) | 0.25 | S |

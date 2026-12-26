@@ -1,6 +1,6 @@
 {
-  "loop": 50,
-  "lock": "2026-12-26T10:04Z loop-50",
+  "loop": 51,
+  "lock": null,
   "last_kept": 97,
   "best": 97,
   "kept_commits": {
@@ -49,9 +49,10 @@
     "loop-45": "f760983",
     "loop-46": "dcb27de",
     "loop-47": "3eabd8c",
-    "loop-49": "5965182"
+    "loop-49": "5965182",
+    "loop-50": "66a4639"
   },
-  "next_hint": "Loop 50: release: junction paint and lamps, kerb light at night, films with the new evening light, bundles, final notes",
+  "next_hint": "Run complete",
   "best_loop": 49,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

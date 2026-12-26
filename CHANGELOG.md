@@ -52,3 +52,7 @@ One line per loop of the 50-loop run: what it brought and the score out of 100. 
 | 44 | 95 | kept | Awnings on the shopfronts, lamp light on lane paint and cars, softer bloom, far car lights a pixel wide |
 | 45 | 96 | kept | Canopy and welcome sign panoramas on paving, daylight shop camera, light round corners, stronger ground detail |
 | 46 | 96 | kept | Night flyover and valley pull-back films, six stills, L4 notebook, sun shade that follows the camera, roof units on their roofs, Red Rock panorama |
+| 47 | 96 | kept | Blender's own colour curve in the viewer, light retuned to it, calmer lake, evening shade over the far towers |
+| 48 | 96 | undone | Pavements round street corners, no gaps between ground tiles, towers checked against raw laser data |
+| 49 | 97 | kept | Coloured shop goods, canopy mirrored in glass, junctions with round kerbs and medians, no parked cars in driving lanes |
+| 50 | 97 | kept | Release: junction paint and lamps, glow as in Blender, films and stills of the final city, bundles |
