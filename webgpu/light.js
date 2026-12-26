@@ -237,7 +237,8 @@ export function volumeLight({ n = normalWorld, push = 7, wall = float(1), lit = 
 // The same for streets, lots and roofs, from the ground sheets (2 m).
 export function groundLight(n = normalWorld, lit = 0) {
   const b = brick(), g = nodes.ground, w = b.y.mul(baked.on);
-  const v = fns.ground(b, g[0], g[1], g[2], sampler(g[0]), baked.mixA, baked.mixB);
+  const flat = fns.ground(b, g[0], g[1], g[2], sampler(g[0]), baked.mixA, baked.mixB), up = n.y.clamp(0, 1).mul(1.4).min(1);
+  const v = mix(vec3(flat.dot(vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.27, 0.262, 0.25)), flat, up);  // a kerb's side sees half the sky and half the road
   return mix(oldLight(w, n, float(1), lit), lit ? v.add(lamps(n, lit)) : v, w);
 }
 export const farLight = (wall = float(1)) => oldLight(float(0), normalWorld, wall, 0);
