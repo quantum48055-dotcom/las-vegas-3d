@@ -401,8 +401,14 @@ def height_check():
     worst = max((abs(x["err_pct"]) for x in rows.values()), default=None)
     med = float(np.median([100 * abs(x["lidar_roof_m"] - x["published_m"]) / x["published_m"] for x in rows.values()])) if rows else None
     missing = sorted(set(pub) - set(rows))
-    return {"pass": bool(rows) and worst <= 3.0 and med <= 5.0 and not missing, "worst_built_err_pct": worst, "median_lidar_roof_below_top_pct": round(med, 2),
-            "missing": missing, "towers": rows}
+    laser = json.load(open(os.path.join(ROOT, "data", "lidar", "tower_tops.json")))["towers"]  # raw returns, before any building was made (loop 48)
+    for k in rows:
+        rows[k]["laser_top_m"] = laser[k]["laser_top_m"]
+        rows[k]["laser_vs_built_pct"] = round(100 * (rows[k]["laser_top_m"] / rows[k]["built_m"] - 1), 1)
+    off = sorted(abs(x["laser_vs_built_pct"]) for x in rows.values())
+    inside = sum(v <= 3.0 for v in off)
+    return {"pass": bool(rows) and worst <= 3.0 and med <= 5.0 and not missing and off[len(off) // 2] <= 3.0 and off[-1] <= 10.0, "worst_built_err_pct": worst, "median_lidar_roof_below_top_pct": round(med, 2),
+            "laser_median_off_pct": off[len(off) // 2], "laser_within_3pct": f"{inside} of {len(off)}", "missing": missing, "towers": rows}
 
 
 def road_check():

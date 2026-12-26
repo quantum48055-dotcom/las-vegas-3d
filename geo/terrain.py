@@ -69,6 +69,15 @@ def vertex_normals(pos, idx):
     return vn / np.where(ln == 0, 1, ln)
 
 
+def overlap(quads, k, by=0.2):
+    """(east, north) push of the vertices on the rim of a patch: neighbours overlap by a hand's breadth, else the sky glints through hairline
+    gaps where their rounded coordinates differ (loop 48). quads: lower left vertex of each quad on a k x k lattice."""
+    has = np.zeros((k + 1, k + 1))
+    has[quads // k + 1, quads % k + 1] = 1  # quad (j, i) stored at (j + 1, i + 1)
+    sw, se, nw, ne = has[:-1, :-1], has[:-1, 1:], has[1:, :-1], has[1:, 1:]  # the four quads around each vertex
+    return by * np.stack([np.sign(sw + nw - se - ne), np.sign(sw + se - nw - ne)], -1).reshape(-1, 2)
+
+
 def terrain_patch(tile, step_m=10.0, material=0, unit_uv=False, cells=None):
     """Height-field primitive covering the tile on a step_m grid. UVs in metres (tile-local), or 0..1 with v down for textures."""
     cx, cn = tile["center_en"]
@@ -86,6 +95,7 @@ def terrain_patch(tile, step_m=10.0, material=0, unit_uv=False, cells=None):
         a = a[[(int(e // 500), int(n // 500)) in cells for e, n in zip(ce, cn_)]]
     b, c, d = a + 1, a + k, a + k + 1
     idx = np.stack([a, b, c, b, d, c], 1).ravel()  # CCW seen from +y
+    pos[:, [0, 2]] += overlap(a, k)[:, [0, 1]] * (1, -1)
     uv = np.stack([E - (cx - s / 2), N - (cn - s / 2)], -1).reshape(-1, 2)
     if unit_uv:
         uv = np.stack([uv[:, 0] / s, 1.0 - uv[:, 1] / s], -1)
