@@ -80,6 +80,32 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   const j1 = await jets();
   info.jets_moved_m = +(j0.reduce((s, x, i) => s + Math.abs(x - j1[i]), 0) / j0.length).toFixed(2);
   checks.show_moves = info.jets_moved_m > 0.2 && await page.evaluate(() => window.__lv.scene.getObjectByName('lake').visible);
+  // Links: the copied address brings back the same view, time and place after going elsewhere (loop 38).
+  await page.evaluate(() => { document.getElementById('link').click(); });
+  await page.waitForFunction(() => window.location.hash.startsWith('#at='));
+  const l0 = await state(), hash = await page.evaluate(() => window.location.hash);
+  await page.evaluate(() => { window.location.hash = 'view=day_aerial'; });
+  await page.waitForFunction(() => window.__lv.time() === 0);
+  const l1 = await state();
+  await page.evaluate((h) => { window.location.hash = h; }, hash);
+  await page.waitForFunction(() => window.__lv.time() > 0.9);
+  const l2 = await state();
+  checks.link_restores = dist(l1.pos, l0.pos) > 100 && dist(l2.pos, l0.pos) < 0.2 && Math.abs(l2.time - l0.time) < 0.001;
+  // Keyboard on the picture: an arrow turns the view, the camera stays above the ground however far it is pushed down.
+  await page.evaluate(() => { window.location.hash = 'view=golden_strip'; });
+  await page.waitForFunction(() => Math.abs(window.__lv.time() - 0.5) < 0.01);
+  await page.evaluate(() => window.__stream.settle());
+  await page.focus('canvas');
+  const k0 = await state();
+  await page.keyboard.press('ArrowLeft');
+  const k1 = await state();
+  for (let k = 0; k < 40; k += 1) await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(1500);
+  const k2 = await state();
+  info.lowest_camera_m = +k2.pos[1].toFixed(1);
+  checks.key_arrows = dist(k0.pos, k1.pos) > 5 && k2.pos[1] < k0.pos[1] && k2.pos[1] > 0;
+  await page.evaluate(() => { window.location.hash = 'view=night_high_aerial'; });
+  checks.loading_gone = await page.evaluate(() => getComputedStyle(document.getElementById('loading')).visibility === 'hidden' && document.getElementById('loadbar').getAttribute('aria-valuenow') === '100');
   // The panel folds away and comes back.
   await page.click('#fold');
   const folded = await page.evaluate(() => document.getElementById('tod').offsetParent === null);

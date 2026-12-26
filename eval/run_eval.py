@@ -196,7 +196,7 @@ def stream_check():
 
 
 def node_check(name):
-    """eval/<name>_check.mjs in Node (LOD crossfade of loop 17, resolution control of loop 36): its <NAME>_JSON line."""
+    """eval/<name>_check.mjs in Node (LOD crossfade of loop 17, resolution control of loop 36, view links of loop 38): its <NAME>_JSON line."""
     _, out, err, _ = run([shutil.which("node") or "node", os.path.join(ROOT, "eval", f"{name}_check.mjs")], timeout=120)
     return tagged_json(out, f"{name.upper()}_JSON") or {"pass": False, "error": err[-300:]}
 
@@ -793,6 +793,7 @@ def main():
     m["match"] = match_check()
     m["lod"] = node_check("lod")
     m["quality"] = node_check("quality")
+    m["link"] = node_check("link")
     m["flat_facade_u"] = flat_facade_check()
     m["led_bloom"] = led_bloom_check(manifest)
     m["auto_subscores"] = auto_scores(m)
@@ -805,7 +806,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "quality": m["quality"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "ui": m["ui"]["pass"], "phone": m["phone"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
+                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "quality": m["quality"]["pass"], "link": m["link"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "ui": m["ui"]["pass"], "phone": m["phone"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

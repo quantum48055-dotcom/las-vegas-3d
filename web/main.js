@@ -18,13 +18,17 @@ import { patchZones, setZones } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
 import { newLake, updateLake } from './lake.js';
+import { encodeView, decodeView } from './link.js';
 import { tierOf, tierManifest, newQuality, stepQuality, lockQuality } from './quality.js';
 import { aheadViews, newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
 
 const metrics = { calls: 0, triangles: 0, tilesLoaded: 0, tilesTotal: 0, tilesWanted: 0, tilesStreamed: 0, loads: 0,
   unloads: 0, loadMs: 0, errors: [], done: false };
 window.__metrics = metrics;
-window.addEventListener('error', (e) => metrics.errors.push(String(e.message)));
+window.addEventListener('error', (e) => {
+  metrics.errors.push(String(e.message));
+  if (/webgl/i.test(e.message)) showLoadError('This browser cannot show 3D graphics (WebGL 2). Try a recent Chrome, Edge, Firefox or Safari.');
+});
 
 const t0 = performance.now();
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -384,6 +388,7 @@ function setView(v) {
 }
 function flyView(v, preset) {
   const from = currentView(), d = Math.hypot(...v.pos.map((x, i) => x - from.pos[i]));
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { flight = null; setView(v); if (preset) applyPreset(preset); return; }  // no glide
   flight = { from, to: v, time: 0, dur: Math.min(4.5, 1.4 + d / 2200), t0: timeOfDay, t1: preset ? presetT(manifest.lighting.time_of_day.stops, preset) : timeOfDay };
 }
 function stepFlight(dt) {
@@ -396,7 +401,7 @@ function stepFlight(dt) {
 controls.addEventListener('start', () => { flight = null; });
 
 window.__lv = { bloomPass, scene, camera, renderer, controls, sun, draw, view: currentView, tour: () => ({ on: tourOn, u: tourU }), time: () => timeOfDay, flying: () => Boolean(flight),
-  setFade: (v) => { for (const f of Object.values(fades)) { f.fade = v; f.target = v || 0.001; } updateFades(0); draw(); }, resume: () => renderer.setAnimationLoop(frame) };  // eval + debugging handles
+  setFade: (v) => { for (const f of Object.values(fades)) { f.fade = v; f.target = v || 0.001; } updateFades(0); draw(); }, resume: () => { quality.locked = false; renderer.setAnimationLoop(frame); } };  // eval + debugging handles
 
 function startTour() {
   flight = null;
@@ -428,6 +433,7 @@ function buildUI() {
     fold.textContent = shut ? 'Show controls' : 'Hide';
     fold.setAttribute('aria-expanded', String(!shut));
   });
+  document.getElementById('link').addEventListener('click', copyLink);
   if (metrics.tier === 'phone') fold.click();  // the city first, the panel on demand
   document.getElementById('tourpos').addEventListener('input', (e) => { flight = null; exitPano(); controls.enabled = !tourOn; tourAt(parseFloat(e.target.value)); });
   const box = document.getElementById('cams');
@@ -445,6 +451,63 @@ function buildUI() {
     if (k >= 1 && k <= views.length) document.getElementById('cams').children[k - 1].click();
   });
   applyTime(tod.start);
+}
+
+// Screen readers hear what changed on the picture (loop 38).
+function say(text) { document.getElementById('live').textContent = text; }
+
+// Loading screen: tiles of the start view that have arrived; errors say what to do next.
+function showProgress(have, want) {
+  const pct = want ? Math.round(100 * Math.min(1, have / want)) : 0;
+  const bar = document.getElementById('loadbar');
+  if (pct < Number(bar.getAttribute('aria-valuenow'))) return;
+  bar.setAttribute('aria-valuenow', String(pct));
+  bar.firstElementChild.style.width = `${pct}%`;
+}
+function showLoadError(text) {
+  document.getElementById('loading').classList.remove('done');
+  document.getElementById('loadtext').textContent = text;
+  document.getElementById('loadbar').hidden = true;
+  const again = document.getElementById('retry');
+  again.hidden = false;
+  again.addEventListener('click', () => window.location.reload());
+}
+
+// Links to a view (loop 38, web/link.js): #at=...&t=...&place=... or #view=<camera id> or #tour=<0..1>.
+function viewNow() { return { ...currentView(), time: timeOfDay, place: openId, tour: tourOn ? tourU : -1 }; }
+async function copyLink() {
+  const url = `${window.location.href.split('#')[0]}#${encodeView(viewNow())}`;
+  window.history.replaceState(null, '', url);
+  const done = await navigator.clipboard.writeText(url).then(() => true, () => false);
+  const b = document.getElementById('link');
+  b.textContent = done ? 'Link copied' : 'The link is in the address bar';
+  say(b.textContent);
+  setTimeout(() => { b.textContent = 'Copy link'; }, 2500);
+}
+function followLink() {
+  const v = decodeView(window.location.hash, { far_m: 60000, places: manifest.hotspots.map((h) => h.id), views: manifest.cameras.cameras.map((c) => c.id) });
+  if (v.view) setCamera(v.view);
+  if (v.place) { openCard(v.place); if (!v.pos) flyTo(v.place, true); }
+  if (v.pos) { stopTour(); exitPano(); flight = null; setView(v); }
+  if (v.time !== undefined) applyTime(v.time);
+  if (v.tour !== undefined) { startTour(); tourAt(v.tour); }
+  return Object.keys(v).length > 0;
+}
+
+// Arrow keys on the picture turn the view around its target, plus and minus zoom; the same limits as the mouse.
+function keyMove(e) {
+  const turn = { ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
+  const zoom = { '+': 0.88, '=': 0.88, '-': 1.14 }[e.key];
+  if (!turn && !zoom) return;
+  e.preventDefault();
+  if (tourOn) stopTour();
+  flight = null;
+  const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  if (turn) { s.theta += turn[0]; s.phi = Math.min(Math.max(1.55, s.phi), Math.max(0.05, s.phi + turn[1])); }
+  if (zoom) s.radius *= zoom;
+  camera.position.setFromSpherical(s).add(controls.target);
+  stayAboveGround();
+  camera.lookAt(controls.target);
 }
 
 // Hotspots (loop 11, P5): manifest.hotspots (geo/hotspots.py from data/hotspots.json + landmarks.json) become
@@ -477,6 +540,7 @@ function openCard(id) {
   pano.disabled = !url;
   pano.title = url ? 'Open the 360° panorama' : 'Panorama arrives with the photoreal pass';
   card.hidden = false;
+  say(`${L.title}. ${L.facts}`);
   spotEls.forEach((el) => el.classList.toggle('open', el.dataset.id === id));
   return L;
 }
@@ -523,6 +587,7 @@ function buildHotspots() {
     el.className = 'spot';
     el.dataset.id = h.id;
     el.title = h.label;
+    el.setAttribute('aria-label', h.label);
     el.addEventListener('click', () => openCard(h.id));
     layer.appendChild(el);
     spotEls.push(el);
@@ -555,6 +620,22 @@ function occlusionStep() {
     if (ray.intersectObject(o, false).length) { hit = true; break; }
   }
   if (hit) hiddenSpots.add(h.id); else hiddenSpots.delete(h.id);
+}
+
+// The camera never sinks into streets or roofs (loop 38): a ray straight down through the ground meshes under it.
+const DOWN = new THREE.Vector3(0, -1, 0), EYE_M = 1.5;
+function stayAboveGround() {
+  const p = camera.position;
+  if (p.y > 420) return;  // above every roof
+  ray.set(new THREE.Vector3(p.x, 4000, p.z), DOWN);
+  ray.far = 5000;
+  let top = -Infinity;
+  for (const t of manifest.tiles) {
+    const g = tileGroups.get(t.id);
+    if (!g || t.kind === 'far' || t.kind === 'ring' || Math.abs(p.x - t.center[0]) > t.size_m / 2 || Math.abs(p.z - t.center[2]) > t.size_m / 2) continue;
+    g.traverse((o) => { if (o.isMesh && /_ground/.test(o.material.name)) for (const h of ray.intersectObject(o, false)) top = Math.max(top, h.point.y); });
+  }
+  if (p.y < top + EYE_M) p.y = top + EYE_M;
 }
 
 function updateHotspots() {
@@ -593,7 +674,7 @@ function frame() {
   } else if (flight) {
     stepFlight(dt);
   } else {
-    controls.update();
+    if (controls.update() && frames % 4 === 0) stayAboveGround();
   }
   skyDome.position.copy(camera.position);
   updateHotspots();
@@ -695,6 +776,7 @@ function loadTile(t) {
     markLoaded(streamState, t.id, streamClock);
     everLoaded.add(t.id);
     metrics.loads += 1;
+    if (!metrics.done) showProgress(metrics.loads, metrics.tilesWanted);
   }).catch((e) => { markFailed(streamState, t.id, streamClock, manifest.streaming); metrics.errors.push(`${t.id}: ${e.message || e}`); });
 }
 
@@ -780,7 +862,14 @@ async function main() {
   buildUI();
   buildHotspots();
   setCamera(cfg.start_camera);
+  followLink();
+  window.addEventListener('hashchange', followLink);
+  Object.assign(renderer.domElement, { tabIndex: 0, ariaLabel: 'Las Vegas from the air. Arrow keys turn the view, plus and minus zoom.' });
+  renderer.domElement.setAttribute('role', 'application');
+  renderer.domElement.addEventListener('keydown', keyMove);
   await settleTiles();
+  if (!metrics.loads) throw new Error('no tile loaded');
+  document.getElementById('loading').classList.add('done');
   metrics.loadMs = Math.round(performance.now() - t0);
   metrics.done = true;
   renderer.setAnimationLoop(frame);
@@ -795,4 +884,4 @@ window.addEventListener('resize', () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
-main().catch((e) => { metrics.errors.push(String(e)); metrics.done = true; });
+main().catch((e) => { metrics.errors.push(String(e)); metrics.done = true; showLoadError('The city did not load. Check your connection and try again.'); });

@@ -24,6 +24,8 @@
   #ui.folded > :not(#fold) { display: none; }
   #cams, #places { display: flex; gap: 6px; flex-wrap: wrap; }
   #ui h2 { margin: 2px 0 -4px; font-size: 11px; font-weight: 600; color: var(--dim); }
+  #ui .foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  #link { white-space: nowrap; }
   #ui .hint { color: var(--dim); font-size: 11px; }
   #spots { position: fixed; inset: 0; pointer-events: none; }
   .spot { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 2px solid #fff;
@@ -38,6 +40,14 @@
   #card .row { display: flex; gap: 7px; margin-top: 11px; }
   #card button:disabled { opacity: .45; cursor: default; }
   #card .close { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; padding: 0; border: 0; background: none; font-size: 18px; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; justify-items: center; background: #0b0f1a; transition: opacity .6s; text-align: center; padding: 24px; }
+  #loading.done { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+  #loading h1 { font-size: 24px; font-weight: 600; margin: 0; }
+  #loadbar { width: min(280px, 70vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+  #loadbar i { display: block; height: 100%; width: 0; background: var(--warm); transition: width .2s; }
+  #loadtext { color: var(--dim); margin: 0; max-width: 46ch; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  canvas:focus-visible { outline: 2px solid var(--warm); outline-offset: -4px; }
   @media (max-width: 640px) {
     #ui { left: 8px; right: 8px; bottom: 26px; width: auto; padding: 10px 12px; }
     #ui .line { grid-template-columns: 74px 1fr 74px; }
@@ -46,7 +56,8 @@
     #ui .hint, #hud { display: none; }
     #card { left: 8px; right: 8px; top: 8px; width: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .spot { transition: none; } }
+  @media (max-height: 560px) { #ui { gap: 5px; padding-block: 8px; } #ui h2, #ui .hint { display: none; } #cams, #places { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #cams button, #places button { white-space: nowrap; } }
+  @media (prefers-reduced-motion: reduce) { .spot, #loading, #loading.done, #loadbar i { transition: none; } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -56,6 +67,13 @@
 </script>
 </head>
 <body>
+<div id="loading">
+  <h1>Las Vegas 3D</h1>
+  <div id="loadbar" role="progressbar" aria-label="Loading the city" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <p id="loadtext">Loading the city</p>
+  <button id="retry" hidden>Try again</button>
+</div>
+<div id="live" class="sr" role="status"></div>
 <div id="hud"></div>
 <div id="ui">
   <button id="fold" aria-expanded="true" title="Hide the panel">Hide</button>
@@ -65,10 +83,10 @@
   <div id="cams"></div>
   <h2>Places</h2>
   <div id="places"></div>
-  <div class="hint">Drag to orbit, scroll to zoom, T for the tour, 1 to 6 for views, Esc to close</div>
+  <div class="foot"><div class="hint">Drag to orbit, scroll to zoom. Keys: arrows move, + and − zoom, T tour, 1 to 7 views.</div><button id="link">Copy link</button></div>
 </div>
 <div id="spots"></div>
-<div id="card" hidden>
+<div id="card" role="region" aria-label="Place" hidden>
   <button class="close" aria-label="Close">×</button>
   <div class="title"></div>
   <div class="facts"></div>
