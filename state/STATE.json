@@ -1,6 +1,6 @@
 {
-  "loop": 46,
-  "lock": "2026-12-26T06:14Z loop-46",
+  "loop": 48,
+  "lock": "2026-12-26T08:52Z loop-48",
   "last_kept": 96,
   "best": 96,
   "kept_commits": {
@@ -46,9 +46,11 @@
     "loop-42": "0c54617",
     "loop-43": "8dd1070",
     "loop-44": "b624166",
-    "loop-45": "f760983"
+    "loop-45": "f760983",
+    "loop-46": "dcb27de",
+    "loop-47": "3eabd8c"
   },
-  "next_hint": "Loop 46: films, stills, L4 notebook, sun shade under cars and eaves",
+  "next_hint": "Loop 48: street corners, ground seams, towers measured twice",
   "best_loop": 43,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

@@ -4,73 +4,73 @@
     {
       "camera": "day_aerial",
       "objects": 506,
-      "render_s": 91.09,
+      "render_s": 85.2,
       "path": "state/previews/latest/day_aerial.png"
     },
     {
       "camera": "night_street",
       "objects": 519,
-      "render_s": 107.84,
+      "render_s": 97.16,
       "path": "state/previews/latest/night_street.png"
     },
     {
       "camera": "night_high_aerial",
       "objects": 504,
-      "render_s": 67.76,
+      "render_s": 54.25,
       "path": "state/previews/latest/night_high_aerial.png"
     },
     {
       "camera": "west_skyline",
       "objects": 513,
-      "render_s": 50.7,
+      "render_s": 39.27,
       "path": "state/previews/latest/west_skyline.png"
     },
     {
       "camera": "strip_south",
       "objects": 558,
-      "render_s": 55.54,
+      "render_s": 28.15,
       "path": "state/previews/latest/strip_south.png"
     },
     {
       "camera": "shops_day",
       "objects": 465,
-      "render_s": 28.81,
+      "render_s": 28.6,
       "path": "state/previews/latest/shops_day.png"
     },
     {
       "camera": "street_day",
       "objects": 495,
-      "render_s": 33.81,
+      "render_s": 27.01,
       "path": "state/previews/latest/street_day.png"
     },
     {
       "camera": "strip_night",
       "objects": 519,
-      "render_s": 60.72,
+      "render_s": 32.46,
       "path": "state/previews/latest/strip_night.png"
     },
     {
       "camera": "golden_strip",
       "objects": 508,
-      "render_s": 29.09,
+      "render_s": 28.55,
       "path": "state/previews/latest/golden_strip.png"
     },
     {
       "camera": "lake_night",
       "objects": 493,
-      "render_s": 38.68,
+      "render_s": 35.83,
       "path": "state/previews/latest/lake_night.png"
     },
     {
       "camera": "canopy_night",
       "objects": 464,
-      "render_s": 29.23,
+      "render_s": 34.87,
       "path": "state/previews/latest/canopy_night.png"
     },
     {
       "camera": "sign_night",
       "objects": 458,
-      "render_s": 26.83,
+      "render_s": 22.99,
       "path": "state/previews/latest/sign_night.png"
     }
   ]
