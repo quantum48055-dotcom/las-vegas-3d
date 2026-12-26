@@ -17,17 +17,20 @@
   },
   {
    "name": "bush",
+   "thin": true,
    "leafy": true,
    "near_m": 250,
    "max_m": 700
   },
   {
    "name": "road_lamp",
+   "thin": true,
    "near_m": 420,
    "max_m": 1500
   },
   {
    "name": "lot_lamp",
+   "thin": true,
    "near_m": 420,
    "max_m": 1500
   },
@@ -88,6 +91,7 @@
   },
   {
    "name": "person",
+   "thin": true,
    "near_m": 55,
    "max_m": 320,
    "tints": [

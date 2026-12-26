@@ -25,13 +25,23 @@ void main() {
   vec3 v = cameraPosition - vWorld;
   float d = length(v), up = v.y / d;
   vec2 q = vWorld.xz;
-  float w = n(q * 0.7 + uTime * 0.5) + 0.6 * n(q * 1.9 - uTime * 0.8) + 0.4 * n(q * 5.0 + uTime * 1.3) * (1.0 - smoothstep(60.0, 200.0, d));
+  // Ripples finer than a pixel cannot be drawn, they would sparkle: they fade out and stretch the reflection instead (loop 47).
+  float px = length(fwidth(q));
+  vec3 seen = 1.0 - smoothstep(0.25, 0.9, px * vec3(0.7, 1.9, 5.0));
+  float w = seen.x * n(q * 0.7 + uTime * 0.5) + 0.6 * seen.y * n(q * 1.9 - uTime * 0.8) + 0.4 * seen.z * n(q * 5.0 + uTime * 1.3);
+  float reach = uRipple * (0.4 + 1.1 * dot(1.0 - seen, vec3(0.5, 0.3, 0.2))) * (1.0 + n(vec2(q.x * 0.35, q.y * 0.09) + uTime * 0.2));  // standard deviation in picture heights
   vec2 uv = vMirror.xy / vMirror.w + vec2(0.35, 1.0) * w * uRipple;  // ripples smear a reflection mostly towards the eye
   vec3 r = vec3(0.0);
-  for (int k = -3; k <= 3; k++) r += texture2D(tDiffuse, uv + vec2(0.0, uRipple * 0.45 * float(k))).rgb * (0.25 - 0.0357 * abs(float(k)));
-  r /= 1.3216;
+  float sum = 0.0;
+  float lod = max(0.0, log2(reach * 0.35 * float(textureSize(tDiffuse, 0).y)));  // each tap covers the gap to the next
+  for (int k = -8; k <= 8; k++) {
+    float z = float(k) * 0.35, g = exp(-0.5 * z * z);
+    r += textureLod(tDiffuse, uv + vec2(0.0, z * reach), lod).rgb * g;
+    sum += g;
+  }
+  r /= sum;
   float f = 0.02 + 0.98 * pow(1.0 - clamp(up, 0.0, 1.0), 5.0);
-  gl_FragColor = vec4(color * uLit + r * clamp(f * 1.15, 0.0, 1.0), 1.0);
+  gl_FragColor = vec4(color * uLit + r * clamp(f * 0.95, 0.0, 1.0), 1.0);
 }`,
 };
 
@@ -41,6 +51,7 @@ export function newLake(cfg, scene, hidden, widthPx) {
   m.rotation.x = -Math.PI / 2;  // shape x, y = east, north
   m.position.y = cfg.lake_y;
   m.name = 'lake';
+  Object.assign(m.getRenderTarget().texture, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const mirror = m.onBeforeRender;
   m.onBeforeRender = (...a) => {
     const off = hidden().filter((o) => o && o.visible);

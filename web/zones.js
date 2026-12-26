@@ -26,12 +26,13 @@ vec3 lv_zones(vec3 p, vec3 n) {
 // The same zones seen in a mirror: a glowing disc of angular radius asin(r / d) around the direction to the zone.
 vec3 lv_zone_mirror(vec3 p, vec3 dir) {
   vec3 sum = vec3(0.0);
+  float up = smoothstep(0.1, 0.45, (vec4(dir, 0.0) * viewMatrix).y);  // the long source is a vault open below: a level ray meets the houses across, not its glow (loop 47)
   for (int i = 0; i < ${MAX}; i++) {
     vec3 a = (viewMatrix * vec4(uZoneA[i].xyz, 1.0)).xyz, ab = (viewMatrix * vec4(uZoneB[i], 1.0)).xyz - a, w = p - a;
     float b = dot(ab, dir), c = dot(ab, ab), den = max(c - b * b, 1e-3), s = clamp((dot(ab, w) - b * dot(dir, w)) / den, 0.0, 1.0);  // point of the segment nearest to the ray
     vec3 v = a + ab * (c > 1.0 ? s : 0.0) - p;
     float d = max(length(v), 1e-3), k = clamp(uZoneA[i].w / d, 0.0, 0.99);
-    sum += uZoneC[i] * smoothstep(sqrt(1.0 - k * k) - 0.12, sqrt(1.0 - k * k) + 0.05, dot(v, dir) / d);
+    sum += uZoneC[i] * (c > 16.0 * uZoneA[i].w * uZoneA[i].w ? up : 1.0) * smoothstep(sqrt(1.0 - k * k) - 0.12, sqrt(1.0 - k * k) + 0.05, dot(v, dir) / d);
   }
   return sum;
 }
@@ -50,7 +51,7 @@ float lv_open(vec3 vp, float weight) {
   vec2 q = vec2(w.x - uOpenRect.x, uOpenRect.y + w.z) / uOpenRect.zw;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0;
   q.x = min(q.x * uStreetMap.x, uStreetMap.x - 0.0004);
-  return mix(1.0, mix(uOpenBounce, 1.0, texture2D(uOpenMap, q).r), weight);
+  return mix(1.0, mix(uOpenBounce, 1.0, textureLod(uOpenMap, q, 0.0).r), weight);
 }
 // The lit street seen from a wall, a tree or a car above it (loop 43): what faces the ground gets half of the ground's light, fading with height.
 // Props that lie or stand under the lamps (LV_LIT: lane paint, car roofs, heads) also catch the lamps' own light from above (loop 47).
@@ -59,15 +60,17 @@ vec3 lv_street(vec3 vp, float up) {
   vec2 q = vec2(w.x - uOpenRect.x, uOpenRect.y + w.z) / uOpenRect.zw;
   if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998) return vec3(0.0);
   q = vec2(mix(uStreetMap.x, 1.0, q.x), q.y * 0.5);
-  float g = texture2D(uOpenMap, q).r, h = w.y - (uStreetMap.z + uStreetMap.w * texture2D(uOpenMap, q + vec2(0.0, 0.5)).r);
+  float h = w.y - (uStreetMap.z + uStreetMap.w * textureLod(uOpenMap, q + vec2(0.0, 0.5), 0.0).r);
+  // The higher the wall, the wider the ground it looks down on (loop 47). The map holds square roots: over a wide patch the mean square is twice the squared mean.
+  float lod = clamp(log2(max(h, 1.0) / 6.0), 0.0, 5.0), g = textureLod(uOpenMap, q, lod).r * (1.0 + 0.083 * lod);
   return uStreetLight.rgb * (g * g * uStreetMap.y * ((0.5 - 0.5 * up) / (1.0 + pow(max(h, 0.0) / uStreetLight.w, 2.0)) + LV_LIT * max(up, 0.0) * exp(-max(h, 0.0) * 0.4)));
 }
 `;
 export async function loadOpenness(info, bounce) {
   const t = await new THREE.TextureLoader().loadAsync(info.url);
   t.flipY = false;
-  t.generateMipmaps = false;
-  t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
   openUniforms.uOpenMap.value = t;
   openUniforms.uOpenRect.value.set(info.west, info.north, info.width_m, info.depth_m);
   openUniforms.uOpenBounce.value = bounce;

@@ -83,7 +83,8 @@ export function updateShadows(st, renderer, sun, camera, dir, cfg) {
   sun.castShadow = true;
   const f = new THREE.Vector3();
   camera.getWorldDirection(f);
-  const h = Math.max(camera.position.y, 10), half = Math.min(cfg.max_half_m, Math.max(cfg.min_half_m, h * cfg.height_factor));
+  const low = 1 + 2 * (1 - THREE.MathUtils.smoothstep(dir.y, 0.15, 0.5));  // a low sun throws shade three times as far: the map grows with it (loop 47)
+  const h = Math.max(camera.position.y, 10), half = Math.min(cfg.max_half_m, Math.max(cfg.min_half_m, h * cfg.height_factor) * low);
   const reach = Math.min(half * 0.85, f.y < -0.02 ? h / -f.y * Math.hypot(f.x, f.z) : half);
   const flat = Math.hypot(f.x, f.z) || 1;
   const focus = new THREE.Vector3(camera.position.x + f.x / flat * reach, 0, camera.position.z + f.z / flat * reach);

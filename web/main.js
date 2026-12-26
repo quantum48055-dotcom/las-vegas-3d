@@ -7,13 +7,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { blendPresets, blendLight, todSegment, tourView, flightView, presetT } from './tod.js';
 import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows, updateShadows } from './sky.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { FACADE_UNIFORMS, LED_UNIFORMS, neonUniforms, roomUniforms } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
+import { tonePass } from './tone.js';
 import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
 import { patchZones, setZones, loadOpenness, setStreetLight } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
@@ -36,7 +36,7 @@ const t0 = performance.now();
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMapping = THREE.NoToneMapping;  // web/tone.js does it for the whole picture
 renderer.info.autoReset = false;  // draw() counts the whole frame, bloom passes included
 document.body.appendChild(renderer.domElement);
 
@@ -66,7 +66,7 @@ const gradePass = new ShaderPass({
       gl_FragColor = vec4(0.18 * pow(max(c, vec3(0.0)) / 0.18, vec3(uContrast)), 1.0); }`,
 });
 composer.addPass(gradePass);
-composer.addPass(new OutputPass());
+composer.addPass(tonePass(renderer));
 // The 4x edges are averaged in linear light, so a lamp or lit window next to the night stays jagged after the tone curve; FXAA
 // smooths what is left on the finished picture (loop 43).
 const edges = new FXAAPass();
@@ -215,10 +215,10 @@ float gr_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx 
 float gr_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gr_hash(i), gr_hash(i + vec2(1, 0)), f.x), mix(gr_hash(i + vec2(0, 1)), gr_hash(i + vec2(1, 1)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-  { float d = distance(vGrain, cameraPosition), g = 0.0;
-    g += (gr_noise(vGrain.xz * 0.45) - 0.5) * 0.30 * (1.0 - smoothstep(150.0, 420.0, d));
-    g += (gr_noise(vGrain.xz * 2.3) - 0.5) * 0.26 * (1.0 - smoothstep(35.0, 110.0, d));
-    g += (gr_noise(vGrain.xz * 11.0) - 0.5) * 0.30 * (1.0 - smoothstep(8.0, 28.0, d));
+  { float d = distance(vGrain, cameraPosition), g = 0.0;  // strengths: this value noise swings about 1.7 times as far as Cycles' gradient noise (loop 47)
+    g += (gr_noise(vGrain.xz * 0.45) - 0.5) * 0.19 * (1.0 - smoothstep(150.0, 420.0, d));
+    g += (gr_noise(vGrain.xz * 2.3) - 0.5) * 0.15 * (1.0 - smoothstep(35.0, 110.0, d));
+    g += (gr_noise(vGrain.xz * 11.0) - 0.5) * 0.15 * (1.0 - smoothstep(8.0, 28.0, d));
     diffuseColor.rgb *= 1.0 + g; }`);
   });
 }
@@ -324,6 +324,7 @@ function applyTime(t) {
   propUniforms.uLampEmission.value = p.lamp_emission || 0.0;
   setZones(manifest.zones, p.led_emission || 0, p.landmark_glow || 0);
   trafficUniforms.uTrafficGlow.value = p.traffic_glow || 0;
+  lightCars();
   sunShare = Math.max(0, Math.sin(p.sun_elevation * Math.PI / 180)) * Math.min(1, p.sun_strength / 3);
   trafficUniforms.uHaze.value = p.haze_density;
   landmarkGlow = p.landmark_glow || 0.0;
@@ -740,11 +741,19 @@ const streamState = newStreamState();
 const tileGroups = new Map();
 const everLoaded = new Set();
 // Traffic (loop 24): loaded after the start view, a pure function of trafficT.
+// The pools of light a car throws on the road shine back on it: colours of data/traffic.json streak, scaled by the preset.
+function lightCars() {
+  if (!traffic) return;
+  const k = traffic.data.streak, g = trafficUniforms.uTrafficGlow.value;
+  propUniforms.uRearPool.value.setRGB(...k.tail.map((v) => v * k.tail_l * g));
+  propUniforms.uFrontPool.value.setRGB(...k.beam.map((v) => v * k.beam_l * g));
+}
 const trafficUniforms = { uTrafficGlow: { value: 0 }, uHaze: { value: 0 } };
 let traffic = null, trafficT = 0, fountain = null, lake = null, sunShare = 0;
 async function loadTraffic() {
   const data = await (await fetch(manifest.traffic.url)).json();
   traffic = newTraffic(data, scene, trafficUniforms, bodyMesh(manifest.props, 'traffic_car', 900));
+  lightCars();
 }
 let props = null;  // instanced trees, streetlights, rooftop units (loop 20, web/props.js)
 let streamAcc = 0, streamClock = 0;

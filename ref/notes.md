@@ -66,6 +66,10 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 `web/sky.js` keeps the shadow bias in metres and redraws the shadow map when trees, cars and people around the camera are chosen anew.
 `geo/props.py seat_unit` puts every rooftop unit on its roof with all four corners (half of them hung over an edge); `props_check` tests it.
 
+## One colour curve (loop 47)
+
+`blender/tone_fit.py` sends 16,000 colours through Blender's AgX view and fits a matrix, one curve and a second matrix to them; `web/tone.js` applies that to the finished picture in place of three.js' own AgX, which was up to 14 of 255 too light in dark tones. `eval/tone_check.py` compares both with fresh colours. After a Blender update that changes AgX: run the fit again.
+
 ## Phones (loop 37)
 
 A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4.4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.

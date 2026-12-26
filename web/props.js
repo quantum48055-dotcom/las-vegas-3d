@@ -6,7 +6,8 @@ import { patchZones } from './zones.js';
 
 const STRIDE = 8;  // floats kept per instance: x, y, z, type, yaw, height, radius, shade
 const REFILL_M = 45;
-export const propUniforms = { uLampEmission: { value: 0 }, uSunDrop: { value: new THREE.Vector2() } };
+export const propUniforms = { uLampEmission: { value: 0 }, uSunDrop: { value: new THREE.Vector2() },
+  uRearPool: { value: new THREE.Color(0, 0, 0) }, uFrontPool: { value: new THREE.Color(0, 0, 0) } };
 
 // Inflated .props.z (geo/pack.py: byte planes per column, x as differences) -> Float32Array of world-space instances.
 export function parseProps(buf, tile) {
@@ -45,26 +46,33 @@ float lf_noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
              mix(mix(lf_hash(i + vec3(0, 0, 1)), lf_hash(i + vec3(1, 0, 1)), f.x), mix(lf_hash(i + vec3(0, 1, 1)), lf_hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 `;
 
-export function propMaterial(maxM, leafy) {
+// body: a car in traffic, whose own light pools on the road (web/traffic.js) shine back on its tail and nose (loop 47; Cycles traces it).
+export function propMaterial(maxM, leafy, body) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: leafy ? THREE.DoubleSide : THREE.FrontSide });
   m.name = 'props';
   m.onBeforeCompile = (sh) => {
-    patchZones(sh, 2.2);
+    patchZones(sh, 1.25);
     sh.uniforms.uLampEmission = propUniforms.uLampEmission;
+    if (body) Object.assign(sh.uniforms, { uRearPool: propUniforms.uRearPool, uFrontPool: propUniforms.uFrontPool });
     sh.uniforms.uSunDrop = propUniforms.uSunDrop;
     sh.uniforms.uPropMax = { value: maxM };
     sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nvarying vec4 vLeaf;\nuniform float uPropMax;\nuniform vec2 uSunDrop;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (aGlow > 0.0) vColor.rgb = color;  // lamps keep their colour whatever the paint (loop 42), as in blender/props.py\nif (aGlow < -0.1 && aGlow > -0.5) vColor.rgb *= 0.5;  // fronds shade each other: fitted to the Cycles frames (loop 43)').replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvGlow = max(aGlow, 0.0) * color;\nvLeaf = vec4((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz, step(aGlow, -0.5));\nif (abs(aGlow + 0.38) < 0.01) { vec3 ax = instanceMatrix[0].xyz, az = instanceMatrix[2].xyz, w = vec3(uSunDrop.x, 0.0, uSunDrop.y) * length(instanceMatrix[1].xyz); transformed += vec3(dot(ax, w) / dot(ax, ax), 0.0, dot(az, w) / dot(az, az)); }  // the shade beside a car (loop 46)\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
     if (leafy) {  // crowns are clumps of leaves with gaps, not solid lumps (loop 34); far away the mean colour stays
       sh.fragmentShader = LEAF + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  if (vLeaf.w > 0.5) { float d = distance(vLeaf.xyz, cameraPosition), k = 1.0 - smoothstep(60.0, 220.0, d), a = lf_noise(vLeaf.xyz * 2.6), b = lf_noise(vLeaf.xyz * 8.0);
+  if (vLeaf.w > 0.5) { float d = distance(vLeaf.xyz, cameraPosition), k = 1.0 - smoothstep(30.0, 100.0, d), a = lf_noise(vLeaf.xyz * 2.6), b = lf_noise(vLeaf.xyz * 8.0);
     if (a * 0.5 + b * 0.5 < 0.40 * k) discard;
     diffuseColor.rgb *= mix(1.0, 0.45 + 1.1 * b, k); }`);
+    }
+    if (body) {
+      sh.vertexShader = 'uniform vec3 uRearPool; uniform vec3 uFrontPool; varying vec3 vPool;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvPool = (uRearPool * max(-normal.x, 0.0) + uFrontPool * max(normal.x, 0.0)) * (0.45 - 0.25 * position.y);');
+      sh.fragmentShader = 'varying vec3 vPool;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPool;');
     }
     sh.fragmentShader = 'varying vec4 vLeaf;\nvarying vec3 vGlow;\nuniform float uLampEmission;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uLampEmission;');
   };
-  m.customProgramCacheKey = () => (leafy ? 'props-leaf' : 'props');
+  m.customProgramCacheKey = () => (leafy ? 'props-leaf' : body ? 'props-body' : 'props');
   return m;
 }
 
@@ -81,7 +89,7 @@ function geometryOf(s) {
 
 // One instanced mesh of a prototype that something else moves (web/traffic.js car bodies).
 export function bodyMesh(types, name, count) {
-  const t = types.find((x) => x.name === name), m = new THREE.InstancedMesh(geometryOf(t.near), propMaterial(1e9), count);
+  const t = types.find((x) => x.name === name), m = new THREE.InstancedMesh(geometryOf(t.near), propMaterial(1e9, false, true), count);
   m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   Object.assign(m, { frustumCulled: false, receiveShadow: true, count: 0, name });
@@ -102,7 +110,7 @@ function meshFor(p, k, l, need) {
     m = new THREE.InstancedMesh(p.geos[k][l], p.mats[k], Math.ceil(need * 1.4) + 64);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3);
     m.frustumCulled = false;
-    m.castShadow = !(p.types[k].flat || p.types[k].still);
+    m.castShadow = !(p.types[k].flat || p.types[k].still || (l && p.types[k].thin));  // thin: far away its shade is under a pixel (loop 47)
     m.receiveShadow = true;
     m.name = `props_${p.types[k].name}_${l ? 'simple' : 'near'}`;
     p.meshes[k][l] = m;

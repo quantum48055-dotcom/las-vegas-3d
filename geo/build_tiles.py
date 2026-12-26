@@ -170,7 +170,7 @@ def light_zones(built):
         if "vault" in lm:
             x0, y0, x1, y1 = lm["vault"]["axis_en"]
             y = b["base_y"] + b["measured_m"] - 5.0
-            out.append({"id": b["id"], "kind": "led", "a": [x0, y, -y0], "b": [x1, y, -y1], "r": lm["vault"]["width_m"] / 2, "color": mean})
+            out.append({"id": b["id"], "kind": "led", "a": [x0, y, -y0], "b": [x1, y, -y1], "r": lm["vault"]["width_m"] / 2, "color": [round(c * k, 4) for c, k in zip(mean, (1.3, 1.05, 1.0))]})  # plus what the houses and the pink paving throw back
         elif b["id"] == "sphere":
             r = lm["diameter_m"] / 2 if "diameter_m" in lm else lm["width_m"] / 2
             c = [round(e, 2), b["base_y"] + b["measured_m"] - r, round(-n, 2)]

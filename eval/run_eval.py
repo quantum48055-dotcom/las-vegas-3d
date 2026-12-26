@@ -782,6 +782,13 @@ def props_check(manifest, g2):
             "total": sum(t["props"] for t in tiles)}
 
 
+def tone_check():
+    """Loop 47: the viewer's colour curve against Blender's AgX view (eval/tone_check.py)."""
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "eval", "tone_check.py")], capture_output=True, text=True, timeout=300)
+    line = [x for x in r.stdout.splitlines() if x.startswith("TONE ")]
+    return json.loads(line[0][5:]) if line else {"pass": False, "note": r.stderr[-300:]}
+
+
 def auto_scores(m):
     g = m["geo"]
     geo = 0.0
@@ -841,6 +848,7 @@ def main():
     m["quality"] = node_check("quality")
     m["link"] = node_check("link")
     m["films"] = film_check()
+    m["tone"] = tone_check()
     m["flat_facade_u"] = flat_facade_check()
     m["led_bloom"] = led_bloom_check(manifest)
     m["auto_subscores"] = auto_scores(m)
@@ -853,7 +861,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "road_lines": m["road_lines"]["pass"], "lod": m["lod"]["pass"], "quality": m["quality"]["pass"], "link": m["link"]["pass"], "films": m["films"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "ui": m["ui"]["pass"], "phone": m["phone"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
+                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "road_lines": m["road_lines"]["pass"], "lod": m["lod"]["pass"], "quality": m["quality"]["pass"], "link": m["link"]["pass"], "films": m["films"]["pass"], "tone": m["tone"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "ui": m["ui"]["pass"], "phone": m["phone"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

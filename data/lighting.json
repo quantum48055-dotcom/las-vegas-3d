@@ -45,7 +45,7 @@
       "contrast": 1.22,
       "saturation": 1.22,
       "traffic_glow": 0.0,
-      "env_gain": 0.7,
+      "env_gain": 1.0,
       "neon_glow": 0.0,
       "wash_glow": 0.0
     },
@@ -93,7 +93,7 @@
       "contrast": 1.15,
       "saturation": 1.15,
       "traffic_glow": 0.35,
-      "env_gain": 0.68,
+      "env_gain": 1.0,
       "neon_glow": 1.4,
       "wash_glow": 0.12
     },
@@ -141,7 +141,7 @@
       "contrast": 1.15,
       "saturation": 1.15,
       "traffic_glow": 0.0,
-      "env_gain": 0.8,
+      "env_gain": 1.0,
       "neon_glow": 0.3,
       "wash_glow": 0.0
     },
@@ -228,12 +228,12 @@
     "threshold": 1.5,
     "radius": 0.0,
     "blender_size": 0.6,
-    "viewer_scale": 0.09
+    "viewer_scale": 0.12
   },
   "street_light": {
     "_note": "Loop 43: the light the lit street throws up on walls, trees and cars in the viewer (web/zones.js lv_street); Cycles traces it. fade_m: height at which half of it is left.",
-    "color": [1.25, 0.85, 0.45],
-    "fade_m": 16
+    "color": [2.2, 1.5, 0.8],
+    "fade_m": 200
   },
   "openness": {
     "_note": "Loop 40: the viewer's sky light on ground, roofs and props is scaled by mix(bounce, 1, share of the sky they see), geo/openness.py.",
