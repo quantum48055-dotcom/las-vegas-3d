@@ -304,8 +304,9 @@ def build_all(force=False):
     from geo.fountain import manifest_entry
     manifest["fountain"] = manifest_entry()
     manifest["zones"] = light_zones(manifest["landmarks"])
-    from geo.hotspots import build_hotspots
+    from geo.hotspots import build_hotspots, pano_places
     manifest["hotspots"] = build_hotspots(manifest["landmarks"])
+    manifest["panos"] = pano_places()
     with open(os.path.join(OUT_DIR, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
     with open(CACHE, "w") as f:

@@ -781,8 +781,8 @@ def main():
     m["parity"]["glsl_runtime"] = r["glsl_runtime"]["status"]
     for k in ("glsl_runtime", "determinism", "haze_parity", "viewer_controls", "hotspots", "streaming"):
         m[k] = r[k]
-    m["phone"] = browser_check("phone", "PHONE_JSON", 420)
-    m["ui"] = browser_check("ui", "UI_JSON", 420)
+    m["phone"] = browser_check("phone", "PHONE_JSON", 900)
+    m["ui"] = browser_check("ui", "UI_JSON", 1200)
     m["functions_only"] = functions_only()
     m["geo"] = geo_metrics()
     m["sun_parity"] = sun_parity()

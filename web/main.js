@@ -18,6 +18,7 @@ import { patchZones, setZones } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
 import { newLake, updateLake } from './lake.js';
+import { newPano, lookPoint, setPicture, drawPano } from './pano.js';
 import { encodeView, decodeView } from './link.js';
 import { tierOf, tierManifest, newQuality, stepQuality, lockQuality } from './quality.js';
 import { aheadViews, newStreamState, streamStep, markLoaded, markUnloaded, markFailed } from './stream.js';
@@ -66,11 +67,13 @@ const gradePass = new ShaderPass({
 composer.addPass(gradePass);
 composer.addPass(new OutputPass());
 function draw() {
+  if (pano.id && pano.fade >= 1) { drawPano(pano, renderer, camera); return; }
   refreshEnvironment(environment, scene);
   if (shadows) updateShadows(shadows, renderer, sun, camera, lightDir, manifest.lighting.shadows);
   renderer.info.reset();
   bloomPass.enabled = bloomPass.strength > 0;
   composer.render();
+  if (pano.id) drawPano(pano, renderer, camera);
 }
 controls.enableDamping = true;
 
@@ -400,7 +403,7 @@ function stepFlight(dt) {
 }
 controls.addEventListener('start', () => { flight = null; });
 
-window.__lv = { bloomPass, scene, camera, renderer, controls, sun, draw, view: currentView, tour: () => ({ on: tourOn, u: tourU }), time: () => timeOfDay, flying: () => Boolean(flight),
+window.__lv = { bloomPass, scene, camera, renderer, controls, sun, draw, view: currentView, tour: () => ({ on: tourOn, u: tourU }), time: () => timeOfDay, flying: () => Boolean(flight), pano: () => ({ id: pano.id, fade: pano.fade }), setPano: (v) => { pano.fade = v; },
   setFade: (v) => { for (const f of Object.values(fades)) { f.fade = v; f.target = v || 0.001; } updateFades(0); draw(); }, resume: () => { quality.locked = false; renderer.setAnimationLoop(frame); } };  // eval + debugging handles
 
 function startTour() {
@@ -425,7 +428,7 @@ function stopTour() {
 function buildUI() {
   const tod = manifest.lighting.time_of_day;
   const slider = document.getElementById('tod');
-  slider.addEventListener('input', () => applyTime(parseFloat(slider.value)));
+  slider.addEventListener('input', () => { exitPano(); applyTime(parseFloat(slider.value)); });
   document.getElementById('tour').addEventListener('click', () => (tourOn ? stopTour() : startTour()));
   const fold = document.getElementById('fold');
   fold.addEventListener('click', () => {
@@ -513,7 +516,8 @@ function keyMove(e) {
 // Hotspots (loop 11, P5): manifest.hotspots (geo/hotspots.py from data/hotspots.json + landmarks.json) become
 // screen-space markers, a "Places" list and a card with facts, a fly-to view and a panorama slot. Marker
 // positions use web/hotspots.js projectPoint (the same math eval/hotspot_check.mjs runs). Text via textContent.
-let cfg = null, spotEls = [], openId = null, panoMesh = null;
+let cfg = null, spotEls = [], openId = null;
+const pano = newPano();
 
 function hotspotById(id) { return manifest.hotspots.find((h) => h.id === id); }
 
@@ -535,10 +539,7 @@ function openCard(id) {
   card.querySelector('.title').textContent = L.title;
   card.querySelector('.facts').textContent = L.facts;
   card.querySelector('.blurb').textContent = L.blurb;
-  const pano = card.querySelector('.pano');
-  const url = h.pano && cfg.panos ? cfg.panos[h.pano] : null;
-  pano.disabled = !url;
-  pano.title = url ? 'Open the 360° panorama' : 'Panorama arrives with the photoreal pass';
+  card.querySelector('.pano').hidden = !panoOf(id);
   card.hidden = false;
   say(`${L.title}. ${L.facts}`);
   spotEls.forEach((el) => el.classList.toggle('open', el.dataset.id === id));
@@ -547,36 +548,54 @@ function openCard(id) {
 
 function closeCard() { openCard(null); }
 
-// Panorama slot: config.json panos[key] = equirect image URL (P6 Cycles render). Shown on a back-faced sphere
-// around the hotspot's view position; orbiting turns in place. Exit restores the city.
-function showPano(id) {
-  const h = hotspotById(id);
-  const url = h && h.pano && cfg.panos ? cfg.panos[h.pano] : null;
-  if (!url) return false;
-  flyTo(id, true);
-  new THREE.TextureLoader().load(url, (tex) => {
-    tex.colorSpace = THREE.SRGBColorSpace;
-    exitPano();
-    panoMesh = new THREE.Mesh(new THREE.SphereGeometry(400, 64, 32),
-      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthTest: false }));
-    panoMesh.position.copy(camera.position);
-    panoMesh.renderOrder = 10;
-    scene.add(panoMesh);
-    const dir = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
-    controls.target.copy(camera.position).add(dir.multiplyScalar(1));
-    document.getElementById('card').querySelector('.pano').textContent = 'Exit panorama';
-  }, undefined, (e) => metrics.errors.push(`pano ${id}: ${e.message || e}`));
+// Panorama (loops 11, 39, web/pano.js): config.json panos[key] = picture, manifest.panos = where it was taken. The camera glides to that
+// spot while the picture loads, then the picture fades in over the live city; dragging looks around, the wheel zooms the lens.
+function panoOf(id) {
+  const h = hotspotById(id), url = h && h.pano && cfg.panos ? cfg.panos[h.pano] : null;
+  return url ? { url, ...manifest.panos.find((p) => p.id === h.pano) } : null;
+}
+
+async function showPano(id) {
+  const p = panoOf(id);
+  if (!p) return false;
+  exitPano();
+  stopTour();
+  const token = pano.token += 1, back = currentView();
+  flyView({ pos: p.pos, target: lookPoint(p), fov_deg: 65 }, p.live || p.preset);
+  const b = document.querySelector('#card .pano');
+  b.textContent = 'Loading panorama';
+  try {
+    const tex = await new THREE.TextureLoader().loadAsync(p.url);
+    while (flight && token === pano.token) await new Promise((r) => { setTimeout(r, 60); });
+    if (token !== pano.token) { tex.dispose(); return false; }
+    setPicture(pano, tex);
+  } catch (e) {
+    metrics.errors.push(`panorama ${id}: ${e.message || e}`);
+    b.textContent = 'Panorama did not load, try again';
+    return false;
+  }
+  setView({ pos: p.pos, target: lookPoint(p), fov_deg: 65 });
+  Object.assign(pano, { id, back, fade: 0 });
+  Object.assign(controls, { rotateSpeed: -0.35, enableZoom: false, enablePan: false });
+  b.textContent = 'Back to the live city';
+  say(`Panorama of ${hotspotById(id).label}`);
   return true;
 }
 
 function exitPano() {
-  if (!panoMesh) return;
-  scene.remove(panoMesh);
-  panoMesh.geometry.dispose();
-  panoMesh.material.map.dispose();
-  panoMesh.material.dispose();
-  panoMesh = null;
-  document.getElementById('card').querySelector('.pano').textContent = 'Panorama';
+  pano.token += 1;
+  document.querySelector('#card .pano').textContent = 'Panorama';
+  if (!pano.id) return;
+  pano.id = null;
+  Object.assign(controls, { rotateSpeed: 1, enableZoom: true, enablePan: true });
+  setView(pano.back);
+}
+
+// The wheel changes the lens inside a panorama: 28 to 90 degrees.
+function panoZoom(e) {
+  if (!pano.id) return;
+  camera.fov = Math.min(90, Math.max(28, camera.fov * Math.exp(e.deltaY * 0.0008)));
+  camera.updateProjectionMatrix();
 }
 
 function buildHotspots() {
@@ -599,7 +618,7 @@ function buildHotspots() {
   const card = document.getElementById('card');
   card.querySelector('.close').addEventListener('click', closeCard);
   card.querySelector('.fly').addEventListener('click', () => openId && flyTo(openId));
-  card.querySelector('.pano').addEventListener('click', () => (panoMesh ? exitPano() : openId && showPano(openId)));
+  card.querySelector('.pano').addEventListener('click', () => (pano.id ? exitPano() : openId && showPano(openId)));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { exitPano(); closeCard(); } });
 }
 
@@ -645,7 +664,7 @@ function updateHotspots() {
   manifest.hotspots.forEach((h, i) => {
     const s = toScreen(projectPoint(cam, camera.aspect, h.anchor), w, hgt);
     const el = spotEls[i];
-    el.hidden = !s.inside || Boolean(panoMesh);
+    el.hidden = !s.inside || Boolean(pano.id);
     el.style.transform = `translate(${s.left.toFixed(1)}px, ${s.top.toFixed(1)}px)`;
     el.classList.toggle('near', i === near);
     el.classList.toggle('behind', hiddenSpots.has(h.id));
@@ -674,7 +693,8 @@ function frame() {
   } else if (flight) {
     stepFlight(dt);
   } else {
-    if (controls.update() && frames % 4 === 0) stayAboveGround();
+    if (controls.update() && frames % 4 === 0 && !pano.id) stayAboveGround();
+    if (pano.id) pano.fade = Math.min(1, pano.fade + dt / 0.8);
   }
   skyDome.position.copy(camera.position);
   updateHotspots();
@@ -867,6 +887,7 @@ async function main() {
   Object.assign(renderer.domElement, { tabIndex: 0, ariaLabel: 'Las Vegas from the air. Arrow keys turn the view, plus and minus zoom.' });
   renderer.domElement.setAttribute('role', 'application');
   renderer.domElement.addEventListener('keydown', keyMove);
+  renderer.domElement.addEventListener('wheel', panoZoom, { passive: true });
   await settleTiles();
   if (!metrics.loads) throw new Error('no tile loaded');
   document.getElementById('loading').classList.add('done');

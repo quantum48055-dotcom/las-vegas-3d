@@ -129,12 +129,13 @@ def set_lamp_emission(preset):
 
 
 def add_props(tiles, cam_pos):
+    """cam_pos: one camera position or a path of them (the nearest counts)."""
     types = load_json("web/tiles/manifest.json").get("props", [])
     rows = [tile_instances(t) for t in tiles if t.get("props")]
     if not types or not rows:
         return []
     a, mat, out = np.concatenate(rows), prop_material(), []
-    d = np.linalg.norm(a[:, :3] - np.asarray(cam_pos), axis=1)
+    d = np.min([np.linalg.norm(a[:, :3] - p, axis=1) for p in np.atleast_2d(cam_pos)], axis=0)
     for k, t in enumerate(types):
         for key, sel in (("near", d < t["near_m"]), ("simple", (d >= t["near_m"]) & (d < t["max_m"]))):
             q = sel & (a[:, 3] == k)

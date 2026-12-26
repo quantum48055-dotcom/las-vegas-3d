@@ -44,6 +44,7 @@ void main() {
   vec2 q = position.xy * vec2(len, wide) * aSize;
   float c = cos(aCar.w), s = sin(aCar.w);
   vec4 mvPosition = viewMatrix * vec4(aCar.xyz + vec3(c * q.x + s * q.y, 0.22, -s * q.x + c * q.y), 1.0);
+  mvPosition.xyz *= 1.0 - 0.006 * smoothstep(300.0, 1200.0, d);  // same pixel, a little nearer: the coarse far ground no longer covers the streaks (loop 39)
   vP = position.xy;
   vK = uSize.y / wide * sqrt(uSize.x / len) * exp(-pow(uHaze * mvPosition.z, 2.0)) * (1.0 - smoothstep(0.85 * uFar, uFar, d));
   gl_Position = projectionMatrix * mvPosition;
@@ -54,7 +55,8 @@ void main() {
 uniform vec3 uBeam; uniform vec3 uTail; uniform float uTrafficGlow; varying vec2 vP; varying float vK;
 void main() {
   #include <logdepthbuf_fragment>
-  float a = vP.x, e = 1.0 - vP.y * vP.y, b = clamp((a - 0.2) / 0.8, 0.0, 1.0), r = clamp((-a - 0.2) / 0.8, 0.0, 1.0);
+  float a = clamp(vP.x, -1.0, 1.0), e = max(0.0, 1.0 - vP.y * vP.y),  // edge samples lie a little outside the quad: never subtract light (loop 39)
+     b = clamp((a - 0.2) / 0.8, 0.0, 1.0), r = clamp((-a - 0.2) / 0.8, 0.0, 1.0);
   vec3 col = step(0.2, a) * (1.0 - b) * (1.0 - b) * uBeam + step(0.2, -a) * pow(1.0 - r, 1.5) * uTail;
   gl_FragColor = vec4(col * e * vK * uTrafficGlow, 1.0);
 }`,

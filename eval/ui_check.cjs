@@ -106,6 +106,22 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   checks.key_arrows = dist(k0.pos, k1.pos) > 5 && k2.pos[1] < k0.pos[1] && k2.pos[1] > 0;
   await page.evaluate(() => { window.location.hash = 'view=night_high_aerial'; });
   checks.loading_gone = await page.evaluate(() => getComputedStyle(document.getElementById('loading')).visibility === 'hidden' && document.getElementById('loadbar').getAttribute('aria-valuenow') === '100');
+  // Panorama (loop 39): opens from its place, shows the same scene in the same direction as the live city, and closes back to the earlier view.
+  const v0 = await state();
+  await page.evaluate(() => { window.__hotspots.open('strat_tower'); document.querySelector('#card .pano').click(); });
+  await page.waitForFunction(() => window.__lv.pano().id && window.__lv.pano().fade >= 1);
+  await page.screenshot({ path: path.join(OUT, 'ui_pano.png') });
+  await page.evaluate(() => window.__stream.settle());
+  const look = (fade) => page.evaluate((v) => { window.__lv.renderer.setAnimationLoop(null); window.__lv.setPano(v); window.__lv.draw(); const c = window.__lv.renderer.domElement, k = document.createElement('canvas'); k.width = 48; k.height = 27; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 48, 27); const d = g.getImageData(0, 0, 48, 27).data; return Array.from({ length: 48 * 27 }, (_, i) => d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]); }, fade);
+  const still = await look(1), live = await look(0);
+  const corr = (a, c) => { const m = (x) => x.reduce((s, v) => s + v, 0) / x.length, p = m(a), q = m(c); let u = 0, v = 0, w = 0; a.forEach((x, i) => { u += (x - p) * (c[i] - q); v += (x - p) ** 2; w += (c[i] - q) ** 2; }); return u / Math.sqrt(v * w); };
+  const flipped = live.map((_, i) => live[Math.floor(i / 48) * 48 + 47 - (i % 48)]);
+  info.pano = { like_live: +corr(still, live).toFixed(3), like_mirrored: +corr(still, flipped).toFixed(3) };
+  checks.pano_opens = info.pano.like_live > 0.6 && info.pano.like_live > info.pano.like_mirrored;
+  await page.evaluate(() => { window.__lv.setPano(1); window.__lv.resume(); document.querySelector('#card .pano').click(); });
+  const v1 = await state();
+  checks.pano_closes = await page.evaluate(() => window.__lv.pano().id === null) && dist(v1.pos, v0.pos) < 0.5;
+  await page.keyboard.press('Escape');
   // The panel folds away and comes back.
   await page.click('#fold');
   const folded = await page.evaluate(() => document.getElementById('tod').offsetParent === null);

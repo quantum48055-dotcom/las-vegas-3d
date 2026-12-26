@@ -71,6 +71,18 @@
       "cam_frac": 0.4,
       "blurb": "Water show on the resort lake beside the Boulevard; the layout and the choreography are original.",
       "pano": null
+    },
+    {
+      "id": "red_rock",
+      "place": {"label": "Red Rock overlook", "en": [-23460, 3480], "base_y": null, "height_m": 60, "facts": ["23 km west of the Strip"]},
+      "azimuth_deg": 270,
+      "fill": 0.3,
+      "cam_frac": 1.4,
+      "target_frac": 0.8,
+      "under": true,
+      "blurb": "Sandstone hills at the foot of the Spring Mountains, with the whole valley and the skyline to the east.",
+      "preset": "golden",
+      "pano": "red_rock"
     }
   ]
 }

@@ -1,6 +1,12 @@
 {
   "three_version": "0.187.0",
   "manifest": "tiles/manifest.json",
-  "panos": {},
+  "panos": {
+    "strat_deck": "panos/strat_deck.webp",
+    "sphere_plaza": "panos/sphere_plaza.webp",
+    "canopy": "panos/canopy.webp",
+    "welcome_sign": "panos/welcome_sign.webp",
+    "red_rock": "panos/red_rock.webp"
+  },
   "start_camera": "day_aerial"
 }

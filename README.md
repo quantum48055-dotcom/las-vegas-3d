@@ -55,13 +55,17 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 `web/stream.js` loads tiles for the tour's next 6 seconds; `web/quality.js` lowers the drawing resolution when frames take over 24 ms and raises it again when there is room (`data/quality.json`, checked by `eval/quality_check.mjs`).
 
+## Panoramas (loop 39)
+
+`python3 blender/panos.py` renders `data/panos.json` to `web/panos/*.webp` (4096 x 2048, Cycles); finished ones are skipped. "Panorama" on a place's card glides there and fades the picture in (`web/pano.js`). The Red Rock overlook gets its own finer rocks (`blender/overlook.py`).
+
 ## Links, keys and access (loop 38)
 
 "Copy link" puts the camera, time of day and open place into the address (`web/link.js`); `#view=strip_night`, `#place=sphere` and `#tour=0.4` work too. On the picture, arrow keys turn the view and + / - zoom. Screen readers hear the place that opened; with reduced motion switched on, views cut instead of gliding.
 
 ## Phones (loop 37)
 
-A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.
+A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4.4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.
 
 ## Web packing (loop 35)
 

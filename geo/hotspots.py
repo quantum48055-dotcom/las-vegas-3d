@@ -81,7 +81,8 @@ def build_hotspots(landmark_report):
     for h in cfg["hotspots"]:  # places that are no landmark mesh: position, size and facts stand in data/hotspots.json
         if "place" in h:
             p = h["place"]
-            built[h["id"]] = {"id": h["id"], "base_y": p["base_y"], "measured_m": p["height_m"]}
+            y = p["base_y"] if p["base_y"] is not None else round(float(ground_y(*p["en"])), 2)
+            built[h["id"]] = {"id": h["id"], "base_y": y, "measured_m": p["height_m"]}
             lms[h["id"]] = p
     out = []
     for h in cfg["hotspots"]:
@@ -102,4 +103,13 @@ def build_hotspots(landmark_report):
                     "base": [round(e, 2), round(base, 2), round(-n, 2)], "height_m": rep["measured_m"],
                     "view": clear_view(e, n, base, rep["measured_m"], spec), "preset": spec["preset"],
                     "pano": h.get("pano")})
+    return out
+
+
+def pano_places():
+    """data/panos.json with every camera height filled in: eye_m above the shipped terrain where pos has no y (loop 39)."""
+    out = []
+    for p in load_json("data/panos.json")["panos"]:
+        x, y, z = p["pos"]
+        out.append({**p, "pos": [x, round(float(ground_y(x, -z)) + p["eye_m"], 2) if y is None else y, z]})
     return out

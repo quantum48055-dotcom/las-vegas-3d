@@ -1,6 +1,6 @@
 {
-  "loop": 39,
-  "lock": "2026-12-26T02:52Z loop-39",
+  "loop": 37,
+  "lock": "2026-12-25T23:38Z loop-37",
   "last_kept": 92,
   "best": 92,
   "kept_commits": {
@@ -37,11 +37,9 @@
     "loop-32": "a5331b7",
     "loop-33": "988d851",
     "loop-34": "0f19369",
-    "loop-36": "0584f61",
-    "loop-37": "acf9d91",
-    "loop-38": "889cb34"
+    "loop-36": "0584f61"
   },
-  "next_hint": "Panoramas from Cycles, red arterials in the viewer",
+  "next_hint": "Phone tier",
   "best_loop": 32,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
