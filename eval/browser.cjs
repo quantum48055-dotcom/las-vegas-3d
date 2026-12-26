@@ -5,8 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TOOLS = process.env.LV_TOOLS || path.join(process.env.HOME, '.lv3d_tools');
-const { chromium } = require(path.join(TOOLS, 'node_modules', 'playwright'));
-const WEB = path.join(ROOT, 'web');
+const { chromium } = require(path.join(TOOLS, 'node_modules', fs.existsSync(path.join(TOOLS, 'node_modules', 'playwright')) ? 'playwright' : 'playwright-core'));
+const WEB = process.env.LV_WEB ? path.resolve(process.env.LV_WEB) : path.join(ROOT, 'web');  // LV_WEB: another built page, such as the WebGPU one
+const ARGS = process.env.LV_WEBGPU ? ['--headless=shell', '--no-sandbox', '--enable-unsafe-webgpu', '--use-angle=vulkan', '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary',
   '.glsl': 'text/plain', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm' };
 
@@ -31,7 +32,7 @@ async function openBrowser(exe, viewport = { width: 640, height: 360 }) {
   const srv = await serve();
   const base = `http://127.0.0.1:${srv.address().port}`;
   const browser = await chromium.launch({ executablePath: exe,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    args: ARGS });
   const errors = [];
   const newPage = async (options = { viewport }) => {
     const page = await browser.newPage(options);

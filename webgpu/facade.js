@@ -60,6 +60,11 @@ fn lv_goods(q: vec2f, p: vec2f) -> f32 {
   let k = mix(mix(1.0, mix(F_SHOP.w, 1.0, fract(i.z * 7.31)), i.x), F_SHOP.w, i.y);
   return mix(1.0, k, step(p.y, F_GOODS.x));
 }
+fn lv_dye(uvm: vec2f, seed: f32, share: f32) -> vec2f {  // colour of the goods: (goods 0 / 1, colour number 0..1)
+  let cell = floor(uvm / F_CELL); let q = lv_q(cell, seed); let local = fract(uvm / F_CELL) * F_CELL; let w = lv_window(1.0);
+  let p = vec2f((local.x - (F_BAY - w.x) * 0.5) / w.x, (local.y - w.z) / w.y); let i = lv_item(q, p);
+  return vec2f(i.x * step(F_GOODS2.x, fract(p.y * F_GOODS.z)) * step(p.y, F_GOODS.x) * step(0.0, p.y) * lv_shop(cell, q, share), fract(i.z * 11.3));
+}
 fn lv_facade(uvm: vec2f, seed: f32, occupancy: f32, style: vec4f) -> vec3f {  // unfiltered: the function Blender and numpy hold, for the parity test
   let cell = floor(uvm / F_CELL); let q = lv_q(cell, seed); let shop = lv_shop(cell, q, style.w);
   let st = mix(style.xyz, vec3f(1.0, 0.0, F_SHOP.z), shop); let occ = mix(occupancy, F_SHOP.x * step(1e-5, occupancy), shop);
@@ -120,10 +125,8 @@ fn lv_wall(uvm: vec2f, fw: vec2f, seed: f32, wall: f32, style: f32, washNo: f32,
   var col = mix(base, F_GLASS[s], win.x); var tint = vec3f(1.0);
   if (fine < 0.3) {
     col *= mix(1.0, lv_relief(uvm, seed, st), 1.0 - smoothstep(0.05, 0.25, fine));
-    let cell = floor(uvm / F_CELL); let q = lv_q(cell, seed); let local = fract(uvm / F_CELL) * F_CELL; let w = lv_window(1.0);
-    let p = vec2f((local.x - (F_BAY - w.x) * 0.5) / w.x, (local.y - w.z) / w.y); let i = lv_item(q, p);
-    let item = i.x * (1.0 - i.y) * step(p.y, F_GOODS.x) * step(0.0, p.y) * lv_shop(cell, q, st.w);
-    tint = mix(vec3f(1.0), F_DYE[i32(fract(i.z * 11.3) * ${'${DYES}'}.0)], item * (1.0 - smoothstep(0.08, 0.3, fine)));
+    let dye = lv_dye(uvm, seed, st.w);
+    tint = mix(vec3f(1.0), F_DYE[i32(dye.y * ${'${DYES}'}.0)], dye.x * (1.0 - smoothstep(0.08, 0.3, fine)));
   }
   let aw = lv_awning(uvm, seed, st.w, max(fw.y, 1e-4));
   col = mix(col, mix(F_AWNCOL[i32(aw.y * ${'${AWNS}'}.0)], F_AWNCOL[0], aw.z), aw.x);

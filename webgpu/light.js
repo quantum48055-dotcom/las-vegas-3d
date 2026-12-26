@@ -94,8 +94,8 @@ fn lv_zone(p: vec3f, n: vec3f, A: vec4f, B: vec4f, C: vec4f) -> vec3f {
 }`);
 
 const MIRROR = `
-fn lv_mirror(pics: texture_2d_array<f32>, smp: sampler, near: texture_2d<f32>, place: texture_2d<f32>, p: vec3f, r: vec3f, a: vec4f, c: vec4f, lod: f32, box: vec4f) -> vec4f {  // rgb, how much a picture knows about this place
-  let g = vec2f(p.x - box.x, -p.z - box.y) / box.zw;
+fn lv_mirror(pics: texture_2d_array<f32>, smp: sampler, near: texture_2d<f32>, place: texture_2d<f32>, p: vec3f, n: vec3f, r: vec3f, a: vec4f, c: vec4f, lod: f32, box: vec4f) -> vec4f {  // rgb, how much a picture knows about this place
+  let f = p + n * 35.0; let g = vec2f(f.x - box.x, -f.z - box.y) / box.zw;  // the picture taken in front of the wall, not behind it
   if (g.x < 0.0 || g.y < 0.0 || g.x >= 1.0 || g.y >= 1.0) { return vec4f(0.0); }
   let t = textureLoad(near, vec2i(g * vec2f(textureDimensions(near))), 0) * 255.0;
   if (t.a < 0.5) { return vec4f(0.0); }
@@ -106,9 +106,9 @@ fn lv_mirror(pics: texture_2d_array<f32>, smp: sampler, near: texture_2d<f32>, p
     let at = textureLoad(place, vec2i(id, 0), 0); let o = p - at.xyz; let R = max(at.w, length(o) * 1.05);  // what the picture shows stands on a sphere of this radius around it
     let b = dot(o, r); let d = normalize(o + r * (sqrt(max(b * b - dot(o, o) + R * R, 0.0)) - b));
     let uv = vec2f(0.25 - atan2(d.x, d.z) / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
-    let n = i32(textureNumLayers(pics)) / 3;
-    let q = textureSampleLevel(pics, smp, vec2f(fract(uv.x), uv.y), id + n * i32(a.y), lod).rgb; var L = a.x * q * q * q * a.z;
-    if (c.x > 0.0) { let q2 = textureSampleLevel(pics, smp, vec2f(fract(uv.x), uv.y), id + n * i32(c.y), lod).rgb; L += c.x * q2 * q2 * q2 * c.z; }
+    let few = i32(textureNumLayers(pics)) / 3;
+    let q = textureSampleLevel(pics, smp, vec2f(fract(uv.x), uv.y), id + few * i32(a.y), lod).rgb; var L = a.x * q * q * q * a.z;
+    if (c.x > 0.0) { let q2 = textureSampleLevel(pics, smp, vec2f(fract(uv.x), uv.y), id + few * i32(c.y), lod).rgb; L += c.x * q2 * q2 * q2 * c.z; }
     sum += share * L;
   }
   return vec4f(sum, t.a / 255.0);
@@ -238,7 +238,7 @@ export function mirrored(E, rough) {
   const view = cameraPosition.sub(positionWorld).normalize(), r = reflect(view.negate(), normalWorld);
   const plain = mix(E, skyAt(r), r.y.smoothstep(-0.02, 0.12));
   if (!nodes.mirror) return plain;
-  const M = nodes.mirror, m = fns.mirror(M.pics, sampler(M.pics), M.near, M.place, positionWorld, r, M.a, M.b, rough.mul(9.0), M.box);
+  const M = nodes.mirror, m = fns.mirror(M.pics, sampler(M.pics), M.near, M.place, positionWorld, normalWorld, r, M.a, M.b, rough.mul(9.0), M.box);
   return mix(plain, m.rgb, m.a.mul(baked.on));
 }
 

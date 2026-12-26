@@ -197,6 +197,7 @@ function stepFlight(dt) {
 
 window.__lv = { scene, camera, sun, draw, baked, get renderer() { return renderer; }, get controls() { return controls; }, get lake() { return lake; }, get props() { return props; }, get post() { return post; }, tiles: () => tileGroups, view: currentView,
   tour: () => ({ on: tourOn, u: tourU }), time: () => timeOfDay, flying: () => Boolean(flight), pano: () => ({ id: pano.id, fade: pano.fade }), setPano: (v) => { pano.fade = v; },
+  setFade: (v) => { for (const f of Object.values(fades)) { f.fade = v; f.target = v || 0.001; } updateFades(0); draw(); },
   resume: () => { quality.locked = false; renderer.setAnimationLoop(frame); } };  // for the tests
 
 function startTour() {
@@ -496,6 +497,7 @@ function readout(now) {
 const timer = new THREE.Timer();
 let frames = 0;
 function frame(now) {
+  const began = performance.now();
   timer.update(now);
   const real = timer.getDelta(), dt = Math.min(real, 1);
   if (stepQuality(quality, real * 1000)) applyRatio();
@@ -515,6 +517,7 @@ function frame(now) {
   trafficT += dt;
   updateFountain(fountain, trafficT + 16, camera, landmarkGlow, sunShare);
   if (streamAcc >= manifest.streaming.update_s) { streamAcc = 0; streamUpdate(); }
+  metrics.cpuMs = 0.95 * (metrics.cpuMs || 0) + 0.05 * (performance.now() - began);  // script time of a frame, drawing excluded
   draw();
   count();
   readout(now);
@@ -673,6 +676,24 @@ async function settleTiles() {
   updateFades(1e6);
 }
 
+// Every shader is built once behind the loading screen (tiles fading in, night with its glow, lake and mirror), so nothing stutters at first sight later.
+async function warmUp() {
+  const now = currentView(), t = timeOfDay, all = [...tileGroups.values()].flatMap((g) => g.userData.meshes), swap = (k) => all.forEach((m) => { m.material = m.userData.pair[k]; });
+  const lakeView = manifest.cameras.cameras.find((c) => c.id === 'lake_night');
+  swap(0);
+  draw();
+  setView({ pos: lakeView.pos, target: lakeView.target, fov_deg: lakeView.fov_deg });
+  applyTime(1);
+  draw();
+  swap(1);
+  draw();
+  setView(now);
+  applyTime(t);
+  shadows.dirty = true;
+  draw();
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+}
+
 async function startRenderer() {
   const adapter = navigator.gpu ? await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }) : null;
   if (!adapter) throw Object.assign(new Error('no WebGPU'), { plain: 'This page needs WebGPU. Open it in an up-to-date Chrome or Edge on Windows, with graphics acceleration switched on under Settings, System.' });
@@ -738,8 +759,10 @@ async function main() {
   await settleTiles();
   if (!metrics.loads) throw new Error('no tile loaded');
   metrics.readMb = Math.round(read.bytes / 1e5) / 10;
+  document.getElementById('loadtext').textContent = 'Preparing the graphics card';
+  await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); });
+  await warmUp();
   metrics.loadMs = Math.round(performance.now() - t0);
-  draw();
   document.getElementById('loading').classList.add('done');
   metrics.done = true;
   renderer.setAnimationLoop(frame);
