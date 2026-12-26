@@ -9,5 +9,6 @@ Student:
 - `geo/props.py clear_cars`: a car parked at an angle keeps clear of the lane too.
 - `web/main.js`: the shade under a car stays with the car when the sun is low (it slid up to four metres away); the glow threshold looks at the brightest channel and takes only
   what is above it, as Blender's glare does: tail lamps now light the back of a car red.
-- Films and stills rendered again with the evening light of loop 49.
+- Films and stills rendered again with the evening light of loop 49; the pull-back takes a new path (`data/cinematic.json`), because the old one ended with the rim of the surveyed area in view.
 - Tried and left out: a second, sharper reflection for the low fountain jets on the lake (no closer to Cycles).
+- After the evaluation (its new finding): near sunset the plate of shade slips back under the car, so no hard dark slab lies beside cars that already stand in a building's shade. Flight, budget, picture and browser tests ran again and passed; the score was not taken again.

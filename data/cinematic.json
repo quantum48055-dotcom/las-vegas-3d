@@ -7,7 +7,7 @@
   "clips": [
     {"id": "night_flyover", "kind": "tour", "u0": 0.232, "u1": 0.274, "seconds": 10, "preset": "night", "fov_deg": 50, "reach_m": 2400},
     {"id": "valley_pullback", "kind": "move", "seconds": 8, "preset": "golden", "reach_m": 3000,
-     "from": {"pos": [820, 60, 1150], "target": [700, 70, 300], "fov_deg": 46}, "to": {"pos": [3900, 1750, 4300], "target": [300, 60, -700], "fov_deg": 50}}
+     "from": {"pos": [820, 60, 1150], "target": [700, 70, 300], "fov_deg": 46}, "to": {"pos": [1700, 1400, 4300], "target": [300, 60, -900], "fov_deg": 48}}
   ],
   "stills": [
     {"id": "01_strip_at_night", "pos": [1560, 190, -760], "target": [820, 45, 40], "fov_deg": 40, "preset": "night", "radius_m": 2600},

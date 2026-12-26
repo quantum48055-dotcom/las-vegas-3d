@@ -342,7 +342,8 @@ function applyTime(t) {
   sun.intensity = L.intensity;
   lightDir.set(...L.dir);
   sun.position.copy(sun.target.position).addScaledVector(lightDir, (shadows && shadows.away) || 6000);
-  const drop = sun.intensity >= manifest.lighting.shadows.min_light && L.dir[1] > 0.02 ? -Math.min(0.7 / L.dir[1], 1.4 / Math.max(Math.hypot(L.dir[0], L.dir[2]), 1e-3)) : 0;  // never further than the shade still touches the car (loop 50)
+  const low = Math.min(Math.max((L.dir[1] - 0.15) / 0.15, 0), 1);  // near sunset buildings shade the streets: the plate slips back under its car (loop 50)
+  const drop = sun.intensity >= manifest.lighting.shadows.min_light ? -low * Math.min(0.7 / Math.max(L.dir[1], 0.1), 1.4 / Math.max(Math.hypot(L.dir[0], L.dir[2]), 1e-3)) : 0;  // never further than the shade still touches the car
   propUniforms.uSunDrop.value.set(L.dir[0] * drop, L.dir[2] * drop);
   applySky(p, L);
   environment.dirty = true;
