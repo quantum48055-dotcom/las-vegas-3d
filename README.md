@@ -28,7 +28,7 @@ python -m geo.build_tiles             # data/ -> web/tiles/ and build/raw/, 4 to
 ```
 
 All inputs are in `data/` (heights, lidar features, roads), so no download is needed. `geo/lidar_fetch.py`, `geo/dem_fetch.py` and
-`geo/roads_fetch.py` are the one-off scripts that made them.
+`geo/roads_fetch.py` are the one-off scripts that made them. `bash scripts/bundle.sh <folder>` packs the page and the source into two zip files.
 
 ## Render in Blender
 

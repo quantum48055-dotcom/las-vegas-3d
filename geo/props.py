@@ -49,7 +49,10 @@ def clear_cars(cells):
     own = np.concatenate([np.full(len(v), k) for k, v in enumerate(a.values())])
     p = np.concatenate([v[:, :2] / 10 + [int(c) * 500 for c in q.split("_")] for q, v in a.items()])
     yaw = np.radians(np.concatenate([v[:, 2] for v in a.values()]))
-    keep = cKDTree(np.concatenate([np.concatenate([q[:-1] + (q[1:] - q[:-1]) * f for f in (0, 0.25, 0.5, 0.75)]) for _, q in lanes()])).query(p)[0] > 2.0
+    line = [np.concatenate([q[:-1] + (q[1:] - q[:-1]) * f for f in (0, 0.25, 0.5, 0.75)]) for _, q in lanes()]
+    head = np.concatenate([np.tile(np.arctan2(*(q[1:] - q[:-1]).T[::-1]), 4) for _, q in lanes()])
+    d, k = cKDTree(np.concatenate(line)).query(p)
+    keep = d > 1.2 + np.abs(np.cos(yaw - head[k])) * 0.9 + np.abs(np.sin(yaw - head[k])) * 2.3  # half a lane's car and what this one reaches towards it
     r = [(k, w, resample(q, 4.0)) for k, w, q in road_lines() if k <= 2]
     r = [v for v in r if v[2] is not None and len(v[2]) > 2]
     d, k = cKDTree(np.concatenate([q for _, _, q in r])).query(p)

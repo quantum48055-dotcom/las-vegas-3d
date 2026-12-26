@@ -171,7 +171,14 @@ def lane_paint():
             x = p[clear] + nrm[clear] * off
             out.append(np.stack([x[:, 0], x[:, 1], np.full(len(x), kind), yaw[clear], np.full(len(x), half)], 1))
     if knots is not None:
-        out += crossings(roads, knots, c["zebra"])
+        zebra = crossings(roads, knots, c["zebra"])
+        bars = np.concatenate([q[q[:, 2] == 12] for q in zebra] or [np.zeros((0, 5))])
+        if len(bars) and out:  # lane marks end at the stop line (loop 50)
+            a = np.concatenate(out)
+            along = np.stack([np.cos(a[:, 3]), np.sin(a[:, 3])], 1) * a[:, 4:]
+            near = np.min([cKDTree(bars[:, :2]).query(a[:, :2] + along * f)[0] for f in np.linspace(-1, 1, 7)], axis=0)
+            out = [a[near > c["zebra"]["clear_m"]]]
+        out += zebra
     return np.concatenate(out) if out else np.zeros((0, 5))
 
 

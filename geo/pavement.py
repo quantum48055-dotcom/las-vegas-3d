@@ -67,6 +67,24 @@ def crossings():
     return [np.array(g.exterior.coords) for h in cut for g in getattr(h, "geoms", [h]) if g.geom_type == "Polygon" and g.area > 60]
 
 
+@lru_cache(maxsize=1)
+def pavement_tree():
+    """KD-tree and middles of all pavement pieces."""
+    mid = strips().mean(1)
+    return cKDTree(mid), mid
+
+
+@lru_cache(maxsize=1)
+def crossing_shape():
+    shape = shapely.union_all([shapely.make_valid(shapely.Polygon(h)) for h in crossings()])
+    shapely.prepare(shape)
+    return shape
+
+
+def inside_crossing(p):
+    return shapely.contains_xy(crossing_shape(), p[:, 0], p[:, 1])
+
+
 def noses(tips):
     """Round heads of the medians: from the inner kerb of one carriageway to the inner kerb of the other (loop 49)."""
     out = []
@@ -145,13 +163,17 @@ def pavement_primitive(q, tile, material):
     kerb[:, 2:, 1] -= c["kerb_m"] + 0.15
     n = np.cross(kerb[:, 1] - kerb[:, 0], kerb[:, 2] - kerb[:, 0])
     n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
-    pos = np.concatenate([top.reshape(-1, 3), kerb.reshape(-1, 3)])
-    nrm = np.concatenate([np.tile([0.0, 1.0, 0.0], (len(q) * 4, 1)), np.repeat(n, 4, 0)])
+    out = top[:, [3, 2]] - top[:, [0, 1]]
+    out = out * [1, 0, 1] / np.maximum(np.linalg.norm(out * [1, 0, 1], axis=2), 1e-6)[..., None] * 0.6 - [0, c["kerb_m"] + 0.05, 0]
+    bank = np.concatenate([top[:, [3, 2]], top[:, [2, 3]] + out[:, ::-1]], 1)  # the ground rises to the back of the pavement: nobody looks under it (loop 50)
+    pos = np.concatenate([top.reshape(-1, 3), kerb.reshape(-1, 3), bank.reshape(-1, 3)])
+    nrm = np.concatenate([np.tile([0.0, 1.0, 0.0], (len(q) * 4, 1)), np.repeat(n, 4, 0), np.tile([0.0, 1.0, 0.0], (len(q) * 4, 1))])
     i = np.arange(len(q))[:, None] * 4
     up = i + np.array([0, 1, 2, 0, 2, 3])
     first = np.cross(top[0, 1] - top[0, 0], top[0, 2] - top[0, 0])[1]
     up = up if first > 0 else up[:, ::-1]
+    turn = [0, 1, 2, 0, 2, 3] if np.cross(bank[0, 1] - bank[0, 0], bank[0, 2] - bank[0, 0])[1] > 0 else [2, 1, 0, 3, 2, 0]
     at = pos.copy()  # where the texture is read: the kerb face darkens towards the gutter, else nobody sees it from street level (loop 49)
-    at[len(q) * 4:] += np.repeat(n, 4, 0) * [1, 0, 1] * np.tile([0.5, 0.5, 1.4, 1.4], len(q))[:, None]
+    at[len(q) * 4:len(q) * 8] += np.repeat(n, 4, 0) * [1, 0, 1] * np.tile([0.5, 0.5, 1.4, 1.4], len(q))[:, None]
     uv = np.stack([(at[:, 0] - tile["center_en"][0]) / tile["size_m"] + 0.5, 0.5 + (at[:, 2] + tile["center_en"][1]) / tile["size_m"]], 1)  # the tile's lamp-light texture
-    return mesh_primitive(pos, np.concatenate([up, i + len(q) * 4 + np.array([0, 1, 2, 0, 2, 3])]).ravel(), normals=nrm, uvs=np.clip(uv, 0, 1), material=material)
+    return mesh_primitive(pos, np.concatenate([up, i + len(q) * 4 + np.array([0, 1, 2, 0, 2, 3]), i + len(q) * 8 + np.array(turn)]).ravel(), normals=nrm, uvs=np.clip(uv, 0, 1), material=material)

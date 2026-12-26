@@ -152,7 +152,7 @@
   "dash_every_m": 12.0,
   "dash_m": 3.0,
   "junction_m": 16.0,
-  "zebra": {"from_junction_m": 13.0, "min_road_m": 11.0, "every_m": 1.3, "bar_m": 3.0}
+  "zebra": {"from_junction_m": 13.0, "min_road_m": 11.0, "every_m": 1.3, "bar_m": 3.0, "clear_m": 4.5}
  },
  "pavement": {
   "kerb_m": 0.15,

@@ -70,6 +70,20 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 `blender/tone_fit.py` sends 16,000 colours through Blender's AgX view and fits a matrix, one curve and a second matrix to them; `web/tone.js` applies that to the finished picture in place of three.js' own AgX, which was up to 14 of 255 too light in dark tones. `eval/tone_check.py` compares both with fresh colours. After a Blender update that changes AgX: run the fit again.
 
+## Junctions, shop goods, glass by the canopy (loop 49)
+
+- `geo/pavement.py strips_and_tips` finds where the pavement strips of every arm stop; `corners` joins neighbours in a curve (straight on along the side where no
+  street leaves), `noses` gives medians a round head, `crossings` is the paved inside that `geo/ground.py road_wear` paints as asphalt. The kerb face reads the
+  texture half a metre to 1.4 m out, so a dark gutter runs along it.
+- `geo/props.py clear_cars` removes surveyed cars that stand in a lane of `geo/traffic.py`, across a street or inside another car; `tree_cells` leaves out trees in
+  the middle of a junction.
+- `geo/tower_tops.py` reads the highest lasting surface of 14 towers from the raw laser points into `data/lidar/tower_tops.json`; the evaluation compares the built towers with it.
+- `lv_dye` (web/facade.glsl, mirrored in blender/facade_nodes.py and eval/facade_ref.py) colours the goods in lit shop windows; colours in `data/facade.json goods_colors`.
+- `web/zones.js lv_vault`: glass beside the covered street mirrors the canopy's bands, found by following the ray to the vault.
+- Loop 50: `geo/roads.py lane_paint` keeps lane marks `clear_m` away from crosswalks; `geo/ground.py clear_lamps` moves lamps from the inside of a junction to the
+  pavement; the bloom threshold in `web/main.js` uses the brightest channel minus the threshold, like Blender's glare (`blender/bloom.py`).
+- `scripts/bundle.sh <folder>` packs the finished page and the source into two zip files.
+
 ## Phones (loop 37)
 
 A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4.4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.
@@ -127,16 +141,9 @@ the viewer's shaders and compares them with the numpy references the Blender nod
 
 ## Layout
 
-| dir | contents |
-|---|---|
-| `data/` | aoi, landmarks, splines, lighting, cameras, facade JSON; cached `osm/`, `dem/` inputs |
-| `geo/` | `build_tiles.py`, `project.py`, `export.py` (GLB writer), `dem_fetch.py` (USGS 3DEP cache), `aoi_grid.py` (hero/context tile grid), `terrain.py` (DEM patches, bilinear, crack-free; far `ring` tile from the 30 m ring DEM on a 500 m grid, holed under finer tiles with a zipper seam; DEM summits (block maxima, prominence > 150 m) pull their nearest grid node onto the peak so Mount Charleston keeps its height), `landmarks.py` (profiled landmark massing); roads/buildings/... arrive in P1 |
-| `ref/` | research brief (`brief.md`), OSM fetch instructions (`osm_fetch.md`) |
-| `blender/` | `preview.py`, `assemble.py`, `facade_nodes.py`, `rig_day.py`, `rig_night.py`, `sun.py` (sun convention, bpy-free), `haze.py` (distance haze = three.js FogExp2 math on Camera Data View Z Depth, mixed onto every material; below-horizon world = haze colour); panos/cinematic in P6 |
-| `colab/` | `render_l4.ipynb` (skeleton; finished in P6) |
-| `web/` | three.js viewer (import map pins three 0.187.0), `tod.js` (time-of-day blend + tour spline, pure), `stream.js` (tile streaming, pure), `facade.glsl`, `sky.js`, `props.js`, `config.json`, `tiles/` (build output). Controls: time-of-day slider (stops in data/lighting.json), Play tour (data/splines.json), camera buttons / keys 1–3, T toggles the tour, drag to orbit |
-| `eval/` | `run_eval.py`, `probe.js` (Playwright + SwiftShader), parity test |
-| `state/` | spec, STATE, loops.csv, PENALTIES, BLOCKERS, per-loop notes, previews |
+The folder table is in `README.md`. In short: `geo/` turns `data/` into tiles, `web/` and `blender/` draw the same tiles, `eval/` compares the two and tests both.
+Where a look is defined twice (facade, neon, LED, water, props, paint, haze, colour curve) there is one numpy reference in `eval/` or one shared table in `data/`,
+and a parity test. Blender and viewer read the same numbers from `data/*.json`; `geo/build_tiles.py` copies what the viewer needs into `web/tiles/`.
 
 ## Landmarks (geo/landmarks.py, data/landmarks.json)
 - `profile` rows `[h_m, radius_m, lobe, part]` are lathed; optional `segments` + `rotation_deg` give square sections
@@ -153,7 +160,7 @@ the viewer's shaders and compares them with the numpy references the Blender nod
   `data/hotspots.json`; `geo/build_tiles.py` writes `manifest.hotspots` (anchor above the measured top, fly-to view
   sized so the landmark fills `fill` of the frame, pano key).
 - Viewer: orange markers (projected each frame with `web/hotspots.js projectPoint`), a Places list, a card with
-  facts, Fly here and Panorama (enabled when `web/config.json panos[key]` names an equirect image; P6 renders them).
+  facts, Fly here and Panorama (enabled when `web/config.json panos[key]` names an equirect image; `blender/panos.py` renders them).
   Esc closes the card. While the tour plays the nearest marker within `tour.highlight_m` lights up.
   Hooks: `window.__hotspots.{ids, open, flyTo, showPano, close, screen}`.
 - `eval/hotspot_check.mjs` checks labels, anchors and that each fly-to view frames its landmark at 640x360.

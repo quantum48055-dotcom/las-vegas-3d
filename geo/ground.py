@@ -210,7 +210,23 @@ def cell_lamps(key):
     if surface_cell(i, j) is None:
         return []
     pts = streetlights(surface_window(i * CELL, j * CELL, CELL), load_json("data/ground.json"))
-    return [[round(x - PAD + i * CELL, 1), round(y - PAD + j * CELL, 1), 0 if k == "road" else 1, round(w, 3)] for x, y, k, w in pts if PAD <= x < PAD + CELL and PAD <= y < PAD + CELL]
+    pts = [[x - PAD + i * CELL, y - PAD + j * CELL, 0 if k == "road" else 1, round(w, 3)] for x, y, k, w in pts if PAD <= x < PAD + CELL and PAD <= y < PAD + CELL]
+    return [[round(float(x), 1), round(float(y), 1), k, w] for x, y, k, w in clear_lamps(pts)]
+
+
+def clear_lamps(pts):
+    """Lamps that would stand on the asphalt inside a junction move to the nearest pavement (loop 50)."""
+    from geo.pavement import inside_crossing, pavement_tree
+    if not pts:
+        return pts
+    tree, mid = pavement_tree()
+    p = np.array([q[:2] for q in pts])
+    far, k = tree.query(p)
+    for q, hit, d, n in zip(pts, inside_crossing(p), far, k):
+        if hit and d > 1.0:
+            q[3] = round(float(np.arctan2(*(np.array(q[:2]) - mid[n])[::-1])), 3)  # the arm still reaches over the road
+            q[:2] = mid[n]
+    return pts
 
 
 def glow_map(code, g, pts, step=2, res=1):

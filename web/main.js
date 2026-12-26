@@ -56,6 +56,9 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(window
 composer.setPixelRatio(renderer.getPixelRatio());
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0, 0.45, 0.9);
+// What is above the threshold in the brightest channel, as in Blender's glare: a red tail lamp and blue neon glow too, a lit window hardly (loop 50).
+bloomPass.materialHighPassFilter.fragmentShader = `uniform sampler2D tDiffuse; uniform float luminosityThreshold; varying vec2 vUv;
+void main() { vec4 c = texture2D(tDiffuse, vUv); float v = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c.rgb * max(v - luminosityThreshold, 0.0) / max(v, 1e-4), 1.0); }`;
 composer.addPass(bloomPass);
 // Grade (loop 21): saturation around luminance, contrast around 0.18, on scene-linear colour (blender/bloom.py add_grade).
 const gradePass = new ShaderPass({
@@ -339,7 +342,7 @@ function applyTime(t) {
   sun.intensity = L.intensity;
   lightDir.set(...L.dir);
   sun.position.copy(sun.target.position).addScaledVector(lightDir, (shadows && shadows.away) || 6000);
-  const drop = sun.intensity >= manifest.lighting.shadows.min_light && L.dir[1] > 0.15 ? -0.7 / L.dir[1] : 0;
+  const drop = sun.intensity >= manifest.lighting.shadows.min_light && L.dir[1] > 0.02 ? -Math.min(0.7 / L.dir[1], 1.4 / Math.max(Math.hypot(L.dir[0], L.dir[2]), 1e-3)) : 0;  // never further than the shade still touches the car (loop 50)
   propUniforms.uSunDrop.value.set(L.dir[0] * drop, L.dir[2] * drop);
   applySky(p, L);
   environment.dirty = true;
