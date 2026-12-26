@@ -1,0 +1,61 @@
+{
+ "_note": "Independent look at the tower heights (loop 48, one-off, functions only): the highest laser returns over each published tower, straight from",
+ "towers": {
+  "aria": {
+   "published_m": 183.0,
+   "laser_top_m": 181.6
+  },
+  "bellagio": {
+   "published_m": 155.0,
+   "laser_top_m": 149.0
+  },
+  "circa": {
+   "published_m": 146.0,
+   "laser_top_m": 135.9
+  },
+  "cosmopolitan": {
+   "published_m": 184.0,
+   "laser_top_m": 184.4
+  },
+  "encore": {
+   "published_m": 192.0,
+   "laser_top_m": 200.2
+  },
+  "fontainebleau": {
+   "published_m": 224.0,
+   "laser_top_m": 231.4
+  },
+  "mandalay_bay": {
+   "published_m": 146.0,
+   "laser_top_m": 146.3
+  },
+  "new_york_new_york": {
+   "published_m": 161.0,
+   "laser_top_m": 156.1
+  },
+  "palazzo": {
+   "published_m": 196.0,
+   "laser_top_m": 196.3
+  },
+  "resorts_world": {
+   "published_m": 205.0,
+   "laser_top_m": 204.4
+  },
+  "trump_tower": {
+   "published_m": 190.0,
+   "laser_top_m": 191.7
+  },
+  "vdara": {
+   "published_m": 174.0,
+   "laser_top_m": 179.5
+  },
+  "waldorf_astoria": {
+   "published_m": 171.0,
+   "laser_top_m": 169.0
+  },
+  "wynn": {
+   "published_m": 187.0,
+   "laser_top_m": 186.9
+  }
+ }
+}

@@ -21,8 +21,51 @@ from geo.terrain import mesh_y
 
 @lru_cache(maxsize=1)
 def tree_cells():
+    """The lidar's trees without those in the middle of a street junction, where the road map and the survey disagree (loop 49)."""
+    from geo.pavement import crossings, strips_and_tips
     p = os.path.join(ROOT, "data", "lidar", "trees.json.gz")
-    return json.load(gzip.open(p, "rt"))["cells"] if os.path.exists(p) else {}
+    if not os.path.exists(p):
+        return {}
+    cells = {q: np.asarray(v, float).reshape(-1, 4) for q, v in json.load(gzip.open(p, "rt"))["cells"].items()}
+    mid = shapely.union_all([shapely.make_valid(shapely.Polygon(h)) for h in crossings()]).difference(
+        shapely.union_all(shapely.buffer(shapely.points([t[1] for t in strips_and_tips()[1]]), 7.0)))
+    shapely.prepare(mid)
+    return {q: v[~shapely.contains_xy(mid, *(v[:, :2] / 10 + [int(c) * 500 for c in q.split("_")]).T)].tolist() for q, v in cells.items()}
+
+
+@lru_cache(maxsize=1)
+def car_cells():
+    p = os.path.join(ROOT, "data", "lidar", "cars.json.gz")
+    return clear_cars(json.load(gzip.open(p, "rt"))["cells"]) if os.path.exists(p) else {}
+
+
+def clear_cars(cells):
+    """The lidar's cars without those a moving car would drive through, those that stand across a street and those inside another one (loop 49)."""
+    from scipy.spatial import cKDTree
+
+    from geo.roads import normals, resample, road_lines
+    from geo.traffic import lanes
+    a = {q: np.asarray(v, float).reshape(-1, 3) for q, v in cells.items()}
+    own = np.concatenate([np.full(len(v), k) for k, v in enumerate(a.values())])
+    p = np.concatenate([v[:, :2] / 10 + [int(c) * 500 for c in q.split("_")] for q, v in a.items()])
+    yaw = np.radians(np.concatenate([v[:, 2] for v in a.values()]))
+    keep = cKDTree(np.concatenate([np.concatenate([q[:-1] + (q[1:] - q[:-1]) * f for f in (0, 0.25, 0.5, 0.75)]) for _, q in lanes()])).query(p)[0] > 2.0
+    r = [(k, w, resample(q, 4.0)) for k, w, q in road_lines() if k <= 2]
+    r = [v for v in r if v[2] is not None and len(v[2]) > 2]
+    d, k = cKDTree(np.concatenate([q for _, _, q in r])).query(p)
+    wide, main, nrm = (np.concatenate([f(v) for v in r])[k] for f in (lambda v: np.full(len(v[2]), v[1] / 2), lambda v: np.full(len(v[2]), v[0] <= 1), lambda v: normals(v[2])))
+    keep &= (d > wide - 1.0) | (~main & (np.abs(np.cos(yaw) * nrm[:, 0] + np.sin(yaw) * nrm[:, 1]) < 0.5))  # no parking on the Strip, along the kerb elsewhere
+    pairs = cKDTree(p).query_pairs(4.9, output_type="ndarray")
+    d, hit, half = p[pairs[:, 1]] - p[pairs[:, 0]], np.ones(len(pairs), bool), (2.2, 0.9)
+    for s in (0, 1):  # separating axes of two rectangles
+        for turn in (0, math.pi / 2):
+            t = yaw[pairs[:, s]] + turn
+            reach = sum(np.abs(np.cos(t - yaw[pairs[:, k]])) * half[0] + np.abs(np.sin(t - yaw[pairs[:, k]])) * half[1] for k in (0, 1))
+            hit &= np.abs(d[:, 0] * np.cos(t) + d[:, 1] * np.sin(t)) < reach
+    for i, j in np.sort(pairs[hit], 1)[np.argsort(pairs[hit].min(1))]:
+        if keep[i] and keep[j]:
+            keep[j] = False
+    return {q: v[keep[own == k]].astype(int).ravel().tolist() for k, (q, v) in enumerate(a.items())}
 
 
 def hash01(e, n, salt):
@@ -53,12 +96,6 @@ def lamp_rows(lamps, cfg):
     road = a[:, 2] == 3
     h = np.where(road, cfg["lamp"]["road_h_m"], cfg["lamp"]["lot_h_m"])
     return [np.stack([a[:, 0], a[:, 1], mesh_y(a[:, 0], a[:, 1]) - 0.1, a[:, 2], a[:, 3], h, np.where(road, 2.6, 1.4)], 1)]
-
-
-@lru_cache(maxsize=1)
-def car_cells():
-    p = os.path.join(ROOT, "data", "lidar", "cars.json.gz")
-    return json.load(gzip.open(p, "rt"))["cells"] if os.path.exists(p) else {}
 
 
 def car_rows(cells, cfg):

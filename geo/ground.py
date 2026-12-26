@@ -108,6 +108,7 @@ def road_wear(lin, code, g, e0, n0, res):
     Footbridges the lidar saw above a road (roof cells) get it too; real roofs are drawn over it afterwards."""
     from PIL import Image, ImageDraw
 
+    from geo.pavement import crossings
     from geo.roads import road_lines
     n = lin.shape[0]
     im = Image.new("L", (n, n))
@@ -119,7 +120,14 @@ def road_wear(lin, code, g, e0, n0, res):
             continue
         if (q.max(0) > -60).all() and (q.min(0) < far).all():
             d.line([tuple(v) for v in q / res], fill=255, width=max(2, int(round((w - 1.0) / res))), joint="curve")
+    inner = Image.new("L", (n, n))
+    for h in crossings():
+        q = (h - (e0 - PAD, n0 - PAD)) / res
+        if (q.max(0) > 0).all() and (q.min(0) < n).all():
+            ImageDraw.Draw(inner).polygon([tuple(v) for v in q], fill=255)
     c = ground_classes(code, g)
+    m = ndi.gaussian_filter(np.asarray(inner, np.float32) / 255 * ~(c["roof"] | c["water"]), 0.9 / res)[..., None] * 0.85
+    lin = lin * (1 - m) + np.asarray(g["asphalt"], np.float32) * m
     m = ndi.gaussian_filter(np.asarray(im, np.float32) / 255 * (c["roof"] | ~(c["asphalt"] | c["water"])), 0.9 / res)[..., None] * g["road_wear"]
     return lin * (1 - m) + np.asarray(g["road_concrete"], np.float32) * (0.8 + 0.4 * np.clip(c["tone"] / 31, 0, 1))[..., None] * m
 

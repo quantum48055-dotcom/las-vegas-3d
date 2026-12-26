@@ -123,8 +123,29 @@ def prop_material():
     return m
 
 
+def paint_material(m):
+    """Lane paint (loop 49). At night the light on the road is baked into the ground as emission, which a thin sheet of paint would cover up: then
+    the sheet lets that light through and brightens it, as white paint reflects more of a lamp than asphalt does."""
+    p = m.copy()
+    p.name = "LV_paint"
+    nt = p.node_tree
+    at, b = (next(n for n in nt.nodes if n.type == t) for t in ("ATTRIBUTE", "BSDF_PRINCIPLED"))
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    scale, clear, add = nt.nodes.new("ShaderNodeVectorMath"), nt.nodes.new("ShaderNodeBsdfTransparent"), nt.nodes.new("ShaderNodeAddShader")
+    scale.operation, scale.label = "SCALE", "LV_paint_night"
+    scale.inputs["Scale"].default_value = 0.0
+    nt.links.new(at.outputs["Color"], scale.inputs[0])
+    nt.links.new(scale.outputs[0], clear.inputs["Color"])
+    nt.links.new(b.outputs[0], add.inputs[0])
+    nt.links.new(clear.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs[0], out.inputs["Surface"])
+    return p
+
+
 def set_lamp_emission(preset):
-    m = bpy.data.materials.get("LV_props")
+    m, p = bpy.data.materials.get("LV_props"), bpy.data.materials.get("LV_paint")
+    if p:
+        next(n for n in p.node_tree.nodes if n.label == "LV_paint_night").inputs["Scale"].default_value = 0.0 if preset.get("sun_strength", 0.0) > 0 else 2.4
     if m:
         next(n for n in m.node_tree.nodes if n.label == "LV_lamp_emission").inputs[1].default_value = float(preset.get("lamp_emission", 0.0))
 
@@ -139,12 +160,13 @@ def add_props(tiles, cam_pos):
     if not types or not rows:
         return []
     a, mat, out = np.concatenate(rows), prop_material(), []
+    paint = paint_material(mat)
     d = np.min([np.linalg.norm(a[:, :3] - p, axis=1) for p in np.atleast_2d(cam_pos)], axis=0)
     for k, t in enumerate(types):
         for key, sel in (("near", d < t["near_m"]), ("simple", (d >= t["near_m"]) & (d < t["max_m"]))):
             q = sel & (a[:, 3] == k)
             if q.any():
-                ob = bake(f"props_{t['name']}_{key}", t[key], a[q], mat, t["max_m"], d[q], t.get("tints"))
+                ob = bake(f"props_{t['name']}_{key}", t[key], a[q], paint if t["name"] in FLAT else mat, t["max_m"], d[q], t.get("tints"))
                 if t["name"] in FLAT:  # paint lies a few centimetres above the road mesh: it must not shade it
                     ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
                 out.append(ob.name)

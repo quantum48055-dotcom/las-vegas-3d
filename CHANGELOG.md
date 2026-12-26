@@ -44,3 +44,11 @@ One line per loop of the 50-loop run: what it brought and the score out of 100. 
 | 36 | 92 | kept | Look-ahead streaming, adaptive resolution, packed tiles |
 | 37 | 92 | kept | Phone tier under 600k triangles |
 | 38 | 92 | kept | Loading screen, links, keys, camera above ground |
+| 39 | 94 | kept | Five Cycles 360 degree panoramas in the viewer; red arterials at night |
+| 40 | 94 | kept | Sky openness map: streets between towers no longer lit like open desert in the viewer |
+| 41 | 94 | kept | Goods in lit shop windows; water-show jets that swing and open into plumes |
+| 42 | 95 | kept | Zebra crossings, true tower tops, worn road concrete; tests for the error screen, zoom keys and reduced motion |
+| 43 | 96 | kept | Street light on walls, shop shelves, soil or grass, laser detail on the ground, floors for two panoramas |
+| 44 | 95 | kept | Awnings on the shopfronts, lamp light on lane paint and cars, softer bloom, far car lights a pixel wide |
+| 45 | 96 | kept | Canopy and welcome sign panoramas on paving, daylight shop camera, light round corners, stronger ground detail |
+| 46 | 96 | kept | Night flyover and valley pull-back films, six stills, L4 notebook, sun shade that follows the camera, roof units on their roofs, Red Rock panorama |

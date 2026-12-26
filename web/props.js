@@ -66,7 +66,7 @@ export function propMaterial(maxM, leafy, body) {
     }
     if (body) {
       sh.vertexShader = 'uniform vec3 uRearPool; uniform vec3 uFrontPool; varying vec3 vPool;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvPool = (uRearPool * max(-normal.x, 0.0) + uFrontPool * max(normal.x, 0.0)) * (0.45 - 0.25 * position.y);');
+        '#include <begin_vertex>\nvPool = (uRearPool * max(-normal.x, 0.0) + uFrontPool * max(normal.x, 0.0)) * (0.55 - 0.3 * position.y);');
       sh.fragmentShader = 'varying vec3 vPool;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPool;');
     }
     sh.fragmentShader = 'varying vec4 vLeaf;\nvarying vec3 vGlow;\nuniform float uLampEmission;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',

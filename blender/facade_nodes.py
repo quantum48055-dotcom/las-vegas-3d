@@ -34,7 +34,7 @@ def build_facade_group(params=None):
     for name, typ in (("U", "NodeSocketFloat"), ("V", "NodeSocketFloat"), ("Seed", "NodeSocketFloat"),
                       ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat"), ("Mull", "NodeSocketFloat"), ("Shop", "NodeSocketFloat")):
         g.interface.new_socket(name, in_out="INPUT", socket_type=typ)
-    for name in ("Window", "Lit", "Cool", "Relief", "Awning", "Hue", "Stripe"):
+    for name in ("Window", "Lit", "Cool", "Relief", "Awning", "Hue", "Stripe", "Goods", "Dye"):
         g.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketFloat")
     nodes, links = g.nodes, g.links
     gi, go = nodes.new("NodeGroupInput"), nodes.new("NodeGroupOutput")
@@ -122,6 +122,10 @@ def build_facade_group(params=None):
     item = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY", wide, high, links=links), tone, links=links)
     shade = _math(nodes, "MAXIMUM", item, _math(nodes, "LESS_THAN", fy, links=links, val_b=thick), links=links)
     goods = _math(nodes, "MULTIPLY_ADD", _math(nodes, "MULTIPLY", shade, _math(nodes, "LESS_THAN", y, links=links, val_b=p["goods_top"]), links=links), links=links, val_b=-dark, val_c=1.0)
+    # their colour (loop 49), the mirror of lv_dye
+    stand = _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", fy, links=links, val_b=thick), _math(nodes, "MULTIPLY", _math(nodes, "LESS_THAN", y, links=links, val_b=p["goods_top"]), _math(nodes, "GREATER_THAN", y, links=links, val_b=0.0), links=links), links=links)
+    links.new(_math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY", wide, high, links=links), _math(nodes, "MULTIPLY", stand, shop, links=links), links=links), go.inputs["Goods"])
+    links.new(_math(nodes, "FRACT", _math(nodes, "MULTIPLY", r, links=links, val_b=11.3), links=links), go.inputs["Dye"])
     gain = _math(nodes, "MULTIPLY_ADD", goods, links=links, val_b=p["shop_level"], val_c=-1.0)
     level = _math(nodes, "MULTIPLY", level, _math(nodes, "MULTIPLY_ADD", shop, gain, links=links, val_c=1.0), links=links)
     lit = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY", win, level, links=links), _math(nodes, "LESS_THAN", h, O, links=links), links=links)
@@ -273,6 +277,13 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
         add.operation = "ADD"
         links.new(cols[0], add.inputs[0])
         links.new(cols[1], add.inputs[1])
+        if styled:  # coloured goods in the shop windows
+            white, dyed = nodes.new("ShaderNodeRGB"), nodes.new("ShaderNodeVectorMath")
+            white.outputs[0].default_value = (1.0, 1.0, 1.0, 1.0)
+            dyed.operation = "MULTIPLY"
+            links.new(add.outputs[0], dyed.inputs[0])
+            links.new(_mix(nt, grp.outputs["Goods"], white.outputs[0], _ramp(nt, grp.outputs["Dye"], fp["goods_colors"])), dyed.inputs[1])
+            add = dyed
         if extra is not None:
             both = nodes.new("ShaderNodeVectorMath")
             both.operation = "ADD"

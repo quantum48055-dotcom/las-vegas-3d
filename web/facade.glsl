@@ -77,6 +77,17 @@ float lv_goods(vec2 cell, float seed, vec2 p) {
   return mix(1.0, k, step(p.y, uGoods.x));
 }
 
+// Colour of the goods (loop 49): (goods 0 / 1, colour number 0..1), the same items as lv_goods.
+vec2 lv_dye(vec2 uvm, float seed, float share) {
+  vec2 cellSize = vec2(uBayW, uFloorH), cell = floor(uvm / cellSize), local = fract(uvm / cellSize) * cellSize;
+  vec3 w = lv_window(1.0);
+  vec2 p = vec2((local.x - (uBayW - w.x) * 0.5) / w.x, (local.y - w.z) / w.y);
+  vec2 q = fract((cell + seed * uHashSeed) * uHashKu), g = floor(p * uGoods.yz), f = fract(p * uGoods.yz);
+  float r = fract(fract(q.x * 6.17 + q.y * 4.43) + g.x * 0.618 + g.y * 0.377);
+  float item = step(abs(f.x - 0.5), uGoods2.y) * step(f.y, uGoods2.z + uGoods2.w * r) * step(uGoods2.x, f.y) * step(p.y, uGoods.x) * step(0.0, p.y);
+  return vec2(item * lv_shop(cell, seed, share), fract(r * 11.3));
+}
+
 // uvm: facade UV in shader metres (TEXCOORD_0); seed: byte / 255; st = (open, blank, mull, shop share). Returns (window, lit level, cool level).
 vec3 lv_facade(vec2 uvm, float seed, float occupancy, vec4 st) {
   vec2 cellSize = vec2(uBayW, uFloorH), cell = floor(uvm / cellSize);

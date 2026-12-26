@@ -6,9 +6,11 @@ const MAX = 6;
 export const zoneUniforms = {
   uZoneA: { value: Array.from({ length: MAX }, () => new THREE.Vector4(0, -1e6, 0, 1)) }, uZoneB: { value: Array.from({ length: MAX }, () => new THREE.Vector3(0, -1e6, 0)) },
   uZoneC: { value: Array.from({ length: MAX }, () => new THREE.Vector3()) },
+  uBandK: { value: new THREE.Vector4() }, uBandT: { value: new THREE.Vector4() }, uBandA: { value: new THREE.Vector3() }, uBandB: { value: new THREE.Vector3() },
 };
 
 const GLSL = `
+uniform vec4 uBandK; uniform vec4 uBandT; uniform vec3 uBandA; uniform vec3 uBandB;  // wave numbers; phases, base, scale; colours
 uniform vec4 uZoneA[${MAX}]; uniform vec3 uZoneB[${MAX}]; uniform vec3 uZoneC[${MAX}];
 vec3 lv_zones(vec3 p, vec3 n) {
   vec3 sum = vec3(0.0);
@@ -23,16 +25,29 @@ vec3 lv_zones(vec3 p, vec3 n) {
   }
   return sum;
 }
+// The light bands of data/led.json as led.glsl draws them, on the inside of the long vault that a mirrored ray meets from below (loop 49).
+vec3 lv_vault(vec4 za, vec3 zb, vec3 p, vec3 dir) {
+  float len = distance(za.xyz, zb), R = za.w - 0.6;
+  vec3 ax = (zb - za.xyz) / len, side = vec3(-ax.z, 0.0, ax.x), q = p - za.xyz;
+  vec2 o = vec2(dot(q, side), q.y + 7.9), e = vec2(dot(dir, side), dir.y);  // across, over the springing line (geo/build_tiles.py light_zones)
+  if (e.y < 0.01 || o.y > 0.0) return vec3(0.0);
+  float at = o.x - e.x * o.y / e.y, A = dot(e, e), B = dot(o, e), D = B * B - A * (dot(o, o) - R * R);
+  if (abs(at) > R || D < 0.0) return vec3(0.0);
+  float t = (sqrt(D) - B) / A, f = dot(q + dir * t, ax) / len, z = acos(clamp((o.x + e.x * t) / R, -1.0, 1.0)) / 3.14159265;
+  if (f < 0.0 || f > 1.0) return vec3(0.0);
+  float s1 = 0.5 + 0.5 * sin(6.2831853 * (uBandK.x * f + uBandK.y * z) + uBandT.x), s2 = 0.5 + 0.5 * sin(6.2831853 * (uBandK.z * f - uBandK.w * z) + uBandT.y);
+  return uBandT.w * mix(uBandA, uBandB, s1) * (uBandT.z + (1.0 - uBandT.z) * s2 * s2);
+}
 // The same zones seen in a mirror: a glowing disc of angular radius asin(r / d) around the direction to the zone.
 vec3 lv_zone_mirror(vec3 p, vec3 dir) {
   vec3 sum = vec3(0.0);
-  float up = smoothstep(0.1, 0.45, (vec4(dir, 0.0) * viewMatrix).y);  // the long source is a vault open below: a level ray meets the houses across, not its glow (loop 47)
   for (int i = 0; i < ${MAX}; i++) {
     vec3 a = (viewMatrix * vec4(uZoneA[i].xyz, 1.0)).xyz, ab = (viewMatrix * vec4(uZoneB[i], 1.0)).xyz - a, w = p - a;
     float b = dot(ab, dir), c = dot(ab, ab), den = max(c - b * b, 1e-3), s = clamp((dot(ab, w) - b * dot(dir, w)) / den, 0.0, 1.0);  // point of the segment nearest to the ray
     vec3 v = a + ab * (c > 1.0 ? s : 0.0) - p;
     float d = max(length(v), 1e-3), k = clamp(uZoneA[i].w / d, 0.0, 0.99);
-    sum += uZoneC[i] * (c > 16.0 * uZoneA[i].w * uZoneA[i].w ? up : 1.0) * smoothstep(sqrt(1.0 - k * k) - 0.12, sqrt(1.0 - k * k) + 0.05, dot(v, dir) / d);
+    if (c > 16.0 * uZoneA[i].w * uZoneA[i].w) sum += lv_vault(uZoneA[i], uZoneB[i], cameraPosition + p * mat3(viewMatrix), dir * mat3(viewMatrix));
+    else sum += uZoneC[i] * smoothstep(sqrt(1.0 - k * k) - 0.12, sqrt(1.0 - k * k) + 0.05, dot(v, dir) / d);
   }
   return sum;
 }
@@ -101,4 +116,12 @@ export function setZones(zones, led, glow) {
     zoneUniforms.uZoneB.value[i].set(...z.b);
     zoneUniforms.uZoneC.value[i].set(z.color[0] * k, z.color[1] * k, z.color[2] * k);
   });
+}
+
+// The bands in the canopy's vault as window panes mirror them: led = data/led.json, scale = the preset's led_emission, t in seconds.
+export function setBands(led, scale, t) {
+  zoneUniforms.uBandK.value.set(led.k1, led.q1, led.k2, led.q2);
+  zoneUniforms.uBandT.value.set(led.w1 * t, led.w2 * t + led.p2, led.base, scale);
+  zoneUniforms.uBandA.value.set(...led.color_a);
+  zoneUniforms.uBandB.value.set(...led.color_b);
 }

@@ -15,7 +15,7 @@ import { FACADE_UNIFORMS, LED_UNIFORMS, neonUniforms, roomUniforms } from './sha
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
 import { tonePass } from './tone.js';
 import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
-import { patchZones, setZones, loadOpenness, setStreetLight } from './zones.js';
+import { patchZones, setBands, setZones, loadOpenness, setStreetLight } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
 import { newLake, updateLake } from './lake.js';
@@ -76,6 +76,7 @@ composer.addPass(edges);
 function draw() {
   if (pano.id && pano.fade >= 1) { drawPano(pano, renderer, camera); return; }
   refreshEnvironment(environment, scene);
+  if (manifest) setBands(manifest.led, ledUniforms.uLedEmission.value, ledUniforms.uLedTime.value);
   if (shadows) updateShadows(shadows, renderer, sun, camera, lightDir, manifest.lighting.shadows);
   renderer.info.reset();
   bloomPass.enabled = bloomPass.strength > 0;
@@ -133,6 +134,7 @@ function applyFacade(o) {
     sh.uniforms.uGoods = { value: new THREE.Vector3(...roomUniforms(fp).uGoods) };
     sh.uniforms.uGoods2 = { value: new THREE.Vector4(...roomUniforms(fp).uGoods2) };
     sh.uniforms.uAwning = { value: new THREE.Vector4(...roomUniforms(fp).uAwning) };
+    sh.uniforms.uGoodsCol = { value: fp.goods_colors.map((c) => new THREE.Vector3(...c)) };
     sh.uniforms.uAwnCol = { value: fp.awning_colors.map((c) => new THREE.Vector3(...c)) };
     sh.uniforms.uRelief = { value: new THREE.Vector4(...roomUniforms(fp).uRelief) };
     sh.uniforms.uStShop = { value: fp.styles.map((s) => s.shop) };
@@ -144,19 +146,19 @@ function applyFacade(o) {
     sh.vertexShader = 'attribute vec2 lvFacadeUV;\nattribute vec4 lvFacadeCol;\nvarying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\n' +
       sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLvUV = lvFacadeUV * 0.1;\nvLvSeed = vec3(floor((1.055 * pow(lvFacadeCol.x, 1.0 / 2.4) - 0.055) * 255.0 + 0.5) / 255.0, lvFacadeCol.yz);\nvLvWash = lvFacadeCol.w;');
     sh.fragmentShader = `varying vec2 vLvUV;\nflat varying vec3 vLvSeed;\nflat varying float vLvWash;\nuniform vec3 uWashCol[${manifest.neon.washes.length}];\nuniform float uWash;\nuniform float uWashH;\nuniform float uWinOcc;\nuniform float uWinEmission;\n` +
-      `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec4 uStPar[${n}];\nuniform float uStShop[${n}];\nuniform vec3 uAwnCol[${fp.awning_colors.length}];\nuniform vec3 uGlass;\n` +
+      `uniform vec3 uWinWarm;\nuniform vec3 uWinCool;\nuniform vec3 uStWall[${n}];\nuniform vec3 uStGlass[${n}];\nuniform vec4 uStPar[${n}];\nuniform float uStShop[${n}];\nuniform vec3 uAwnCol[${fp.awning_colors.length}];\nuniform vec3 uGoodsCol[${fp.goods_colors.length}];\nuniform vec3 uGlass;\n` +
       facadeGLSL + '\n' + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (styled
           ? 'int lvS = int(vLvSeed.z * 255.0 + 0.5);\nvec4 lvP = uStPar[lvS];\nfloat lvWall = step(0.001, vLvSeed.y);\n' +
             'vec3 lvF = lvWall * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc * lvP.w, vec4(lvP.xyz, uStShop[lvS]));\ndiffuseColor.rgb = mix(uStWall[lvS], uStGlass[lvS], lvF.x) * mix(1.0, lv_relief(vLvUV, vLvSeed.x, vec4(lvP.xyz, uStShop[lvS])), lvWall * (1.0 - smoothstep(0.05, 0.25, max(fwidth(vLvUV.x), fwidth(vLvUV.y)))));\n' +
-            'vec3 lvAw = lvWall * lv_awning(vLvUV, vLvSeed.x, uStShop[lvS], max(fwidth(vLvUV.y), 1e-4));\ndiffuseColor.rgb = mix(diffuseColor.rgb, mix(uAwnCol[int(lvAw.y * ' + fp.awning_colors.length + '.0)], uAwnCol[0], lvAw.z), lvAw.x);'
-          : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec4(0.0));'))
+            'vec3 lvAw = lvWall * lv_awning(vLvUV, vLvSeed.x, uStShop[lvS], max(fwidth(vLvUV.y), 1e-4));\ndiffuseColor.rgb = mix(diffuseColor.rgb, mix(uAwnCol[int(lvAw.y * ' + fp.awning_colors.length + '.0)], uAwnCol[0], lvAw.z), lvAw.x);\nvec2 lvDy = lv_dye(vLvUV, vLvSeed.x, uStShop[lvS]);\nvec3 lvTint = mix(vec3(1.0), uGoodsCol[int(lvDy.y * ' + fp.goods_colors.length + '.0)], lvDy.x * (1.0 - smoothstep(0.08, 0.3, max(fwidth(vLvUV.x), fwidth(vLvUV.y)))));'
+          : 'vec3 lvF = step(0.001, vLvSeed.y) * lv_facade_aa(vLvUV, vLvSeed.x, uWinOcc, vec4(0.0));\nvec3 lvTint = vec3(1.0);'))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (styled ? '\nroughnessFactor = mix(uGlass.x, uGlass.y, lvF.x);' : ''))
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + (styled ? '\nmetalnessFactor = uGlass.z * lvF.x;' : ''))
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' +  // lower walls see less sky: the street and the blocks across hide it (loop 25; Cycles traces it)
           'float lvOpen = mix(1.0, mix(0.55, 1.0, smoothstep(0.0, 75.0, vLvUV.y)), step(0.001, vLvSeed.y));\nreflectedLight.indirectDiffuse *= lvOpen;\nreflectedLight.indirectSpecular *= lvOpen;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
-          'totalEmissiveRadiance += uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool);' + (styled ? '\ntotalEmissiveRadiance += uWash * uWashCol[int(vLvWash * 255.0 + 0.5)] * uStWall[lvS] * (lvWall - lvF.x) * exp(-max(vLvUV.y, 0.0) / uWashH);' : ''));
+          'totalEmissiveRadiance += uWinEmission * ((lvF.y - lvF.z) * uWinWarm + lvF.z * uWinCool) * lvTint;' + (styled ? '\ntotalEmissiveRadiance += uWash * uWashCol[int(vLvWash * 255.0 + 0.5)] * uStWall[lvS] * (lvWall - lvF.x) * exp(-max(vLvUV.y, 0.0) / uWashH);' : ''));
   });
   o.material = material;
 }

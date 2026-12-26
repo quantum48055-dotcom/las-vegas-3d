@@ -58,18 +58,18 @@
         0.56,
         0.26
       ],
-      "exposure": 0.35,
+      "exposure": 0.22,
       "haze": 0.3,
-      "haze_density": 4.5e-05,
+      "haze_density": 3.0e-05,
       "haze_color": [
         0.62,
         0.36,
         0.2
       ],
       "sky_zenith": [
-        0.1,
-        0.16,
-        0.33
+        0.105,
+        0.14,
+        0.25
       ],
       "window_occupancy": 0.15,
       "window_emission": 1.0,
@@ -91,7 +91,7 @@
         0.003
       ],
       "contrast": 1.15,
-      "saturation": 1.15,
+      "saturation": 1.2,
       "traffic_glow": 0.35,
       "env_gain": 1.0,
       "neon_glow": 1.4,

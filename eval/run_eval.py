@@ -401,8 +401,14 @@ def height_check():
     worst = max((abs(x["err_pct"]) for x in rows.values()), default=None)
     med = float(np.median([100 * abs(x["lidar_roof_m"] - x["published_m"]) / x["published_m"] for x in rows.values()])) if rows else None
     missing = sorted(set(pub) - set(rows))
-    return {"pass": bool(rows) and worst <= 3.0 and med <= 5.0 and not missing, "worst_built_err_pct": worst, "median_lidar_roof_below_top_pct": round(med, 2),
-            "missing": missing, "towers": rows}
+    laser = json.load(open(os.path.join(ROOT, "data", "lidar", "tower_tops.json")))["towers"]  # raw returns, before any building was made (loop 48)
+    for k in rows:
+        rows[k]["laser_top_m"] = laser[k]["laser_top_m"]
+        rows[k]["laser_vs_built_pct"] = round(100 * (rows[k]["laser_top_m"] / rows[k]["built_m"] - 1), 1)
+    off = sorted(abs(x["laser_vs_built_pct"]) for x in rows.values())
+    inside = sum(v <= 3.0 for v in off)
+    return {"pass": bool(rows) and worst <= 3.0 and med <= 5.0 and not missing and off[len(off) // 2] <= 3.0 and off[-1] <= 10.0, "worst_built_err_pct": worst, "median_lidar_roof_below_top_pct": round(med, 2),
+            "laser_median_off_pct": off[len(off) // 2], "laser_within_3pct": f"{inside} of {len(off)}", "missing": missing, "towers": rows}
 
 
 def road_check():
@@ -751,14 +757,18 @@ def match_check():
 
 def props_check(manifest, g2):
     """Loop 20: .props files against the lidar: counts equal the manifest, trees and lamps, cars and paint sit on the terrain mesh (<= 0.12 m), rooftop units
-    on a roof, no trunk inside a building; the browser drew instances (draw calls of the probe include them)."""
+    on a roof, no trunk inside a building, no parked car in a lane where traffic drives (loop 49); the browser drew instances (draw calls of the probe include them)."""
     import numpy as np
     import shapely
     sys.path.insert(0, ROOT)
     from geo.buildings import tile_buildings
     from geo.props import read_props, unit_outline
     from geo.terrain import mesh_y
-    n = off = inside = air = 0
+    from scipy.spatial import cKDTree
+    road = json.load(open(os.path.join(ROOT, "web", "tiles", "traffic.json")))["lanes"]
+    road = [np.cumsum(np.reshape(q[1:], (-1, 3)), 0)[:, [0, 2]] / [10, -10] for q in road]
+    lanes = cKDTree(np.concatenate([np.concatenate([q[:-1] + (q[1:] - q[:-1]) * f for f in (0, 0.25, 0.5, 0.75)]) for q in road]))
+    n = off = inside = air = lane = 0
     tiles = [t for t in manifest["tiles"] if t.get("props") is not None]
     for t in tiles[::12]:
         a = read_props(os.path.join(ROOT, "web", t["url"][:-6] + ".props.z"), t)
@@ -766,6 +776,7 @@ def props_check(manifest, g2):
         if len(a) != t["props"] or not len(a) or not blds:
             air += len(a) != t["props"]
             continue
+        lane += int((lanes.query(a[a[:, 3] == 6][:, [0, 2]])[0] < 1.8).sum())
         g, tree = a[:, 3] != 5, shapely.STRtree([b["poly"] for b in blds])
         n += len(a)
         gap = a[g, 1] + 0.1 * (a[g, 3] < 5) - mesh_y(a[g, 0], a[g, 2])
@@ -778,7 +789,7 @@ def props_check(manifest, g2):
         roofs = shapely.union_all([b["poly"].buffer(0.1) for b in blds])
         shapely.prepare(roofs)
         air += sum(not roofs.covers(unit_outline(u)) for u in a[~g][::5][:, [0, 2, 1, 3, 4, 5, 6]])  # all four corners, not the middle alone (loop 46)
-    return {"pass": n > 0 and off == 0 and inside <= 0.002 * n and air == 0, "checked": n, "off_ground": off, "inside_building": inside, "roof_units_off_roof": air,
+    return {"pass": n > 0 and off == 0 and inside <= 0.002 * n and air == 0 and lane == 0, "checked": n, "off_ground": off, "inside_building": inside, "roof_units_off_roof": air, "cars_in_traffic": lane,
             "total": sum(t["props"] for t in tiles)}
 
 

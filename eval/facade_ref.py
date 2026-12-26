@@ -60,6 +60,23 @@ def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0, 0.0)):
     return tuple(np.where(shop, s, w) for s, w in zip(front, base))
 
 
+def dye_ref(u, v, seed, p, share):
+    """Colour of the goods in the shop windows (loop 49): (goods 0 / 1, colour number)."""
+    f, cu, cv = np.float32, np.floor(u / p["bay_w_m"]), np.floor(v / p["floor_h_m"])
+    a = (cu.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    b = (cv.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    a, b, (w, hgt, sill) = a - np.floor(a), b - np.floor(b), window_rect(p, 1.0)
+    s = a * f(5.31) + b * f(8.77)
+    shop = (np.abs(cv) < 0.5) & (s - np.floor(s) + 1e-4 <= share)
+    x = (np.mod(u / p["bay_w_m"], 1.0) * p["bay_w_m"] - (p["bay_w_m"] - w) / 2) / w
+    y = (np.mod(v / p["floor_h_m"], 1.0) * p["floor_h_m"] - sill) / hgt
+    r = a * f(6.17) + b * f(4.43) + np.floor(x * p["goods_columns"]) * f(0.618) + np.floor(y * p["goods_rows"]) * f(0.377)
+    r, (thick, half, h0, span) = r - np.floor(r), p["goods_item"]
+    fx, fy = x * p["goods_columns"] % 1.0, y * p["goods_rows"] % 1.0
+    on = shop & (np.abs(fx - 0.5) <= half) & (fy <= h0 + span * r) & (fy >= thick) & (y <= p["goods_top"]) & (y >= 0)
+    return on.astype(f), np.mod(r * f(11.3), 1.0)
+
+
 def awning_ref(u, v, seed, p, share):
     """Awnings over shopfronts (loop 45): (cloth 0 / 1, colour number of the shop, light stripe 0 / 1)."""
     f, cu, cv = np.float32, np.floor(u / p["bay_w_m"]), np.floor(v / p["floor_h_m"])

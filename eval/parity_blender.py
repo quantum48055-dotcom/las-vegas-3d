@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 
 from common import load_json, reset_scene  # noqa: E402
 from facade_nodes import build_facade_group  # noqa: E402
-from facade_ref import facade_ref  # noqa: E402
+from facade_ref import dye_ref, facade_ref  # noqa: E402
 
 W_M, H_M, PX_PER_M = 30.0, 35.0, 4  # 120 x 140 px
 SEED = 0.37
@@ -52,6 +52,16 @@ def make_plane(scene, group):
     mesh.materials.append(mat)
 
 
+def picture(path):
+    """Render the scene and read it back (rows from the bottom)."""
+    bpy.ops.render.render(write_still=True)
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    bpy.data.images.remove(img)
+    return px
+
+
 def main():
     scene = reset_scene()
     p = load_json("data/facade.json")
@@ -76,16 +86,21 @@ def main():
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     r.image_settings.file_format = "OPEN_EXR"
     r.filepath = tmp
-    bpy.ops.render.render(write_still=True)
-    img = bpy.data.images.load(tmp)
-    w, h = img.size
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    px = picture(tmp)
+    nt = bpy.data.materials["parity"].node_tree  # once more for the coloured goods (loop 49)
+    grp, comb = (next(n for n in nt.nodes if n.type == t) for t in ("GROUP", "COMBXYZ"))
+    for k, name in enumerate(("Goods", "Dye")):
+        nt.links.new(grp.outputs[name], comb.inputs[k])
+    dye = picture(tmp)
+    h, w = px.shape[:2]
     # pixel centres in metres (ortho_scale spans the larger dimension = H_M)
     xs = (np.arange(w) + 0.5) / PX_PER_M + (W_M - w / PX_PER_M) / 2
     ys = (np.arange(h) + 0.5) / PX_PER_M
     U, V = np.meshgrid(xs, ys)
     win, lit, cool = facade_ref(U, V, SEED, OCC, p, ST)
     mism_w, mism_l, mism_c = (float(np.mean(np.abs(px[..., k] - r) > 0.02)) for k, r in enumerate((win, lit, cool)))  # brightness too (loop 27)
+    on, number = dye_ref(U, V, SEED, p, ST[3])
+    mism_d = float(np.mean((np.abs(dye[..., 0] - on) > 0.02) | (on * np.abs(dye[..., 1] - number) > 0.02)))
     # Occupancy statistic on a large reference grid (400 x 400 cells, one sample per window centre, 8 seeds):
     # share of windows lit must track the preset occupancy, cool share must track occupancy * cool_share.
     cu, cv = np.meshgrid(np.arange(400), np.arange(400))
@@ -100,10 +115,10 @@ def main():
                for dx, dy in ((1, 0), (0, 1), (1, 1), (1, -1), (2, 1), (1, 2), (3, 1), (1, 3)))
     occ_ok = corr <= 0.05 and abs(lit_share - OCC) <= 0.05 and abs(cool_share - OCC * p["cool_share"]) <= 0.05
     res = {"pixels": int(w * h), "window_mismatch": round(mism_w, 4), "lit_mismatch": round(mism_l, 4),
-           "cool_mismatch": round(mism_c, 4), "occupancy": OCC, "lit_share_ref": round(lit_share, 4),
+           "cool_mismatch": round(mism_c, 4), "dye_mismatch": round(mism_d, 4), "occupancy": OCC, "lit_share_ref": round(lit_share, 4),
            "cool_share_ref": round(cool_share, 4), "occupancy_ok": occ_ok, "neighbour_corr_max": round(corr, 4),
            "window_frac": round(float((win > 0).mean()), 3), "lit_frac": round(float((lit > 0).mean()), 3),
-           "pass": mism_w <= 0.02 and mism_l <= 0.02 and mism_c <= 0.01 and occ_ok}
+           "pass": mism_w <= 0.02 and mism_l <= 0.02 and mism_c <= 0.01 and mism_d <= 0.02 and occ_ok}
     print("PARITY_JSON " + json.dumps(res))
 
 
