@@ -55,8 +55,22 @@ def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0, 0.0)):
     fx, fy, tone = x * p["goods_columns"] % 1.0, y * p["goods_rows"] % 1.0, r * f(7.31)
     item = np.where((np.abs(fx - 0.5) <= half) & (fy <= h0 + span * r), low + (1 - low) * (tone - np.floor(tone)), 1.0)
     goods = np.where(y <= p["goods_top"], np.where(fy <= thick, low, item), 1.0)  # shelves with goods (loops 41, 43)
-    front = (front[0], front[1] * p["shop_level"] * goods, front[2] * p["shop_level"] * goods)
+    clear = 1 - awning_ref(u, v, seed, p, st[3])[0]
+    front = (front[0] * clear, front[1] * p["shop_level"] * goods * clear, front[2] * p["shop_level"] * goods * clear)
     return tuple(np.where(shop, s, w) for s, w in zip(front, base))
+
+
+def awning_ref(u, v, seed, p, share):
+    """Awnings over shopfronts (loop 45): (cloth 0 / 1, colour number of the shop, light stripe 0 / 1)."""
+    f, cu, cv = np.float32, np.floor(u / p["bay_w_m"]), np.floor(v / p["floor_h_m"])
+    part, low, high, stripe = p["awning"]
+    a = (cu.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    b = (cv.astype(f) + f(seed) * f(p["hash_seed"])) * f(p["hash_ku"])
+    a, b, y = a - np.floor(a), b - np.floor(b), np.mod(v / p["floor_h_m"], 1.0) * p["floor_h_m"]
+    r, s = a * f(5.31) + b * f(8.77), a * f(2.71) + b * f(7.97)
+    on = (np.abs(cv) < 0.5) & (r - np.floor(r) + 1e-4 <= share) & (s - np.floor(s) <= part) & (y >= low) & (y <= high)
+    hue = np.mod(np.floor(cu / 4) * 0.382 + seed * 37.13, 1.0)
+    return on.astype(f), hue, ((np.mod(hue * 5.3, 1.0) <= 0.5) & (np.mod(u / (2 * stripe), 1.0) <= 0.5)).astype(f)
 
 
 def relief_ref(u, v, seed, p, st):
@@ -71,8 +85,9 @@ def relief_ref(u, v, seed, p, st):
     for sel, o in ((~shop, st[0]), (shop, 1.0)):
         w, hgt, sill = window_rect(p, o)
         rev = (np.abs(lu - p["bay_w_m"] / 2) <= w / 2) & (lv >= sill + hgt - p["reveal_m"]) & (lv <= sill + hgt)
+        rev = rev | (sel & (awning_ref(u, v + (p["awning"][2] - p["awning"][1]) / 2, seed, p, st[3])[0] > 0.5))
         out = np.where(sel & rev, p["reveal_shade"], np.where(sel & (lv <= p["ledge_m"]), p["ledge_shade"], out))
-    return out
+    return np.where(awning_ref(u, v, seed, p, st[3])[0] > 0.5, 1.0, out)
 
 
 def facade_cells(u, v, seed, occupancy, p, st):

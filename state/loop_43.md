@@ -1,7 +1,7 @@
 # Loop 43 (P4 / P6: street light, shelves, ground truth, panoramas with a floor)
 
 Teacher objective: open deductions by weight: bare sand and pale roofs (1), empty near fields of the panoramas (0.5 + 0.25), coarse shop goods, dark walls at night, jagged small lights.
-Acceptance: zero facade mismatches with the new shelves; night_street walls nearer to Cycles; lots show the ground the lidar measured; two panoramas (tower deck, Sphere plaza) rendered again with deck and paving, the other three follow in loop 44 (each takes up to half an hour).
+Acceptance: zero facade mismatches with the new shelves; night_street walls nearer to Cycles; lots show the ground the lidar measured; two panoramas (tower deck, Sphere plaza) rendered again with deck and paving, the other three follow later (each takes up to half an hour).
 
 Student:
 - `lv_goods`: shelves with items of their own height (GLSL, Cycles nodes, numpy).

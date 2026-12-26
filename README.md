@@ -71,6 +71,10 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 `geo/openness.py` also writes the light lying on the streets, and `web/zones.js lv_street` lets walls, trees and cars above it catch it. `python3 -m geo.lawns` (one-off) tells grass from pale soil by the trees around it; `geo/ground.py` keeps tyre tracks and bay lines from the laser. `blender/footing.py` paves the ground and rails the tower deck in the panoramas.
 
+## Awnings and lamp light (loop 44)
+
+`lv_awning` (`web/facade.glsl`, `blender/facade_nodes.py`, `eval/facade_ref.py`; `data/facade.json awning`) hangs coloured cloth over most shopfronts. Props marked `LV_LIT` in `web/zones.js` catch the streetlights from above.
+
 ## Phones (loop 37)
 
 A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4.4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.

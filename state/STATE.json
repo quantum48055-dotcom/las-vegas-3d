@@ -1,8 +1,8 @@
 {
-  "loop": 44,
-  "lock": "2026-12-26T05:23Z loop-44",
-  "last_kept": 96,
-  "best": 96,
+  "loop": 43,
+  "lock": "2026-12-26T04:51Z loop-43",
+  "last_kept": 95,
+  "best": 95,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -43,10 +43,9 @@
     "loop-39": "740f86d",
     "loop-40": "f23c0a9",
     "loop-41": "b9f6f0a",
-    "loop-42": "0c54617",
-    "loop-43": "8dd1070"
+    "loop-42": "0c54617"
   },
-  "next_hint": "Loop 44: awnings, lit lane paint, softer bloom, far car lights, three more panoramas",
-  "best_loop": 43,
+  "next_hint": "Loop 43: street light on walls, shop shelves, grass or soil, panoramas with a floor",
+  "best_loop": 42,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

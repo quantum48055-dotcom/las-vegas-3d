@@ -52,13 +52,14 @@ float lv_open(vec3 vp, float weight) {
   return mix(1.0, mix(uOpenBounce, 1.0, texture2D(uOpenMap, q).r), weight);
 }
 // The lit street seen from a wall, a tree or a car above it (loop 43): what faces the ground gets half of the ground's light, fading with height.
+// Props that lie or stand under the lamps (LV_LIT: lane paint, car roofs, heads) also catch the lamps' own light from above (loop 47).
 vec3 lv_street(vec3 vp, float up) {
   vec3 w = cameraPosition + vp * mat3(viewMatrix);
   vec2 q = vec2(w.x - uOpenRect.x, uOpenRect.y + w.z) / uOpenRect.zw;
   if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998) return vec3(0.0);
   q = vec2(mix(uStreetMap.x, 1.0, q.x), q.y * 0.5);
   float g = texture2D(uOpenMap, q).r, h = w.y - (uStreetMap.z + uStreetMap.w * texture2D(uOpenMap, q + vec2(0.0, 0.5)).r);
-  return uStreetLight.rgb * (g * g * uStreetMap.y * (0.5 - 0.5 * up) / (1.0 + pow(max(h, 0.0) / uStreetLight.w, 2.0)));
+  return uStreetLight.rgb * (g * g * uStreetMap.y * ((0.5 - 0.5 * up) / (1.0 + pow(max(h, 0.0) / uStreetLight.w, 2.0)) + LV_LIT * max(up, 0.0) * exp(-max(h, 0.0) * 0.4)));
 }
 `;
 export async function loadOpenness(info, bounce) {
@@ -77,9 +78,9 @@ export function setStreetLight(cfg, glow) {
   openUniforms.uStreetLight.value.set(cfg.color[0] * glow, cfg.color[1] * glow, cfg.color[2] * glow, cfg.fade_m);
 }
 
-export function patchZones(sh) {
+export function patchZones(sh, lit = 0) {
   Object.assign(sh.uniforms, zoneUniforms, openUniforms);
-  sh.fragmentShader = OPEN + sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  sh.fragmentShader = `const float LV_LIT = ${lit.toFixed(2)};` + OPEN + sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
   { float lvUp = (vec4(normal, 0.0) * viewMatrix).y, lvSky = lv_open(-vViewPosition, smoothstep(0.35, 0.8, abs(lvUp)));
     reflectedLight.indirectDiffuse *= lvSky; reflectedLight.indirectSpecular *= lvSky;
     if (uStreetLight.r > 0.0) reflectedLight.indirectDiffuse += material.diffuseColor * lv_street(-vViewPosition, lvUp); }`);

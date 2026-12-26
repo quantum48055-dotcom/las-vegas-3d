@@ -49,7 +49,7 @@ export function propMaterial(maxM, leafy) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: leafy ? THREE.DoubleSide : THREE.FrontSide });
   m.name = 'props';
   m.onBeforeCompile = (sh) => {
-    patchZones(sh);
+    patchZones(sh, 2.2);
     sh.uniforms.uLampEmission = propUniforms.uLampEmission;
     sh.uniforms.uPropMax = { value: maxM };
     sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nvarying vec4 vLeaf;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (aGlow > 0.0) vColor.rgb = color;  // lamps keep their colour whatever the paint (loop 42), as in blender/props.py\nif (aGlow < -0.1 && aGlow > -0.5) vColor.rgb *= 0.5;  // fronds shade each other: fitted to the Cycles frames (loop 43)').replace('#include <begin_vertex>',

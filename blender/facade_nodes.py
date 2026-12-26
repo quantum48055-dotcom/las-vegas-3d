@@ -34,7 +34,7 @@ def build_facade_group(params=None):
     for name, typ in (("U", "NodeSocketFloat"), ("V", "NodeSocketFloat"), ("Seed", "NodeSocketFloat"),
                       ("Occupancy", "NodeSocketFloat"), ("Open", "NodeSocketFloat"), ("Blank", "NodeSocketFloat"), ("Mull", "NodeSocketFloat"), ("Shop", "NodeSocketFloat")):
         g.interface.new_socket(name, in_out="INPUT", socket_type=typ)
-    for name in ("Window", "Lit", "Cool", "Relief"):
+    for name in ("Window", "Lit", "Cool", "Relief", "Awning", "Hue", "Stripe"):
         g.interface.new_socket(name, in_out="OUTPUT", socket_type="NodeSocketFloat")
     nodes, links = g.nodes, g.links
     gi, go = nodes.new("NodeGroupInput"), nodes.new("NodeGroupOutput")
@@ -93,6 +93,18 @@ def build_facade_group(params=None):
     dy = _math(nodes, "MULTIPLY", _math(nodes, "ABSOLUTE", _math(nodes, "SUBTRACT", y, links=links, val_b=p["transom"]), links=links), wh, links=links)
     bars_h = _math(nodes, "MAXIMUM", _math(nodes, "GREATER_THAN", dy, links=links, val_b=p["frame_m"]), _math(nodes, "LESS_THAN", M, links=links, val_b=1.5), links=links)
     win = _math(nodes, "MULTIPLY", win, _math(nodes, "MULTIPLY", bars_v, bars_h, links=links), links=links)
+    # Awnings over shopfronts (loop 45), the mirror of lv_awning
+    part, low, high, stripe = p["awning"]
+    has = _math(nodes, "MULTIPLY", shop, _math(nodes, "LESS_THAN", room(2.71, 7.97), links=links, val_b=part), links=links)
+    band = lambda y0, y1: _math(nodes, "MULTIPLY", has, _math(nodes, "MULTIPLY", _math(nodes, "GREATER_THAN", lv, links=links, val_b=y0), _math(nodes, "LESS_THAN", lv, links=links, val_b=y1), links=links), links=links)  # noqa: E731
+    cloth, under = band(low, high), band(low - (high - low) / 2, high - (high - low) / 2)
+    hue = _math(nodes, "FRACT", _math(nodes, "ADD", _math(nodes, "MULTIPLY", _math(nodes, "FLOOR", _math(nodes, "MULTIPLY", cu, links=links, val_b=0.25), links=links), links=links, val_b=0.382),
+                                      _math(nodes, "MULTIPLY", S, links=links, val_b=37.13), links=links), links=links)
+    light = _math(nodes, "MULTIPLY", _math(nodes, "LESS_THAN", _math(nodes, "FRACT", _math(nodes, "MULTIPLY", hue, links=links, val_b=5.3), links=links), links=links, val_b=0.5),
+                  _math(nodes, "LESS_THAN", _math(nodes, "FRACT", _math(nodes, "DIVIDE", U, links=links, val_b=2 * stripe), links=links), links=links, val_b=0.5), links=links)
+    for name, value in (("Awning", cloth), ("Hue", hue), ("Stripe", light)):
+        links.new(value, go.inputs[name])
+    win = _math(nodes, "MULTIPLY", win, _math(nodes, "MULTIPLY_ADD", cloth, links=links, val_b=-1.0, val_c=1.0), links=links)
     side = _math(nodes, "GREATER_THAN", _math(nodes, "ABSOLUTE", _math(nodes, "SUBTRACT", x, links=links, val_b=0.5), links=links), links=links, val_b=0.5 - p["curtain_part"])
     drawn = _math(nodes, "MULTIPLY", side, _math(nodes, "LESS_THAN", room(3.73, 9.13), links=links, val_b=p["curtain_share"]), links=links)
     level = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY_ADD", room(7.31, 5.17), links=links, val_b=p["level_span"], val_c=p["level_min"]),
@@ -116,6 +128,7 @@ def build_facade_group(params=None):
     # Painted relief (loop 34), the mirror of lv_relief: reveal shadow along the window tops, a joint at every floor
     top = _math(nodes, "ADD", sill, wh, links=links)
     reveal = _math(nodes, "MULTIPLY", rect, _math(nodes, "GREATER_THAN", lv, _math(nodes, "SUBTRACT", top, links=links, val_b=p["reveal_m"]), links=links), links=links)
+    reveal = _math(nodes, "MAXIMUM", reveal, under, links=links)
     joint = _math(nodes, "MULTIPLY", _math(nodes, "LESS_THAN", lv, links=links, val_b=p["ledge_m"]), _math(nodes, "MULTIPLY_ADD", reveal, links=links, val_b=-1.0, val_c=1.0), links=links)
     links.new(_math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY_ADD", reveal, links=links, val_b=p["reveal_shade"] - 1.0, val_c=1.0),
                     _math(nodes, "MULTIPLY_ADD", joint, links=links, val_b=p["ledge_shade"] - 1.0, val_c=1.0), links=links), go.inputs["Relief"])
@@ -219,8 +232,13 @@ def apply_facade_to_material(mat, uv_name, col_name, occupancy, emission, fp, st
         pane = _math(nodes, "MULTIPLY", grp.outputs["Window"], is_wall, links=links)
         relief = nodes.new("ShaderNodeVectorMath")
         relief.operation = "SCALE"
-        links.new(_mix(nt, pane, wall, glass), relief.inputs[0])
-        links.new(_math(nodes, "MULTIPLY_ADD", is_wall, _math(nodes, "SUBTRACT", grp.outputs["Relief"], links=links, val_b=1.0), links=links, val_c=1.0), relief.inputs["Scale"])
+        cloth = _math(nodes, "MULTIPLY", grp.outputs["Awning"], is_wall, links=links)
+        light = nodes.new("ShaderNodeRGB")
+        light.outputs[0].default_value = (*fp["awning_colors"][0], 1.0)
+        fabric = _mix(nt, grp.outputs["Stripe"], _ramp(nt, grp.outputs["Hue"], fp["awning_colors"]), light.outputs[0])
+        links.new(_mix(nt, cloth, _mix(nt, pane, wall, glass), fabric), relief.inputs[0])
+        plain = _math(nodes, "MULTIPLY", is_wall, _math(nodes, "MULTIPLY_ADD", cloth, links=links, val_b=-1.0, val_c=1.0), links=links)
+        links.new(_math(nodes, "MULTIPLY_ADD", plain, _math(nodes, "SUBTRACT", grp.outputs["Relief"], links=links, val_b=1.0), links=links, val_c=1.0), relief.inputs["Scale"])
         links.new(relief.outputs[0], bsdf.inputs["Base Color"])
         if wash > 0.0:  # coloured light on the walls, strongest at the base (loop 26)
             nc = load_json("data/neon.json")
