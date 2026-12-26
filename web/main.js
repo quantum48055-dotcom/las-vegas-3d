@@ -335,7 +335,9 @@ function applyTime(t) {
   sun.color = new THREE.Color(...L.color);
   sun.intensity = L.intensity;
   lightDir.set(...L.dir);
-  sun.position.copy(sun.target.position).addScaledVector(lightDir, 6000);
+  sun.position.copy(sun.target.position).addScaledVector(lightDir, (shadows && shadows.away) || 6000);
+  const drop = sun.intensity >= manifest.lighting.shadows.min_light && L.dir[1] > 0.15 ? -0.7 / L.dir[1] : 0;
+  propUniforms.uSunDrop.value.set(L.dir[0] * drop, L.dir[2] * drop);
   applySky(p, L);
   environment.dirty = true;
   scene.environmentIntensity = p.env_gain;
@@ -721,7 +723,7 @@ function frame() {
   neonShared.uNeonTime.value += dt;
   streamAcc += dt;
   updateFades(dt);
-  updateProps(props, camera.position, false);
+  if (updateProps(props, camera.position, false) && shadows) shadows.dirty = true;
   trafficT += dt;
   updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
   updateFountain(fountain, trafficT + 16, camera, landmarkGlow, sunShare);
@@ -866,7 +868,7 @@ async function settleTiles() {
     await streamUpdate();
     if (Object.keys(streamState.inflight).length === 0 && metrics.wantedMissing === 0) break;  // #44: by id, not count
   }
-  updateProps(props, camera.position, true);
+  if (updateProps(props, camera.position, true) && shadows) shadows.dirty = true;
   updateTraffic(traffic, trafficT, camera, trafficUniforms.uTrafficGlow.value);
   updateFountain(fountain, trafficT + 16, camera, landmarkGlow, sunShare);
   updateLake(lake, trafficT + 16, camera, 0.02 + 0.9 * sunShare);

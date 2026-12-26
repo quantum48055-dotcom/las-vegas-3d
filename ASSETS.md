@@ -19,3 +19,5 @@ Only CC0 assets (Poly Haven, ambientCG, Quaternius) are allowed; each is listed 
   domain), read from the USGS 3DEP point-cloud bucket on AWS Open Data. No imagery is involved.
 - Ground textures inside the tiles (`lidar_albedo_*`, `lidar_glow_*`): baked at build time by `geo/ground.py` from those surface codes, and for the far terrain by `geo/valley.py` from `valley.webp` and the DEM.
 - `web/panos/strat_deck.webp`, `sphere_plaza.webp`, `canopy.webp`, `welcome_sign.webp`, `red_rock.webp`: Cycles renders of this scene (`blender/panos.py`); `web/tiles/openness.webp`: computed from the lidar buildings (`geo/openness.py`).
+- `state/score_curve.png`: drawn by `scripts/score_curve.py` from `state/loops.csv`.
+- `state/films/`: `night_flyover.mp4`, `valley_pullback.mp4`, `01_strip_at_night.jpg`, `02_lake_show.jpg`, `03_tower_golden_hour.jpg`, `04_canopy.jpg`, `05_boulevard_by_day.jpg`, `06_valley_from_the_west.jpg`: Cycles renders of this scene (`blender/cinematic.py`).

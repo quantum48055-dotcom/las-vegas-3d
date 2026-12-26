@@ -28,6 +28,7 @@ def bake(name, shape, inst, mat, max_m, dist, tints=None):
     """One mesh holding every instance: positions, flat colours (r, g, b, glow)."""
     p, c = np.array(shape["p"]).reshape(-1, 3), np.array(shape["c"]).reshape(-1, 4)
     i, nv, k = np.array(shape["i"]).reshape(-1, 3), len(shape["p"]) // 3, len(inst)
+    i = i[np.abs(c[i[:, 0], 3] + 0.365) > 0.03]  # the painted shade under cars is for the viewer only (geo/prop_shapes.py)
     t = np.clip((dist / max_m - 0.8) / 0.2, 0, 1)
     fade = (1 - t * t * (3 - 2 * t))[:, None]
     co, si = np.cos(inst[:, 4:5]), np.sin(inst[:, 4:5])

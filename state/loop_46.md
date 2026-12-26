@@ -6,5 +6,5 @@ Acceptance: `eval/film_check.py` passes: a 10 s night flyover along the viewer's
 Student:
 - `data/cinematic.json`, `blender/cinematic.py` (clips, stills; resumable by frame), `eval/film_check.py`; `set_led_time`, `set_neon_time`. CPU previews in `state/films/`.
 - `scripts/finals.sh`, `colab/render_l4.ipynb`; short README, `CHANGELOG.md`, `ref/notes.md`.
-- `web/sky.js`: shadow bias in metres, so cars, people and eaves throw their shade; Red Rock panorama with rock to stand on.
+- `web/sky.js`, `web/props.js`: shadow bias in metres, shadow map redrawn when props change; `geo/props.py seat_unit`: roof units no longer hang over the street (half did; `props_check` looks at all four corners now); Red Rock panorama with rock to stand on.
 NEEDS-YOU: run the notebook on an L4 (nobody else can start it).

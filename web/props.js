@@ -6,7 +6,7 @@ import { patchZones } from './zones.js';
 
 const STRIDE = 8;  // floats kept per instance: x, y, z, type, yaw, height, radius, shade
 const REFILL_M = 45;
-export const propUniforms = { uLampEmission: { value: 0 } };
+export const propUniforms = { uLampEmission: { value: 0 }, uSunDrop: { value: new THREE.Vector2() } };
 
 // Inflated .props.z (geo/pack.py: byte planes per column, x as differences) -> Float32Array of world-space instances.
 export function parseProps(buf, tile) {
@@ -51,9 +51,10 @@ export function propMaterial(maxM, leafy) {
   m.onBeforeCompile = (sh) => {
     patchZones(sh, 2.2);
     sh.uniforms.uLampEmission = propUniforms.uLampEmission;
+    sh.uniforms.uSunDrop = propUniforms.uSunDrop;
     sh.uniforms.uPropMax = { value: maxM };
-    sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nvarying vec4 vLeaf;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (aGlow > 0.0) vColor.rgb = color;  // lamps keep their colour whatever the paint (loop 42), as in blender/props.py\nif (aGlow < -0.1 && aGlow > -0.5) vColor.rgb *= 0.5;  // fronds shade each other: fitted to the Cycles frames (loop 43)').replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvGlow = max(aGlow, 0.0) * color;\nvLeaf = vec4((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz, step(aGlow, -0.5));\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
+    sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nvarying vec4 vLeaf;\nuniform float uPropMax;\nuniform vec2 uSunDrop;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (aGlow > 0.0) vColor.rgb = color;  // lamps keep their colour whatever the paint (loop 42), as in blender/props.py\nif (aGlow < -0.1 && aGlow > -0.5) vColor.rgb *= 0.5;  // fronds shade each other: fitted to the Cycles frames (loop 43)').replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvGlow = max(aGlow, 0.0) * color;\nvLeaf = vec4((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz, step(aGlow, -0.5));\nif (abs(aGlow + 0.38) < 0.01) { vec3 ax = instanceMatrix[0].xyz, az = instanceMatrix[2].xyz, w = vec3(uSunDrop.x, 0.0, uSunDrop.y) * length(instanceMatrix[1].xyz); transformed += vec3(dot(ax, w) / dot(ax, ax), 0.0, dot(az, w) / dot(az, az)); }  // the shade beside a car (loop 46)\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
     if (leafy) {  // crowns are clumps of leaves with gaps, not solid lumps (loop 34); far away the mean colour stays
       sh.fragmentShader = LEAF + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   if (vLeaf.w > 0.5) { float d = distance(vLeaf.xyz, cameraPosition), k = 1.0 - smoothstep(60.0, 220.0, d), a = lf_noise(vLeaf.xyz * 2.6), b = lf_noise(vLeaf.xyz * 8.0);
@@ -111,7 +112,7 @@ function meshFor(p, k, l, need) {
 }
 
 export function updateProps(p, pos, force) {
-  if (!p || !(force || p.dirty || p.at.distanceToSquared(pos) > REFILL_M * REFILL_M)) return;
+  if (!p || !(force || p.dirty || p.at.distanceToSquared(pos) > REFILL_M * REFILL_M)) return false;
   p.dirty = false;
   p.at.copy(pos);
   p.count = 0;
@@ -131,4 +132,5 @@ export function updateProps(p, pos, force) {
     m.instanceMatrix.needsUpdate = true;
     m.instanceColor.needsUpdate = true;
   }));
+  return true;  // the shadow map has to follow: before loop 46 trees, cars and people near a new camera threw no shade
 }

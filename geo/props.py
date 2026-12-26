@@ -11,6 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 import shapely
+import shapely.ops
 
 from geo.buildings import landmark_zones
 from geo.pack import REC, shade, unpack_props
@@ -132,6 +133,30 @@ def lane_rows(tile):
     return [np.stack([a[:, 0], a[:, 1], mesh_y(a[:, 0], a[:, 1]), a[:, 2], a[:, 3], np.full(len(a), 0.2), a[:, 4]], 1)] if len(a) else []
 
 
+def unit_outline(u):
+    """Footprint of a rooftop unit row: the box of geo/prop_shapes.py, 2 by 1.4 half lengths, turned."""
+    c, s = math.cos(u[4]) * u[6], math.sin(u[4]) * u[6]
+    return shapely.Polygon([(u[0] + a * c - b * 0.7 * s, u[1] + a * s + b * 0.7 * c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+
+
+def seat_unit(u, polys):
+    """A unit stands on its roof with all four corners: moved inwards, then made smaller, else dropped (loop 46; some hung over the street)."""
+    roof = shapely.union_all(polys)
+    for k in (1.0, 0.8, 0.6, 0.4):
+        v = np.array(u)
+        v[6] = max(u[6] * k, 0.9)
+        for inset in (None, 0.75, 1.0, 1.25):
+            if inset is not None:
+                inner = roof.buffer(-inset * v[6])
+                if inner.is_empty:
+                    break
+                p = shapely.ops.nearest_points(inner, shapely.Point(u[0], u[1]))[0]
+                v[0], v[1] = p.x, p.y
+            if roof.covers(unit_outline(v)):
+                return v
+    return None
+
+
 def roof_rows(cells, blds, cfg):
     """Rooftop plant where the lidar saw it (loop 32): raised blobs of the roof relief in the surface codes, the largest per cell."""
     from scipy import ndimage as ndi
@@ -166,7 +191,8 @@ def roof_rows(cells, blds, cfg):
             top[r] = max(top.get(r, -1e9), keep[b]["z0"] + keep[b]["h"])
         if top:
             r = np.array(sorted(top))
-            out.append(np.stack([rows[r, 0], rows[r, 1], [top[k] for k in r], np.full(len(r), 5), rows[r, 3], np.clip(rows[r, 2] * 1.15, 1.0, 3.6), np.clip(rows[r, 4], 0.9, 8)], 1))
+            a = np.stack([rows[r, 0], rows[r, 1], [top[k] for k in r], np.full(len(r), 5), rows[r, 3], np.clip(rows[r, 2] * 1.15, 1.0, 3.6), np.clip(rows[r, 4], 0.9, 8)], 1)
+            out.append(np.array([v for v in (seat_unit(u, [keep[b]["poly"] for q2, b in at.T if q2 == k]) for u, k in zip(a, r)) if v is not None]).reshape(-1, 7))
     return out
 
 

@@ -756,7 +756,7 @@ def props_check(manifest, g2):
     import shapely
     sys.path.insert(0, ROOT)
     from geo.buildings import tile_buildings
-    from geo.props import read_props
+    from geo.props import read_props, unit_outline
     from geo.terrain import mesh_y
     n = off = inside = air = 0
     tiles = [t for t in manifest["tiles"] if t.get("props") is not None]
@@ -775,6 +775,9 @@ def props_check(manifest, g2):
         hits[tree.query(shapely.points(a[:, 0], a[:, 2]), predicate="within")[0]] = True
         inside += int((hits & g).sum())
         air += int((~hits & ~g).sum())
+        roofs = shapely.union_all([b["poly"].buffer(0.1) for b in blds])
+        shapely.prepare(roofs)
+        air += sum(not roofs.covers(unit_outline(u)) for u in a[~g][::5][:, [0, 2, 1, 3, 4, 5, 6]])  # all four corners, not the middle alone (loop 46)
     return {"pass": n > 0 and off == 0 and inside <= 0.002 * n and air == 0, "checked": n, "off_ground": off, "inside_building": inside, "roof_units_off_roof": air,
             "total": sum(t["props"] for t in tiles)}
 

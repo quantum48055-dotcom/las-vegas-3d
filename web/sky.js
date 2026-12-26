@@ -75,7 +75,6 @@ export function setupShadows(renderer, sun, size) {
   renderer.shadowMap.autoUpdate = false;
   sun.castShadow = true;
   sun.shadow.mapSize.set(size, size);
-  sun.shadow.bias = -0.0004;
   return { focus: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3(), half: 0, dirty: true };
 }
 
@@ -96,12 +95,14 @@ export function updateShadows(st, renderer, sun, camera, dir, cfg) {
   focus.x = Math.round(focus.x / texel) * texel;  // steps of whole texels: edges do not crawl
   focus.z = Math.round(focus.z / texel) * texel;
   st.focus.copy(focus);
-  const c = sun.shadow.camera;
-  Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 100, far: 12000 });
+  st.away = 1.4 * half + 700;
+  const c = sun.shadow.camera, away = st.away;
+  Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 10, far: 2 * away });
   c.updateProjectionMatrix();
-  sun.position.copy(focus).addScaledVector(dir, 6000);
+  sun.position.copy(focus).addScaledVector(dir, away);
   sun.target.position.copy(focus);
   sun.target.updateMatrixWorld();
+  sun.shadow.bias = -(0.1 + 0.5 * texel) / (2 * away);  // in metres: over 5 m of it had eaten the shade under cars and eaves (loop 46)
   sun.shadow.normalBias = texel * 1.2;
   renderer.shadowMap.needsUpdate = true;
 }
