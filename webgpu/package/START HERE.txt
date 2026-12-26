@@ -1,0 +1,29 @@
+LAS VEGAS 3D, WEBGPU VERSION
+
+1. Right-click the zip, choose "Extract All", and open the new folder.
+2. Double-click index.html. It opens in Chrome or Edge.
+3. Drag to look around, scroll to zoom, or pick a view. T starts the night flyover.
+
+There is nothing to install, and the city runs without the internet.
+
+The small line over the picture says what is drawing the city: WebGPU, the
+name of the graphics chip, frames a second and the picture size. The page
+never falls back to older graphics. If WebGPU is missing, it says so and
+what to switch on.
+
+HOW FAST IS IT HERE?
+Press "Speed test" in the panel. It visits five views and a stretch of
+the flyover, then "Copy" puts the numbers on the clipboard.
+
+TOO SLOW, OR FAST ENOUGH FOR MORE?
+"Detail" in the panel has Light, Balanced and High. A laptop chip starts on
+Balanced, a separate graphics card on High. The sharpness also follows the
+frame rate by itself.
+
+IF IT DOES NOT START
+- Update Chrome or Edge to the newest version.
+- In the browser's settings, search for "graphics acceleration", switch it on
+  and restart the browser.
+- If index.html opens in another program: right-click it, "Open with",
+  Chrome or Edge.
+- Extract the zip first. The page cannot read the city from inside the zip.

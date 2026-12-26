@@ -147,7 +147,7 @@ function setCamera(id) {
   camera.updateProjectionMatrix();
   skyDome.position.copy(camera.position);
   applyPreset(c.preset);
-  draw();
+  drawNow();
   count();
   return { calls: metrics.calls, triangles: metrics.triangles };
 }
@@ -195,9 +195,11 @@ function stepFlight(dt) {
   if (w >= 1) flight = null;
 }
 
-window.__lv = { scene, camera, sun, draw, baked, get renderer() { return renderer; }, get controls() { return controls; }, get lake() { return lake; }, get props() { return props; }, get post() { return post; }, tiles: () => tileGroups, view: currentView,
+// The scene is drawn once per animation frame, however often it is asked for; a test that draws twice in a row needs a new frame each time.
+const drawNow = () => { renderer._nodes.nodeFrame.update(); draw(); };
+window.__lv = { scene, camera, sun, draw: drawNow, baked, get renderer() { return renderer; }, get controls() { return controls; }, get lake() { return lake; }, get props() { return props; }, get post() { return post; }, tiles: () => tileGroups, view: currentView,
   tour: () => ({ on: tourOn, u: tourU }), time: () => timeOfDay, flying: () => Boolean(flight), pano: () => ({ id: pano.id, fade: pano.fade }), setPano: (v) => { pano.fade = v; },
-  setFade: (v) => { for (const f of Object.values(fades)) { f.fade = v; f.target = v || 0.001; } updateFades(0); draw(); },
+  setFade: (v) => { for (const f of Object.values(fades)) { f.fade = v; f.target = v || 0.001; } updateFades(0); drawNow(); },
   resume: () => { quality.locked = false; renderer.setAnimationLoop(frame); } };  // for the tests
 
 function startTour() {
@@ -681,16 +683,16 @@ async function warmUp() {
   const now = currentView(), t = timeOfDay, all = [...tileGroups.values()].flatMap((g) => g.userData.meshes), swap = (k) => all.forEach((m) => { m.material = m.userData.pair[k]; });
   const lakeView = manifest.cameras.cameras.find((c) => c.id === 'lake_night');
   swap(0);
-  draw();
+  drawNow();
   setView({ pos: lakeView.pos, target: lakeView.target, fov_deg: lakeView.fov_deg });
   applyTime(1);
-  draw();
+  drawNow();
   swap(1);
-  draw();
+  drawNow();
   setView(now);
   applyTime(t);
   shadows.dirty = true;
-  draw();
+  drawNow();
   await renderer.backend.device.queue.onSubmittedWorkDone();
 }
 
