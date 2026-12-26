@@ -83,6 +83,25 @@ def albedo_map(code, g, seed):
     return np.where(c["water"][..., None], col("water"), out)
 
 
+def road_wear(lin, code, g, e0, n0, res):
+    """The measured roadways (geo/roads.py) where the lidar saw bright concrete: grey with tyre wear, no sand or pavement white (loop 44).
+    Footbridges the lidar saw above a road (roof cells) get it too; real roofs are drawn over it afterwards."""
+    from PIL import Image, ImageDraw
+
+    from geo.roads import road_lines
+    n = lin.shape[0]
+    im = Image.new("L", (n, n))
+    d = ImageDraw.Draw(im)
+    far = n * res + 60
+    for _, w, p in road_lines():
+        q = p - (e0 - PAD, n0 - PAD)
+        if (q.max(0) > -60).all() and (q.min(0) < far).all():
+            d.line([tuple(v) for v in q / res], fill=255, width=max(2, int(round((w - 1.0) / res))), joint="curve")
+    c = ground_classes(code, g)
+    m = ndi.gaussian_filter(np.asarray(im, np.float32) / 255 * (c["roof"] | ~(c["asphalt"] | c["water"])), 0.9 / res)[..., None] * g["road_wear"]
+    return lin * (1 - m) + np.asarray(g["road_concrete"], np.float32) * (0.8 + 0.4 * np.clip(c["tone"] / 31, 0, 1))[..., None] * m
+
+
 def roof_albedo(code, base, roofs, g, res):
     """Roofs in the ground texture (loop 29): each building's roof colour, a brightness of its own, and the relief the lidar measured on it:
     plant rooms, ducts, skylights and parapets stand out, their feet are darker. roofs = [(row slice, column slice, mask, seed, colour)]."""
@@ -206,6 +225,7 @@ def tile_textures(e0, n0, size, px, lamps, blds=(), walks=()):
     pad, n = PAD // res, size // res
     s = slice(pad, pad + n)
     lin = albedo_map(code, g, abs(int(e0) * 73856093 ^ int(n0) * 19349663) % (2 ** 32))
+    lin = road_wear(lin, code, g, e0, n0, res)
     if len(blds):
         lin = roof_albedo(code, lin, roof_masks(blds, e0, n0, size, res), g, res)
     if len(walks):

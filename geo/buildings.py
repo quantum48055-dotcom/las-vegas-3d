@@ -63,8 +63,9 @@ def landmark_zones():
 
 @lru_cache(maxsize=1)
 def tower_overrides():
-    """landmarks.json overrides (spec): for each published resort tower, the tallest nearby roof level (lidar) names the tower;
-    levels of that tower within 12 % of its top, or above it (stray returns), take the published height. {(cell, index): h}"""
+    """landmarks.json overrides (spec): for each published resort tower, the tallest nearby roof level (lidar) names the tower. Its lower
+    levels keep the height the lidar saw; the top level gets a crown up to the published height (loop 45), which counts the plant floors
+    and parapets above the roof. {(cell, index): (published height, landmark id, lidar roof, is the top level)}"""
     from geo.landmarks import landmark_local
     items = [(k, i, decode(k, f)) for k, fs in load_cells().items() for i, f in enumerate(fs) if f[1] >= 600]
     if not items:
@@ -85,7 +86,7 @@ def tower_overrides():
         k = pick[np.argmax(h[pick])]
         same = np.flatnonzero((np.hypot(*(c - c[k]).T) < 130) & (h > h[k] * 0.88))
         for q in same:
-            out[(items[q][0], items[q][1])] = (lm["height_m"], lm["id"], float(h[k]))
+            out[(items[q][0], items[q][1])] = (lm["height_m"], lm["id"], float(h[k]), q == k)
     return out
 
 
@@ -160,8 +161,11 @@ def tile_buildings(cell_keys):
     for key in cell_keys:
         for i, f in enumerate(load_cells().get(key, [])):
             b = decode(key, f)
+            crown = None
             if (key, i) in tower_overrides():
-                b["h"], b["landmark"], _ = tower_overrides()[(key, i)]
+                published, b["landmark"], roof, top = tower_overrides()[(key, i)]
+                b["h"] = min(b["h"], published)
+                crown = published if top and published > roof else None
             c = b["rings"][0].mean(0)
             if any(math.hypot(c[0] - e, c[1] - n) < abs(r) and (r > 0 or 16 < b["h"] < 36) for e, n, r in zones):
                 continue
@@ -173,7 +177,19 @@ def tile_buildings(cell_keys):
             b["type"] = facade_type(b, b["poly"].area)
             b["seed"] = seed_of(b)
             out.append(b)
+            if crown:
+                out.append(crown_of(b, crown))
     return assign_styles(out)
+
+
+def crown_of(b, height):
+    """The setback top of a tower: its own outline drawn in by a tenth of its width (at most 4 m), up to the published height."""
+    for inset in (min(4.0, 0.1 * math.sqrt(b["poly"].area)), 1.0, 0.0):
+        p = b["poly"].buffer(-inset, join_style="mitre")
+        p = max(p.geoms, key=lambda g: g.area) if p.geom_type == "MultiPolygon" else p
+        if not p.is_empty and p.area > 0.4 * b["poly"].area:
+            break
+    return {**b, "h": height, "poly": p, "rings": [np.asarray(r.coords)[:-1] for r in (p.exterior, *p.interiors)], "crown": True}
 
 
 def ccw(ring, want=True):

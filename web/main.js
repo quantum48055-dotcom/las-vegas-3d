@@ -580,6 +580,7 @@ async function showPano(id) {
   }
   setView({ pos: p.pos, target: lookPoint(p), fov_deg: 65 });
   Object.assign(pano, { id, back, fade: 0 });
+  document.body.classList.add('in-pano');  // the picture has the screen to itself, the card stays
   Object.assign(controls, { rotateSpeed: -0.35, enableZoom: false, enablePan: false });
   b.textContent = 'Back to the live city';
   say(`Panorama of ${hotspotById(id).label}`);
@@ -591,6 +592,7 @@ function exitPano() {
   document.querySelector('#card .pano').textContent = 'Panorama';
   if (!pano.id) return;
   pano.id = null;
+  document.body.classList.remove('in-pano');
   Object.assign(controls, { rotateSpeed: 1, enableZoom: true, enablePan: true });
   setView(pano.back);
 }
@@ -615,7 +617,8 @@ function buildHotspots() {
     layer.appendChild(el);
     spotEls.push(el);
     const b = document.createElement('button');
-    b.textContent = h.label;
+    b.textContent = h.label.replace(/^Welcome to .*/, 'Welcome sign').replace(/ (at|canopy).*/, (m) => (m === ' canopy' ? m : ''));
+    b.setAttribute('aria-label', h.label);
     b.addEventListener('click', () => { openCard(h.id); flyTo(h.id); });
     list.appendChild(b);
   }

@@ -104,6 +104,15 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   const k2 = await state();
   info.lowest_camera_m = +k2.pos[1].toFixed(1);
   checks.key_arrows = dist(k0.pos, k1.pos) > 5 && k2.pos[1] < k0.pos[1] && k2.pos[1] > 0;
+  await page.keyboard.press('+');
+  const k3 = await state();
+  checks.key_zoom = dist(k3.pos, k3.target) < 0.95 * dist(k2.pos, k2.target);
+  // Reduced motion: a view button cuts straight to its view, no glide.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('#cams button').first().click();
+  const k4 = await state();
+  checks.reduced_motion_cuts = !k4.flying && dist(k4.pos, k3.pos) > 100;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(() => { window.location.hash = 'view=night_high_aerial'; });
   checks.loading_gone = await page.evaluate(() => getComputedStyle(document.getElementById('loading')).visibility === 'hidden' && document.getElementById('loadbar').getAttribute('aria-valuenow') === '100');
   // Panorama (loop 39): opens from its place, shows the same scene in the same direction as the live city, and closes back to the earlier view.
@@ -143,7 +152,14 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   checks.phone_fits = await page.evaluate(() => ['ui', 'card', 'tour', 'tod', 'tourpos'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.top >= 0; }));
   await page.screenshot({ path: path.join(OUT, 'ui_phone.png') });
   info.cpu_ms_per_frame = +(await page.evaluate(() => window.__metrics.cpuMs)).toFixed(2);
-  info.errors = b.errors;
-  console.log('UI_JSON ' + JSON.stringify({ pass: Object.values(checks).every(Boolean) && !b.errors.length, checks, ...info }));
+  info.errors = [...b.errors];
+  // Without the city's files the page says so and offers a second try (its own errors are the point here).
+  const bare = await b.newPage();
+  await bare.route('**/tiles/manifest.json', (r) => r.fulfill({ status: 404 }));
+  await page.evaluate(() => window.__lv.renderer.setAnimationLoop(null));  // the first page rests meanwhile
+  await bare.goto(b.base + '/', { timeout: 120000 });
+  await bare.waitForFunction(() => !document.getElementById('retry').hidden, null, { timeout: 60000 }).catch(() => {});
+  checks.error_offers_retry = await bare.evaluate(() => /did not load/.test(document.getElementById('loadtext').textContent) && document.getElementById('retry').offsetParent !== null);
+  console.log('UI_JSON ' + JSON.stringify({ pass: Object.values(checks).every(Boolean) && !info.errors.length, checks, ...info }));
   await b.close();
 })().catch((e) => { console.log('UI_JSON ' + JSON.stringify({ pass: false, error: String(e).slice(0, 300), at: (String(e.stack).match(/ui_check.cjs:\d+/) || [])[0] })); process.exit(1); });

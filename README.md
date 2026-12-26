@@ -63,6 +63,10 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 "Copy link" puts the camera, time of day and open place into the address (`web/link.js`); `#view=strip_night`, `#place=sphere` and `#tour=0.4` work too. On the picture, arrow keys turn the view and + / - zoom. Screen readers hear the place that opened; with reduced motion switched on, views cut instead of gliding.
 
+## Crossings, wear and tower tops (loop 42)
+
+`geo/roads.py crossings` paints zebra crossings and stop lines before the junctions, `geo/ground.py road_wear` greys bright concrete inside the measured roadway, `geo/buildings.py crown_of` lifts the top of each published tower to its real height.
+
 ## Phones (loop 37)
 
 A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4.4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.

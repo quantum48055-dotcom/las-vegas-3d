@@ -102,6 +102,8 @@ def add_overlook(pos, cfg):
     R, A = np.meshgrid(r, a, indexing="ij")
     e, n = x + R * np.cos(A), -z + R * np.sin(A)
     y, rocky, crag = rock_height(e, n, cfg)
+    calm = np.clip((R - cfg["calm_m"]) / (3 * cfg["calm_m"]), 0, 1)  # a flat rock to stand on: no ledges at the feet (loop 47)
+    y = y[0, 0] + (y - y[0, 0]) * calm * calm * (3 - 2 * calm) + 0.05 * (crag - 0.5)
     y = y - 25.0 * np.clip((R / cfg["radius_m"] - 0.93) / 0.07, 0, 1)  # the rim dives under the coarse ring
     rgb = colours(e, n, y, rocky, crag)
     nr, na = R.shape

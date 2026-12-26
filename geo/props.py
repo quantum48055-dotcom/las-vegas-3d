@@ -95,9 +95,39 @@ def stall_rows(cells, cfg):
     return out
 
 
+def weed_rows(cells, cfg):
+    """Low desert shrubs in patches on bare ground (loop 47): the lidar's tree classes start above them. Never on asphalt, lawns or water."""
+    from geo.ground import ground_classes, surface_cell
+    w, g, out = cfg["weeds"], load_json("data/ground.json"), []
+    for q in cells:
+        i, j = (int(v) for v in q.split("_"))
+        code = surface_cell(i, j)
+        if code is None:
+            continue
+        c = ground_classes(code, g)
+        k = np.arange(w["every_m"] / 2, 500, w["every_m"])
+        x, y = (v.ravel() for v in np.meshgrid(k, k))
+        x, y = x + (hash01(i * 500 + x, j * 500 + y, 71.0) - 0.5) * w["every_m"], y + (hash01(i * 500 + x, j * 500 + y, 72.0) - 0.5) * w["every_m"]
+        ix, iy = np.clip(x, 0, 499).astype(int), np.clip(y, 0, 499).astype(int)
+        bare = ndi_erode(~(c["asphalt"] | c["lawn"] | c["water"] | c["roof"] | c["tree"]) & (c["med"] > g["asphalt_tone"] + w["soil_tone"]))[iy, ix]
+        e, n = i * 500 + x, j * 500 + y
+        patch = np.sin(e / 31.0 + 1.7 * np.sin(n / 47.0)) * np.cos(n / 38.0 - 1.3 * np.sin(e / 59.0))
+        s = bare & (patch + 0.8 * hash01(e, n, 73.0) > w["patchy"])
+        e, n = e[s], n[s]
+        if len(e):
+            out.append(np.stack([e, n, mesh_y(e, n) - 0.05, np.full(len(e), 2), hash01(e, n, 74.0) * 2 * math.pi, 0.35 + 0.6 * hash01(e, n, 75.0), 0.35 + 0.75 * hash01(e, n, 76.0) ** 2], 1))
+    return out
+
+
+def ndi_erode(m):
+    from scipy import ndimage as ndi
+    return ndi.binary_erosion(m, np.ones((5, 5)))
+
+
 def lane_rows(tile):
     from geo.roads import lane_paint
     a, s = lane_paint(), tile["size_m"] / 2
+    a = a if tile["kind"] == "hero" else a[a[:, 2] != 12]
     a = a[(np.abs(a[:, 0] - tile["center_en"][0]) <= s) & (np.abs(a[:, 1] - tile["center_en"][1]) <= s)]
     return [np.stack([a[:, 0], a[:, 1], mesh_y(a[:, 0], a[:, 1]), a[:, 2], a[:, 3], np.full(len(a), 0.2), a[:, 4]], 1)] if len(a) else []
 
@@ -178,7 +208,7 @@ def tile_props(tile, cells, blds, lamps):
     cfg = load_json("data/props.json")
     s = tile["size_m"]
     w, north = tile["center_en"][0] - s / 2, tile["center_en"][1] + s / 2
-    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(cells, blds, cfg) + car_rows(cells, cfg) + stall_rows(cells, cfg) + lane_rows(tile)
+    rows = tree_rows(cells, cfg) + lamp_rows(lamps, cfg) + roof_rows(cells, blds, cfg) + car_rows(cells, cfg) + stall_rows(cells, cfg) + lane_rows(tile) + (weed_rows(cells, cfg) if tile["kind"] == "hero" else [])
     a = np.concatenate(rows) if rows else np.zeros((0, 7))
     a = a[(a[:, 0] >= w) & (a[:, 0] < w + s) & (a[:, 1] <= north) & (a[:, 1] > north - s)]
     for e, n, r in landmark_zones():  # nothing grows inside a landmark or through the canopy

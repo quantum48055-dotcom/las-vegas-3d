@@ -19,6 +19,7 @@ from assemble import assemble_for_camera  # noqa: E402
 from bloom import apply_bloom  # noqa: E402
 from common import ROOT, load_json, reset_scene, scene_to_blender  # noqa: E402
 from facade_nodes import build_facade_group  # noqa: E402
+from footing import add_deck, pave  # noqa: E402
 from fountain import add_fountain  # noqa: E402
 from overlook import add_overlook  # noqa: E402
 from props import bake, prop_material  # noqa: E402
@@ -99,6 +100,10 @@ def render_pano(pano, size, samples, path, device=None):
     add_traffic(pano["pos"], preset)
     add_fountain(pano["pos"], preset)
     (apply_night_rig if pano["preset"] == "night" else apply_day_rig)(scene, pano["preset"])
+    if "paving" in pano:
+        pave(pano["pos"], pano["paving"])
+    if "deck" in pano:
+        add_deck(pano["pos"][1] - 1.7, pano["deck"])
     radial_haze()
     apply_bloom(scene, preset)
     add_pano_camera(scene, pano["pos"])

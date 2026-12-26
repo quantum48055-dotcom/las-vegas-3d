@@ -132,7 +132,8 @@ def car(c, near):
         return [body, glass]
     roof = prism((-0.5, 0.12, 0.3), (-0.46, 0.08, 0.28), 0.965, 1.0, [1.0, 1.0, 1.0])
     tyres = [prism((x - 0.14, x + 0.14, 0.40), (x - 0.12, x + 0.12, 0.40), 0.0, 0.4, c["car_tyre"]) for x in (-0.62, 0.6)]
-    return [body, glass, roof] + tyres
+    shade = [(np.array([(-0.97, 0.03, -0.37), (-0.97, 0.03, 0.37), (0.95, 0.03, 0.37), (0.95, 0.03, -0.37)], float), np.tile([0, 1.0, 0], (4, 1)), [0.012] * 3, 0.0, [0, 1, 2, 0, 2, 3])]
+    return [body, glass, roof] + tyres + shade  # shade: the dark under the car, which the viewer's shadow map is too coarse for (loop 45)
 
 
 def person(c, near):
@@ -173,6 +174,7 @@ def shapes(cfg):
     s["lane_dash"] = (strip(0.06, c["paint"]),) * 2
     s["lane_line"] = (strip(0.012, c["paint"]),) * 2
     s["lane_yellow"] = (strip(0.012, c["paint_yellow"], (-0.03, 0.03)),) * 2
+    s["zebra"] = (strip(0.2, c["paint"]),) * 2
     s["person"] = (person(c, True), person(c, False))
     return {k: {"near": merge(a), "simple": merge(b)} for k, (a, b) in s.items()}
 

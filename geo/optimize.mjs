@@ -3,11 +3,12 @@
 // which keeps the window hash equal to Blender's (the raw GLBs, build/raw/, are what Blender loads).
 // Usage: node geo/optimize.mjs <jobs.json>   jobs: [{raw, out, join}]; prints OPT_JSON {...}
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
 import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
-const tools = process.env.LV_TOOLS || path.join(process.env.HOME, '.lv3d_tools');
+const tools = process.env.LV_TOOLS || path.join(os.homedir(), '.lv3d_tools');
 const require = createRequire(path.join(tools, 'node_modules', 'x.js'));
 const load = (m) => import(pathToFileURL(require.resolve(m)).href);
 const { NodeIO } = await load('@gltf-transform/core');

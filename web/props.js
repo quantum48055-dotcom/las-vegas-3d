@@ -52,7 +52,7 @@ export function propMaterial(maxM, leafy) {
     patchZones(sh);
     sh.uniforms.uLampEmission = propUniforms.uLampEmission;
     sh.uniforms.uPropMax = { value: maxM };
-    sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nvarying vec4 vLeaf;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+    sh.vertexShader = 'attribute float aGlow;\nvarying vec3 vGlow;\nvarying vec4 vLeaf;\nuniform float uPropMax;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (aGlow > 0.0) vColor.rgb = color;  // lamps keep their colour whatever the paint (loop 45), as in blender/props.py').replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvGlow = max(aGlow, 0.0) * color;\nvLeaf = vec4((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz, step(aGlow, -0.5));\ntransformed *= 1.0 - smoothstep(0.8 * uPropMax, uPropMax, distance(instanceMatrix[3].xyz, cameraPosition));');
     if (leafy) {  // crowns are clumps of leaves with gaps, not solid lumps (loop 34); far away the mean colour stays
       sh.fragmentShader = LEAF + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>

@@ -1,6 +1,6 @@
 {
-  "loop": 42,
-  "lock": "2026-12-26T04:18Z loop-42",
+  "loop": 40,
+  "lock": "2026-12-26T03:26Z loop-40",
   "last_kept": 94,
   "best": 94,
   "kept_commits": {
@@ -40,11 +40,9 @@
     "loop-36": "0584f61",
     "loop-37": "acf9d91",
     "loop-38": "889cb34",
-    "loop-39": "740f86d",
-    "loop-40": "f23c0a9",
-    "loop-41": "b9f6f0a"
+    "loop-39": "740f86d"
   },
-  "next_hint": "Loop 42: crossings, true tower tops, road measurement, tests for errors, zoom keys and reduced motion",
+  "next_hint": "Loop 40: sky openness map so that streets between towers are not lit like open desert",
   "best_loop": 39,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }

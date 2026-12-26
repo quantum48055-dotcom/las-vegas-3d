@@ -376,15 +376,46 @@ def geo_metrics():
 
 
 def height_check():
-    """Loop 15: published tower heights (data/landmarks.json) vs the lidar roof level the build matched to each tower."""
+    """Published tower heights (data/landmarks.json) against the tops the build gives those towers (loop 45, tile_buildings), and beside it
+    the roof level the lidar saw there (loop 15): the difference between the two is the crown above the roof."""
     sys.path.insert(0, ROOT)
     import numpy as np
-    from geo.buildings import tower_overrides
+    from geo.buildings import load_cells, tile_buildings, tower_overrides
     pub = {x["id"]: x["height_m"] for x in json.load(open(os.path.join(ROOT, "data", "landmarks.json")))["landmarks"] if x["kind"] == "resort_tower"}
-    lidar = {lid: h for _, lid, h in tower_overrides().values()}
-    rows = {k: {"published_m": v, "lidar_m": round(lidar[k], 1), "err_pct": round(100 * (lidar[k] - v) / v, 1)} for k, v in pub.items() if k in lidar}
-    med = float(np.median([abs(x["err_pct"]) for x in rows.values()])) if rows else None
-    return {"pass": bool(rows) and med <= 5.0, "median_abs_err_pct": med, "missing": sorted(set(pub) - set(rows)), "towers": rows}
+    lidar = {lid: h for _, lid, h, _ in tower_overrides().values()}
+    built = {}
+    for b in tile_buildings(sorted({k for k, _ in tower_overrides()} & set(load_cells()))):
+        if b.get("landmark"):
+            built[b["landmark"]] = max(built.get(b["landmark"], 0), b["h"])
+    rows = {k: {"published_m": v, "built_m": round(built[k], 1), "err_pct": round(100 * (built[k] - v) / v, 2), "lidar_roof_m": round(lidar[k], 1)}
+            for k, v in pub.items() if k in built}
+    worst = max((abs(x["err_pct"]) for x in rows.values()), default=None)
+    med = float(np.median([100 * abs(x["lidar_roof_m"] - x["published_m"]) / x["published_m"] for x in rows.values()])) if rows else None
+    missing = sorted(set(pub) - set(rows))
+    return {"pass": bool(rows) and worst <= 3.0 and med <= 5.0 and not missing, "worst_built_err_pct": worst, "median_lidar_roof_below_top_pct": round(med, 2),
+            "missing": missing, "towers": rows}
+
+
+def road_check():
+    """The shipped road lines against the lidar ground (loop 45): share of points with asphalt within 3 m, per class (0 freeway ... 4 path),
+    points under trees, roofs or without lidar left out and counted."""
+    sys.path.insert(0, ROOT)
+    import numpy as np
+    from geo.roads import normals, resample, road_lines, tone_mosaic
+    mosaic, e0, n0 = tone_mosaic()
+    limit = json.load(open(os.path.join(ROOT, "data", "ground.json")))["asphalt_tone"] + 1.5
+    count = np.zeros((5, 3), int)  # on asphalt, seen, hidden
+    for cl, _, q in road_lines():
+        p = resample(q)
+        if p is None:
+            continue
+        x = p[:, None] + normals(p)[:, None] * np.arange(-3, 4)[None, :, None]
+        v = mosaic[np.clip((x[..., 1] - n0).astype(int), 0, mosaic.shape[0] - 1), np.clip((x[..., 0] - e0).astype(int), 0, mosaic.shape[1] - 1)]
+        on, hidden = (v < limit).any(1), (v > 29).mean(1) > 0.5
+        count[cl] += [int(on.sum()), int((on | ~hidden).sum()), int((hidden & ~on).sum())]
+    pct = lambda c: round(100 * float(c[0]) / max(int(c[1]), 1), 2)  # noqa: E731
+    return {"pass": pct(count.sum(0)) >= 90 and pct(count[:2].sum(0)) >= 95, "on_asphalt_pct": pct(count.sum(0)), "freeways_and_main_streets_pct": pct(count[:2].sum(0)),
+            "by_class_pct": [pct(c) for c in count], "hidden_pct": round(100 * float(count[:, 2].sum() / count[:, 1:].sum()), 2)}
 
 
 def sun_parity():
@@ -790,6 +821,7 @@ def main():
     m["sun_parity"] = sun_parity()
     m["preview_checks"] = preview_checks(manifest)
     m["heights"] = height_check()
+    m["road_lines"] = road_check()
     m["props"] = props_check(manifest, m["G2"])
     m["fountain"] = fountain_check()
     m["match"] = match_check()
@@ -808,7 +840,7 @@ def main():
                       "G3": m["G3"]["pass"], "G4_auto": m["G4"]["pass_automated"], "parity": m["parity"]["pass"], "glsl_runtime": m["glsl_runtime"]["pass"], "determinism": m["determinism"]["pass"],
                       "sun_parity": m["sun_parity"]["pass"], "haze_parity": m["haze_parity"]["pass"], "preview_checks": m["preview_checks"]["pass"],
                       "viewer_controls": m["viewer_controls"]["pass"], "hotspots": m["hotspots"]["pass"],
-                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "lod": m["lod"]["pass"], "quality": m["quality"]["pass"], "link": m["link"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "ui": m["ui"]["pass"], "phone": m["phone"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
+                      "streaming": m["streaming"]["pass"], "heights": m["heights"]["pass"], "road_lines": m["road_lines"]["pass"], "lod": m["lod"]["pass"], "quality": m["quality"]["pass"], "link": m["link"]["pass"], "props": m["props"]["pass"], "match": m["match"]["pass"], "ui": m["ui"]["pass"], "phone": m["phone"]["pass"], "flat_facade_u": m["flat_facade_u"]["pass"], "led_bloom": m["led_bloom"]["pass"],
                       "auto_subscores": m["auto_subscores"], "eval_s": m["eval_s"]}))
     return 0 if m["gates_automated_pass"] else 1
 

@@ -170,7 +170,52 @@ def lane_paint():
         for off, kind, half in rows:
             x = p[clear] + nrm[clear] * off
             out.append(np.stack([x[:, 0], x[:, 1], np.full(len(x), kind), yaw[clear], np.full(len(x), half)], 1))
+    if knots is not None:
+        out += crossings(roads, knots, c["zebra"])
     return np.concatenate(out) if out else np.zeros((0, 5))
+
+
+def crossings(roads, knots, z):
+    """Zebra bars (kind 12) and a stop line (a long dash, kind 7) where a wide road reaches a junction (loop 47)."""
+    from scipy.spatial import cKDTree
+    main, out = cKDTree(np.array([p for cl, _, q in roads if cl == 1 for p in (q[0], q[-1])])), []
+    mids = [resample(q, 4.0) for _, _, q in roads]
+    mids = [np.asarray(q, float) if m is None else m for m, (_, _, q) in zip(mids, roads)]
+    every, owner = cKDTree(np.concatenate(mids)), np.concatenate([np.full(len(m), k) for k, m in enumerate(mids)])
+    half = np.concatenate([np.full(len(m), r[1] / 2) for m, r in zip(mids, roads)])
+
+    def free(xy, k):
+        """Points that lie on no other road."""
+        d, i = every.query(xy, k=24, distance_upper_bound=20)
+        i = np.minimum(i, len(owner) - 1)
+        return ~((owner[i] != k) & (d < half[i] - 1.0)).any(1)
+    placed = []
+    for k, (cl, w, q) in enumerate(roads):
+        if cl not in (1, 2) or w < z["min_road_m"]:
+            continue
+        for p in (np.asarray(q, float), np.asarray(q, float)[::-1]):
+            if knots.query(p[0])[0] > 14 or main.query(p[0])[0] > 14:  # signals stand where a main street is involved
+                continue
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+            if s[-1] < 2.5 * z["from_junction_m"]:
+                continue
+            at = lambda d: np.array([np.interp(d, s, p[:, 0]), np.interp(d, s, p[:, 1])])  # noqa: E731
+            off, bars = np.arange(-w / 2 + 0.6, w / 2 - 0.5, z["every_m"]), None
+            for far in np.arange(z["from_junction_m"], min(0.45 * s[-1], 46), 4.0):  # the first place outside every other road
+                a, b = at(far), at(far + 4)
+                d = (b - a) / max(np.hypot(*(b - a)), 1e-6)
+                n, yaw = np.array([-d[1], d[0]]), np.arctan2(d[1], d[0])
+                x = a + off[:, None] * n
+                if free(np.concatenate([x, b[None] + d * 3]), k).all():
+                    bars = x
+                    break
+            if bars is None or (placed and cKDTree(np.concatenate(placed)).query(bars)[0].min() < 4.5):  # none, or over an earlier crossing
+                continue
+            placed.append(bars)
+            out.append(np.stack([bars[:, 0], bars[:, 1], np.full(len(off), 12), np.full(len(off), yaw), np.full(len(off), z["bar_m"] / 2)], 1))
+            stop = b + d * 1.2 - n * w / 4  # right-hand traffic: the half that drives towards the junction
+            out.append(np.array([[stop[0], stop[1], 7, yaw + np.pi / 2, w / 4 - 0.4]]))
+    return out
 
 
 def main():

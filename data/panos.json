@@ -1,12 +1,16 @@
 {
-  "_note": "Loop 39 (P6): the Cycles 360 degree pictures behind the hotspots' Panorama button (blender/panos.py -> web/panos/<id>.webp, addresses in web/config.json panos). pos: camera in scene metres (x east, y up, z -north), either y itself or eye_m above the terrain; look_deg: compass direction the viewer faces first, look_up_deg above the horizon; radius_m: detailed tiles taken along, the far city stands beyond. live: preset of the live view that leads there when the picture has its own light. crowd: visitors standing 5 to 55 m around, for the picture only. overlook: finer rock terrain around a far camera (blender/overlook.py). size: pixels across (twice the height); samples per pixel before denoising.",
+  "_note": "Loop 39 (P6): the Cycles 360 degree pictures behind the hotspots' Panorama button (blender/panos.py -> web/panos/<id>.webp, addresses in web/config.json panos). pos: camera in scene metres (x east, y up, z -north), either y itself or eye_m above the terrain; look_deg: compass direction the viewer faces first, look_up_deg above the horizon; radius_m: detailed tiles taken along, the far city stands beyond. live: preset of the live view that leads there when the picture has its own light. crowd: visitors standing 5 to 55 m around, for the picture only. paving, deck: stones on the ground and the railed walkway at the camera's feet (blender/footing.py). overlook: finer rock terrain around a far camera (blender/overlook.py). size: pixels across (twice the height); samples per pixel before denoising.",
   "size": 4096, "samples": 20, "webp_quality": 82,
   "panos": [
-    {"id": "strat_deck", "pos": [1487.2, 314.9, -3093.0], "look_deg": 200, "look_up_deg": -10, "preset": "golden", "radius_m": 4200},
-    {"id": "sphere_plaza", "pos": [1003.0, null, -66.0], "eye_m": 1.7, "look_deg": 337, "look_up_deg": 17, "crowd": 90, "preset": "night", "radius_m": 1900},
-    {"id": "canopy", "pos": [2388.4, null, -5743.7], "eye_m": 1.7, "look_deg": 116, "look_up_deg": 9, "preset": "night", "radius_m": 1100},
-    {"id": "welcome_sign", "pos": [60.8, null, 4190.8], "eye_m": 1.7, "look_deg": 5, "look_up_deg": 6, "crowd": 16, "preset": "golden", "radius_m": 1500},
+    {"id": "strat_deck", "pos": [1486.6, 314.9, -3091.4], "look_deg": 200, "look_up_deg": -10, "preset": "golden", "radius_m": 4200,
+     "deck": {"centre": [1490.63, -3102.38], "inner_m": 3.0, "outer_m": 12.6, "rail_m": 1.15, "color": [0.36, 0.33, 0.30], "stones": {"stone_m": [0.6, 0.6], "turn_deg": 20, "tone": 0.06, "joint": 0.45, "joint_m": 0.008}}},
+    {"id": "sphere_plaza", "pos": [1003.0, null, -66.0], "eye_m": 1.7, "look_deg": 337, "look_up_deg": 17, "crowd": 90, "preset": "night", "radius_m": 1900,
+     "paving": {"radius_m": 60, "stone_m": [1.2, 0.6], "turn_deg": 12, "tone": 0.09, "joint": 0.6, "joint_m": 0.012, "polish": 0.45}},
+    {"id": "canopy", "pos": [2388.4, null, -5743.7], "eye_m": 1.7, "look_deg": 116, "look_up_deg": 9, "preset": "night", "radius_m": 1100,
+     "paving": {"radius_m": 90, "stone_m": [0.9, 0.9], "turn_deg": 26, "tone": 0.12, "joint": 0.6, "joint_m": 0.012, "polish": 0.3}},
+    {"id": "welcome_sign", "pos": [60.8, null, 4190.8], "eye_m": 1.7, "look_deg": 5, "look_up_deg": 6, "crowd": 16, "preset": "golden", "radius_m": 1500,
+     "paving": {"radius_m": 16, "stone_m": [0.4, 0.2], "turn_deg": 5, "tone": 0.09, "joint": 0.6, "joint_m": 0.012, "polish": 0.7}},
     {"id": "red_rock", "pos": [-23460.0, null, -3480.0], "eye_m": 5.0, "look_deg": 97, "look_up_deg": -4, "preset": "morning", "live": "golden", "radius_m": 900,
-     "overlook": {"radius_m": 4200, "rock_from": 0.2, "fold_m": 26, "bed_m": 9}}
+     "overlook": {"radius_m": 4200, "calm_m": 3.5, "rock_from": 0.2, "fold_m": 26, "bed_m": 9}}
   ]
 }

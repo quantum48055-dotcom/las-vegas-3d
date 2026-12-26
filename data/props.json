@@ -1,5 +1,5 @@
 {
- "_note": "Loop 20: instanced props shared by both renderers. Prototype meshes come from geo/prop_shapes.py (unit height, unit radius), instances from the lidar trees, the streetlight positions of geo/ground.py and roofs of geo/buildings.py. max_m: draw distance (props shrink away over the last 20 %); near_m: distance of the detailed mesh, beyond it the simple one. Colours linear RGB. Palms: lidar crowns at least palm_h_m tall whose radius is under palm_ratio x height. Loop 23: cars where the lidar saw car-sized blobs on asphalt (geo/lidar_cars.py; tints: paint colours picked per car); lane paint along the road lines (geo/roads.py), flat props that cast no shadow. Loop 28: pavement = raised strips along the hero roads (geo/pavement.py); stall = painted bay lines beside every parked car, half_m long each way. Loop 32: roof = rooftop plant from the lidar's roof relief (blobs min_m above the roof, min..max_cells large, per_cell largest); people = figures per 12 m of pavement, busy within boulevard_half_m of the Boulevard's course boulevard_ne [north, east], and under the canopy.",
+ "_note": "Loop 20: instanced props shared by both renderers. Prototype meshes come from geo/prop_shapes.py (unit height, unit radius), instances from the lidar trees, the streetlight positions of geo/ground.py and roofs of geo/buildings.py. max_m: draw distance (props shrink away over the last 20 %); near_m: distance of the detailed mesh, beyond it the simple one. Colours linear RGB. Palms: lidar crowns at least palm_h_m tall whose radius is under palm_ratio x height. Loop 23: cars where the lidar saw car-sized blobs on asphalt (geo/lidar_cars.py; tints: paint colours picked per car); lane paint along the road lines (geo/roads.py), flat props that cast no shadow. Loop 28: pavement = raised strips along the hero roads (geo/pavement.py); stall = painted bay lines beside every parked car, half_m long each way. Loop 47: lanes.zebra = crossings where wide roads reach a junction; weeds = low shrubs on bare ground, a jittered grid thinned to patches. Loop 32: roof = rooftop plant from the lidar's roof relief (blobs min_m above the roof, min..max_cells large, per_cell largest); people = figures per 12 m of pavement, busy within boulevard_half_m of the Boulevard's course boulevard_ne [north, east], and under the canopy.",
  "palm_h_m": 6.5,
  "palm_ratio": 0.3,
  "bush_h_m": 3.0,
@@ -54,19 +54,19 @@
   },
   {
    "name": "lane_dash",
-   "near_m": 10,
+   "near_m": 0,
    "max_m": 420,
    "flat": true
   },
   {
    "name": "lane_line",
-   "near_m": 10,
+   "near_m": 0,
    "max_m": 420,
    "flat": true
   },
   {
    "name": "lane_yellow",
-   "near_m": 10,
+   "near_m": 0,
    "max_m": 420,
    "flat": true
   },
@@ -101,6 +101,12 @@
     [0.4, 0.28, 0.42],
     [0.12, 0.12, 0.13]
    ]
+  },
+  {
+   "name": "zebra",
+   "near_m": 0,
+   "max_m": 420,
+   "flat": true
   }
  ],
  "colors": {
@@ -141,7 +147,8 @@
   "lane_m": 3.5,
   "dash_every_m": 12.0,
   "dash_m": 3.0,
-  "junction_m": 16.0
+  "junction_m": 16.0,
+  "zebra": {"from_junction_m": 13.0, "min_road_m": 11.0, "every_m": 1.3, "bar_m": 3.0}
  },
  "pavement": {
   "kerb_m": 0.15,
@@ -156,6 +163,7 @@
   "half_m": 2.5,
   "row_m": 3.6
  },
+ "weeds": {"every_m": 13.0, "soil_tone": 3.0, "patchy": 0.45},
  "people": {
   "boulevard_ne": [
    [-4300, 60],
