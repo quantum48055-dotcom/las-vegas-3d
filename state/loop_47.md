@@ -10,4 +10,3 @@ Student:
 - `web/zones.js`: high walls see a wider stretch of the lit city; level window panes no longer mirror the canopy's vault.
 - `web/props.js`: a car's light pools shine back on its tail and nose. `web/main.js`: grain as strong as Cycles'.
 - `web/lake.js`: ripples finer than a pixel stretch the reflection instead of sparkling.
-- Budget: the evening's wider shadow map went to 2.54 million triangles; far lamps, bushes and people (`thin` in `data/props.json`) no longer enter it: 2.47 million.
