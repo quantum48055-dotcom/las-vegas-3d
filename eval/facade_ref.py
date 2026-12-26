@@ -47,7 +47,12 @@ def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0, 0.0)):
     r = (a - np.floor(a)) * f(5.31) + (b - np.floor(b)) * f(8.77)
     shop = (np.abs(cv) < 0.5) & (r - np.floor(r) + 1e-4 <= st[3])
     front = facade_cells(u, v, seed, p["shop_occ"] if occupancy > 0 else 0.0, p, (1.0, 0.0, p["shop_mull"]))
-    front = (front[0], front[1] * p["shop_level"], front[2] * p["shop_level"])
+    w, hgt, sill = window_rect(p, 1.0)
+    x = (np.mod(u / p["bay_w_m"], 1.0) * p["bay_w_m"] - (p["bay_w_m"] - w) / 2) / w
+    y = (np.mod(v / p["floor_h_m"], 1.0) * p["floor_h_m"] - sill) / hgt
+    r = (a - np.floor(a)) * f(6.17) + (b - np.floor(b)) * f(4.43) + np.floor(x * p["goods_columns"]) * f(0.618) + np.floor(y * p["goods_rows"]) * f(0.377)
+    goods = np.where(y <= p["goods_top"], p["goods_low"] + (1 - p["goods_low"]) * (r - np.floor(r)), 1.0)  # rows of goods (loop 41)
+    front = (front[0], front[1] * p["shop_level"] * goods, front[2] * p["shop_level"] * goods)
     return tuple(np.where(shop, s, w) for s, w in zip(front, base))
 
 

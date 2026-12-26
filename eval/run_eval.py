@@ -309,18 +309,20 @@ def facade_parity():
 
 
 def fountain_check():
-    """Loop 30: the water show's height function, viewer (Node) against Python (Blender), over a whole cycle of movements."""
+    """Loop 30: the water show's height and lean functions, viewer (Node) against Python (Blender), over a whole cycle of movements."""
     import numpy as np
-    from geo.fountain import height
+    from geo.fountain import height, lean
     man = json.load(open(os.path.join(ROOT, "web", "tiles", "manifest.json")))["fountain"]
     ts = [0.3 + 1.7 * k for k in range(40)]
     js = "import('" + os.path.join(ROOT, "web", "fountain_height.js") + "').then((m)=>{const f=JSON.parse(require('fs').readFileSync('" + os.path.join(ROOT, "web", "tiles", "manifest.json") + \
-         "')).fountain;console.log(JSON.stringify(" + json.dumps(ts) + ".map((t)=>f.jets.map((j,i)=>m.jetHeight(f.jets,i,t,f)))))})"
+         "')).fountain;console.log(JSON.stringify(" + json.dumps(ts) + ".map((t)=>[f.jets.map((j,i)=>m.jetHeight(f.jets,i,t,f)),f.jets.map((j,i)=>m.jetLean(f.jets,i,t,f))])))})"
     rc, out, err, _ = run([shutil.which("node") or "node", "-e", js], timeout=60)
     if rc:
         return {"pass": False, "error": err[-300:]}
-    ref = np.stack([height(np.array(man["jets"], float), t, man) for t in ts])
+    j = np.array(man["jets"], float)
+    ref = np.stack([[height(j, t, man), lean(j, t, man)] for t in ts])
     e = float(np.abs(np.array(json.loads(out)) - ref).max())
+    ref = ref[:, 0]
     return {"pass": bool(e < 1e-9 and 0 <= ref.min() and ref.max() <= 1), "jets": len(man["jets"]), "max_err": e, "range": [round(float(ref.min()), 3), round(float(ref.max()), 3)]}
 
 

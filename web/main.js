@@ -123,6 +123,7 @@ function applyFacade(o) {
     sh.uniforms.uRoom = { value: new THREE.Vector4(...roomUniforms(fp).uRoom) };
     sh.uniforms.uRoom2 = { value: new THREE.Vector3(...roomUniforms(fp).uRoom2) };
     sh.uniforms.uShop = { value: new THREE.Vector4(...roomUniforms(fp).uShop) };
+    sh.uniforms.uGoods = { value: new THREE.Vector3(...roomUniforms(fp).uGoods) };
     sh.uniforms.uRelief = { value: new THREE.Vector4(...roomUniforms(fp).uRelief) };
     sh.uniforms.uStShop = { value: fp.styles.map((s) => s.shop) };
     sh.uniforms.uWashCol = { value: manifest.neon.washes.map((w) => new THREE.Vector3(...w)) };

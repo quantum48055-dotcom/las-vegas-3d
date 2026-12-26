@@ -9,7 +9,7 @@ import numpy as np
 
 from common import ROOT, load_json
 
-NX, NY = 7, 24
+NX, NY = 9, 40
 
 
 def jet_noise(x, seed):
@@ -51,7 +51,7 @@ def add_fountain(cam_pos, preset, t=16.0):
     if not man or np.linalg.norm(np.array(man["jets"][0][:3]) - cam) > man["far_m"]:
         return []
     sys.path.insert(0, ROOT)
-    from geo.fountain import height
+    from geo.fountain import height, lean
     j = np.array(man["jets"], float)
     h = j[:, 6] * height(j, t, man)
     to = cam - j[:, :3]
@@ -59,12 +59,18 @@ def add_fountain(cam_pos, preset, t=16.0):
     side = np.stack([to[:, 2], np.zeros(len(j)), -to[:, 0]], 1) / d[:, None]
     X, Y = np.meshgrid(np.linspace(-1, 1, NX), np.linspace(0, 1, NY))
     x, y = X.ravel(), Y.ravel()
-    wide = np.maximum(j[:, 7:8] * (0.35 + 1.2 * y), d[:, None] * 0.0006)
+    wide = np.maximum(j[:, 7:8] * (0.3 + 0.5 * y + 1.3 * y * y), d[:, None] * 0.0006)
     p = j[:, None, :3] + side[:, None] * (x * wide)[..., None]
-    p[..., 1] += y * h[:, None]
+    out = j[:, [0, 2]] - j[j[:, 3] == 0][:, [0, 2]].mean(0)
+    out = out / np.hypot(*out.T).clip(1e-6)[:, None] * (lean(j, t, man) * h)[:, None]
+    p[..., 0] += out[:, :1] * y * y
+    p[..., 1] += y * (1 - 0.12 * y) * h[:, None]
+    p[..., 2] += out[:, 1:] * y * y
     seed = (j[:, 0] * 0.37 + j[:, 2] * 0.11)[:, None]
-    body = (1 - x * x) ** 2 * (1 - np.clip((y - 0.75) / 0.25, 0, 1) ** 2 * (3 - 2 * np.clip((y - 0.75) / 0.25, 0, 1))) * (0.45 + 0.55 * (1 - y))
-    a = np.clip(body * (0.55 + 0.45 * jet_noise(y * h[:, None] * 0.9 - t * 9.0 + x * 2.5, seed)), 0, 0.85)
+    top = np.clip((y - 0.55) / 0.45, 0, 1)
+    body = (1 - x * x) ** 2 * (1 - top * top * (3 - 2 * top)) * (0.35 + 0.65 * (1 - y))
+    drops = 0.35 + 0.65 * jet_noise(y * h[:, None] * 0.7 - t * 9.0 + x * 2.5, seed) * (0.7 + 0.6 * jet_noise(x * 4.0 + y * h[:, None] * 0.25 - t * 3.0, seed))
+    a = np.clip(body * drops, 0, 0.85)
     sun = max(0.0, math.sin(math.radians(preset["sun_elevation"]))) * min(1.0, preset["sun_strength"] / 3.0)
     col = man["day"] * sun + np.array(man["color"]) * man["glow"] * preset.get("landmark_glow", 0) * (0.25 + 0.75 * np.exp(-2.2 * y))[:, None]
     f = np.array([(r * NX + c, r * NX + c + 1, (r + 1) * NX + c + 1, (r + 1) * NX + c) for r in range(NY - 1) for c in range(NX - 1)])

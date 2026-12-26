@@ -54,6 +54,12 @@ def height(j, t, cfg):
     return moves[(k + 3) % 4] * (1 - w) + moves[k] * w
 
 
+def lean(j, t, cfg):
+    """Swing of the jets' tops as a share of their height; the same expression stands in web/fountain_height.js."""
+    g = j[:, 3].astype(int)
+    return np.array(cfg["lean"])[g] * np.sin(2 * np.pi * (t / cfg["lean_s"] + np.array(cfg["lean_waves"])[g] * j[:, 4]))
+
+
 def manifest_entry():
     cfg = load_json("data/fountain.json")
-    return {k: cfg[k] for k in ("move_s", "fade_s", "color", "glow", "day", "far_m", "mirror_m", "mirror_near_m", "water")} | {"jets": jets(cfg), "lake": lake_outline(cfg), "lake_y": cfg["level_y"] + cfg["lake_lift_m"]}
+    return {k: cfg[k] for k in ("move_s", "fade_s", "color", "glow", "day", "far_m", "mirror_m", "mirror_near_m", "water", "lean", "lean_s", "lean_waves")} | {"jets": jets(cfg), "lake": lake_outline(cfg), "lake_y": cfg["level_y"] + cfg["lake_lift_m"]}

@@ -5,7 +5,7 @@ export const FACADE_UNIFORMS = { bay_w_m: 'uBayW', floor_h_m: 'uFloorH', window_
   open_w: 'uOpenW', open_h: 'uOpenH', open_sill: 'uOpenSill' };
 
 // The rooms behind the windows (loop 27): data/facade.json -> the packed uniforms of web/facade.glsl.
-export const roomUniforms = (f) => ({ uRoom: [f.level_min, f.level_span, f.curtain_share, f.curtain_part], uRoom2: [f.curtain_dim, f.frame_m, f.transom], uShop: [f.shop_occ, f.shop_level, f.shop_mull, 0], uRelief: [f.reveal_m, f.reveal_shade, f.ledge_m, f.ledge_shade] });
+export const roomUniforms = (f) => ({ uRoom: [f.level_min, f.level_span, f.curtain_share, f.curtain_part], uRoom2: [f.curtain_dim, f.frame_m, f.transom], uShop: [f.shop_occ, f.shop_level, f.shop_mull, f.goods_low], uGoods: [f.goods_top, f.goods_columns, f.goods_rows], uRelief: [f.reveal_m, f.reveal_shade, f.ledge_m, f.ledge_shade] });
 
 // data/neon.json -> the two vec4 uniforms of web/neon.glsl (loop 26).
 export const neonUniforms = (n) => ({ uNeonBulb: [n.bulb_every_m, n.bulb_r_m, n.ribbon_m, n.chase_low], uNeonMove: [n.chase_m, n.chase_speed, n.wave_m, n.wave_speed] });

@@ -13,3 +13,9 @@ export function jetHeight(jets, i, t, cfg) {
   w = w * w * (3 - 2 * w);
   return move[(k + 3) % 4]() * (1 - w) + move[k]() * w;
 }
+
+// Lean of jet i at time t (loop 41): how far, as a share of its height, the top swings outward from the show's middle (minus: inward).
+export function jetLean(jets, i, t, cfg) {
+  const g = jets[i][3], u = jets[i][4];
+  return cfg.lean[g] * Math.sin(2 * Math.PI * (t / cfg.lean_s + cfg.lean_waves[g] * u));
+}

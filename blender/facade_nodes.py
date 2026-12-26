@@ -97,7 +97,14 @@ def build_facade_group(params=None):
     drawn = _math(nodes, "MULTIPLY", side, _math(nodes, "LESS_THAN", room(3.73, 9.13), links=links, val_b=p["curtain_share"]), links=links)
     level = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY_ADD", room(7.31, 5.17), links=links, val_b=p["level_span"], val_c=p["level_min"]),
                   _math(nodes, "MULTIPLY_ADD", drawn, links=links, val_b=p["curtain_dim"] - 1.0, val_c=1.0), links=links)
-    level = _math(nodes, "MULTIPLY", level, _math(nodes, "MULTIPLY_ADD", shop, links=links, val_b=p["shop_level"] - 1.0, val_c=1.0), links=links)
+    # goods in the shop windows (loop 41), the mirror of lv_goods
+    col, row = (_math(nodes, "FLOOR", _math(nodes, "MULTIPLY", v, links=links, val_b=float(k)), links=links) for v, k in ((x, p["goods_columns"]), (y, p["goods_rows"])))
+    r = _math(nodes, "FRACT", _math(nodes, "MULTIPLY_ADD", row, links=links, val_b=0.377, val_c=0.0), links=links)
+    r = _math(nodes, "FRACT", _math(nodes, "ADD", r, _math(nodes, "ADD", _math(nodes, "MULTIPLY", col, links=links, val_b=0.618), room(6.17, 4.43), links=links), links=links), links=links)
+    shelf = _math(nodes, "LESS_THAN", y, links=links, val_b=p["goods_top"])
+    goods = _math(nodes, "MULTIPLY_ADD", _math(nodes, "MULTIPLY", shelf, _math(nodes, "SUBTRACT", r, links=links, val_b=1.0), links=links), links=links, val_b=1.0 - p["goods_low"], val_c=1.0)
+    gain = _math(nodes, "MULTIPLY_ADD", goods, links=links, val_b=p["shop_level"], val_c=-1.0)
+    level = _math(nodes, "MULTIPLY", level, _math(nodes, "MULTIPLY_ADD", shop, gain, links=links, val_c=1.0), links=links)
     lit = _math(nodes, "MULTIPLY", _math(nodes, "MULTIPLY", win, level, links=links), _math(nodes, "LESS_THAN", h, O, links=links), links=links)
     # Painted relief (loop 34), the mirror of lv_relief: reveal shadow along the window tops, a joint at every floor
     top = _math(nodes, "ADD", sill, wh, links=links)
