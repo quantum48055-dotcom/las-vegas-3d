@@ -107,6 +107,7 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
   await page.evaluate(() => { window.location.hash = 'view=night_high_aerial'; });
   checks.loading_gone = await page.evaluate(() => getComputedStyle(document.getElementById('loading')).visibility === 'hidden' && document.getElementById('loadbar').getAttribute('aria-valuenow') === '100');
   // Panorama (loop 39): opens from its place, shows the same scene in the same direction as the live city, and closes back to the earlier view.
+  await page.waitForFunction(() => !window.__lv.flying() && Math.abs(window.__lv.view().pos[0] - 1490.6) < 1);  // the link has moved the camera to night_high_aerial
   const v0 = await state();
   await page.evaluate(() => { window.__hotspots.open('strat_tower'); document.querySelector('#card .pano').click(); });
   await page.waitForFunction(() => window.__lv.pano().id && window.__lv.pano().fade >= 1);

@@ -383,6 +383,9 @@ window.__tourAt = tourAt;
 let flight = null;
 function currentView() { return { pos: camera.position.toArray(), target: controls.target.toArray(), fov_deg: camera.fov }; }
 function setView(v) {
+  controls.enableDamping = false;  // what is left of a drag must not push the new view
+  controls.update();
+  controls.enableDamping = true;
   camera.fov = v.fov_deg;
   camera.position.set(...v.pos);
   controls.target.set(...v.target);
