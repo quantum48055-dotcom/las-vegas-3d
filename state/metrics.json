@@ -1,87 +1,93 @@
 {
-  "loop": 44,
+  "loop": 45,
   "G1": {
     "pass": true,
     "build": {
       "tiles": 230,
       "rebuilt": 230,
       "buildings": 42842,
-      "mb": 20.69,
-      "build_s": 250.84
+      "mb": 21.92,
+      "build_s": 271.28
     },
-    "build_s": 251.62,
+    "build_s": 272.18,
     "preview": {
       "blender": "5.3.1",
       "renders": [
         {
           "camera": "day_aerial",
           "objects": 506,
-          "render_s": 126.61,
+          "render_s": 136.74,
           "path": "state/previews/latest/day_aerial.png"
         },
         {
           "camera": "night_street",
           "objects": 519,
-          "render_s": 143.54,
+          "render_s": 161.85,
           "path": "state/previews/latest/night_street.png"
         },
         {
           "camera": "night_high_aerial",
           "objects": 504,
-          "render_s": 79.25,
+          "render_s": 79.9,
           "path": "state/previews/latest/night_high_aerial.png"
         },
         {
           "camera": "west_skyline",
           "objects": 513,
-          "render_s": 60.82,
+          "render_s": 53.37,
           "path": "state/previews/latest/west_skyline.png"
         },
         {
           "camera": "strip_south",
           "objects": 558,
-          "render_s": 85.73,
+          "render_s": 57.44,
           "path": "state/previews/latest/strip_south.png"
+        },
+        {
+          "camera": "shops_day",
+          "objects": 465,
+          "render_s": 24.4,
+          "path": "state/previews/latest/shops_day.png"
         },
         {
           "camera": "street_day",
           "objects": 495,
-          "render_s": 35.98,
+          "render_s": 54.22,
           "path": "state/previews/latest/street_day.png"
         },
         {
           "camera": "strip_night",
           "objects": 519,
-          "render_s": 110.51,
+          "render_s": 62.45,
           "path": "state/previews/latest/strip_night.png"
         },
         {
           "camera": "golden_strip",
           "objects": 508,
-          "render_s": 81.06,
+          "render_s": 56.95,
           "path": "state/previews/latest/golden_strip.png"
         },
         {
           "camera": "lake_night",
           "objects": 493,
-          "render_s": 59.44,
+          "render_s": 68.74,
           "path": "state/previews/latest/lake_night.png"
         },
         {
           "camera": "canopy_night",
           "objects": 464,
-          "render_s": 137.38,
+          "render_s": 51.19,
           "path": "state/previews/latest/canopy_night.png"
         },
         {
           "camera": "sign_night",
           "objects": 458,
-          "render_s": 33.72,
+          "render_s": 50.54,
           "path": "state/previews/latest/sign_night.png"
         }
       ]
     },
-    "preview_s": 713.23,
+    "preview_s": 677.06,
     "errors": []
   },
   "G2": {
@@ -89,126 +95,127 @@
     "mode": "live (headless Chrome, SwiftShader WebGL2)",
     "probe": {
       "calls": 243,
-      "triangles": 2431396,
+      "triangles": 2424512,
       "tilesLoaded": 53,
       "tilesTotal": 230,
       "tilesWanted": 53,
       "tilesStreamed": 53,
       "loads": 53,
       "unloads": 0,
-      "loadMs": 5251,
+      "loadMs": 3338,
       "errors": [],
       "done": true,
       "tier": "desktop",
       "wantedMissing": 0,
-      "cpuMs": 1.4999999999999998,
+      "trafficLanes": 2597,
+      "cpuMs": 13.800000000745058,
       "load": {
         "files": 145,
-        "raw_mb": 12.098962999999994,
-        "transfer_mb": 8.544457000000001,
-        "tiles_mb": 6.9984910000000005
+        "raw_mb": 12.511142999999997,
+        "transfer_mb": 8.956232,
+        "tiles_mb": 7.410194
       },
       "tourTiles": [
-        "far_1",
-        "far_0",
-        "far_2",
-        "far_3",
-        "h_2_4",
-        "ring_far",
         "h_1_4",
-        "h_1_3",
+        "h_2_4",
         "h_2_5",
-        "h_1_5",
+        "h_1_3",
         "h_2_3",
+        "h_1_5",
+        "far_0",
+        "ring_far",
+        "far_1",
         "h_0_5",
         "h_0_4",
-        "h_2_6",
-        "h_1_6",
+        "far_2",
+        "far_3",
         "c_0_3",
-        "h_3_5",
-        "h_3_6",
+        "h_1_6",
+        "h_2_6",
         "h_3_4",
-        "h_1_7",
+        "h_3_6",
+        "h_3_5",
         "h_2_7",
-        "h_4_5",
         "h_4_4",
-        "c_0_4",
+        "h_4_5",
+        "h_1_7",
         "h_3_7",
         "h_4_6",
-        "h_2_8",
+        "c_0_4",
         "h_1_8",
+        "h_2_8",
+        "h_3_8",
         "h_4_7",
         "h_5_6",
         "h_4_8",
-        "h_3_8",
+        "h_1_9",
         "h_2_9",
         "h_5_7",
-        "h_1_9",
         "h_5_8",
         "h_3_9",
-        "h_2_10",
-        "h_3_10",
         "h_4_9",
-        "h_4_10",
+        "h_3_10",
+        "h_2_10",
         "h_5_9",
         "h_6_8",
-        "h_5_10",
+        "h_4_10",
         "h_6_9",
-        "h_3_11",
         "h_2_11",
-        "h_6_10",
-        "h_7_9",
-        "h_5_11",
+        "h_5_10",
+        "h_3_11",
         "h_4_11",
-        "h_5_12",
+        "h_6_10",
+        "h_5_11",
+        "h_7_9",
         "h_6_12",
+        "h_5_12",
         "c_3_6",
         "h_6_11",
-        "h_6_13",
         "h_7_11",
-        "h_7_12",
+        "h_6_13",
         "h_5_13",
-        "h_4_12",
-        "h_3_12",
+        "h_7_12",
         "h_4_13",
+        "h_3_12",
+        "h_4_12",
+        "c_1_6",
         "h_2_12",
         "h_3_13",
-        "c_1_6",
         "h_7_10",
         "c_1_7",
         "c_2_7",
         "h_0_6",
-        "c_0_5",
-        "c_3_4",
         "c_0_6",
-        "h_0_3",
+        "c_3_4",
+        "c_0_5",
         "h_-1_4",
-        "h_3_3",
+        "h_0_3",
         "h_4_3",
         "c_2_2",
+        "h_3_3",
+        "h_2_2",
         "h_3_2",
         "h_1_2",
-        "h_2_2",
         "h_0_2",
         "h_-1_3",
-        "h_2_1",
         "h_-1_2",
         "h_3_1",
+        "h_2_1",
         "h_1_1",
-        "h_-2_2",
-        "h_1_0",
         "h_0_1",
+        "h_1_0",
+        "h_-2_2",
         "h_-1_1",
         "h_2_0",
-        "c_2_1",
         "h_0_0",
+        "c_2_1",
         "h_-2_1",
-        "c_-1_3",
         "h_2_-1",
+        "c_-1_3",
         "h_1_-1",
         "h_-1_0",
-        "h_-2_0",
         "h_0_-1",
+        "h_-2_0",
         "c_-1_2",
         "h_2_-2",
         "h_-1_-1",
@@ -217,67 +224,67 @@
         "h_0_-2",
         "h_-2_-1",
         "c_-1_1",
-        "h_-1_-2",
         "c_2_0",
-        "h_2_-3",
+        "h_-1_-2",
         "h_1_-3",
+        "h_2_-3",
         "h_0_-3",
         "h_-2_-2",
         "h_-1_-3",
         "h_2_-4",
-        "c_1_-1",
         "c_2_-1",
+        "c_1_-1",
         "h_1_-4",
+        "h_-2_-3",
         "h_0_-4",
         "h_-1_-4",
-        "h_-2_-3",
         "h_2_-5",
         "h_1_-5",
         "h_-2_-4",
         "h_0_-5",
         "h_-1_-5",
-        "c_1_-2",
         "h_-2_-5",
-        "h_2_-6",
-        "h_1_-6",
-        "h_0_-6",
+        "c_1_-2",
         "c_2_-2",
+        "h_2_-6",
+        "h_0_-6",
+        "h_1_-6",
         "h_-1_-6",
         "h_-2_-6",
         "c_-2_0",
+        "h_-1_-7",
         "c_-2_-1",
         "h_1_-7",
-        "h_-1_-7",
         "h_2_-7",
         "h_-2_-7",
         "h_0_-7",
-        "h_1_-8",
         "h_0_-8",
-        "h_-1_-8",
+        "h_1_-8",
         "c_-2_-2",
+        "h_-1_-8",
         "h_-2_-8",
-        "h_1_-9",
         "h_0_-9",
-        "c_-2_-3",
-        "h_-1_-9",
+        "h_1_-9",
         "h_-2_-9",
+        "h_-1_-9",
+        "c_-2_-3",
         "c_1_-3",
-        "h_2_-8",
         "h_2_-9",
+        "h_2_-8",
         "h_0_-10",
-        "h_1_-10",
         "h_-1_-10",
+        "h_1_-10",
         "h_2_-10",
-        "c_1_-4",
         "h_-2_-10",
-        "h_-1_-11",
+        "c_1_-4",
         "h_0_-11",
+        "h_-1_-11",
         "c_-2_-4",
         "h_1_-11",
         "c_-2_-5",
         "c_0_-6",
-        "c_1_-6",
         "c_-1_-6",
+        "c_1_-6",
         "c_-2_-6",
         "c_1_-5",
         "c_-3_-3",
@@ -331,9 +338,15 @@
           "file": "state/previews/latest/viewer_strip_south.png"
         },
         {
+          "camera": "shops_day",
+          "calls": 141,
+          "triangles": 2349475,
+          "file": "state/previews/latest/viewer_shops_day.png"
+        },
+        {
           "camera": "street_day",
           "calls": 243,
-          "triangles": 2431396,
+          "triangles": 2424512,
           "file": "state/previews/latest/viewer_street_day.png"
         },
         {
@@ -368,18 +381,18 @@
         }
       ]
     },
-    "secs": 311.05,
+    "secs": 358.1,
     "stderr": ""
   },
   "G3": {
     "pass": true,
-    "initial_mb": 8.544,
-    "initial_raw_mb": 12.099,
+    "initial_mb": 8.956,
+    "initial_raw_mb": 12.511,
     "initial_files": 145,
-    "all_tiles_mb": 24.89,
-    "max_tile_mb": 0.739,
+    "all_tiles_mb": 26.12,
+    "max_tile_mb": 0.809,
     "draw_calls": 243,
-    "tris": 2431396,
+    "tris": 2424512,
     "measured": "probe",
     "budget": {
       "initial_mb": 12.0,
@@ -413,7 +426,7 @@
     "glsl_missing_uniforms": [],
     "main_js_wired": true,
     "pass": true,
-    "secs": 8.28,
+    "secs": 10.3,
     "glsl_runtime": "pass"
   },
   "glsl_runtime": {
@@ -431,8 +444,8 @@
   },
   "determinism": {
     "pass": true,
-    "digest": "1be4f24f3858bfb5",
-    "secs": 295.21,
+    "digest": "da7950170a1976fa",
+    "secs": 347.4,
     "error": null
   },
   "haze_parity": {
@@ -692,7 +705,7 @@
         "visible": 42,
         "missing": [],
         "extra_conservative": 6,
-        "mb": 6.418,
+        "mb": 6.829,
         "pass": true
       },
       {
@@ -701,7 +714,7 @@
         "visible": 45,
         "missing": [],
         "extra_conservative": 8,
-        "mb": 6.994,
+        "mb": 7.443,
         "pass": true
       },
       {
@@ -710,7 +723,7 @@
         "visible": 39,
         "missing": [],
         "extra_conservative": 0,
-        "mb": 5.769,
+        "mb": 6.144,
         "pass": true
       },
       {
@@ -719,7 +732,7 @@
         "visible": 7,
         "missing": [],
         "extra_conservative": 16,
-        "mb": 4.848,
+        "mb": 5.155,
         "pass": true
       },
       {
@@ -728,7 +741,16 @@
         "visible": 35,
         "missing": [],
         "extra_conservative": 7,
-        "mb": 5.937,
+        "mb": 6.285,
+        "pass": true
+      },
+      {
+        "view": "camera:shops_day",
+        "wanted": 49,
+        "visible": 32,
+        "missing": [],
+        "extra_conservative": 12,
+        "mb": 6.618,
         "pass": true
       },
       {
@@ -737,7 +759,7 @@
         "visible": 45,
         "missing": [],
         "extra_conservative": 9,
-        "mb": 6.457,
+        "mb": 6.823,
         "pass": true
       },
       {
@@ -746,7 +768,7 @@
         "visible": 38,
         "missing": [],
         "extra_conservative": 11,
-        "mb": 6.083,
+        "mb": 6.445,
         "pass": true
       },
       {
@@ -755,7 +777,7 @@
         "visible": 37,
         "missing": [],
         "extra_conservative": 11,
-        "mb": 6.008,
+        "mb": 6.364,
         "pass": true
       },
       {
@@ -764,7 +786,7 @@
         "visible": 12,
         "missing": [],
         "extra_conservative": 14,
-        "mb": 4.735,
+        "mb": 5.002,
         "pass": true
       },
       {
@@ -773,7 +795,7 @@
         "visible": 22,
         "missing": [],
         "extra_conservative": 7,
-        "mb": 5.618,
+        "mb": 5.982,
         "pass": true
       },
       {
@@ -782,7 +804,7 @@
         "visible": 38,
         "missing": [],
         "extra_conservative": 8,
-        "mb": 5.16,
+        "mb": 5.532,
         "pass": true
       },
       {
@@ -791,7 +813,7 @@
         "visible": 41,
         "missing": [],
         "extra_conservative": 13,
-        "mb": 6.976,
+        "mb": 7.423,
         "pass": true
       },
       {
@@ -800,7 +822,7 @@
         "visible": 39,
         "missing": [],
         "extra_conservative": 10,
-        "mb": 6.074,
+        "mb": 6.447,
         "pass": true
       },
       {
@@ -809,7 +831,7 @@
         "visible": 22,
         "missing": [],
         "extra_conservative": 10,
-        "mb": 5.169,
+        "mb": 5.462,
         "pass": true
       },
       {
@@ -818,7 +840,7 @@
         "visible": 21,
         "missing": [],
         "extra_conservative": 11,
-        "mb": 5.085,
+        "mb": 5.371,
         "pass": true
       },
       {
@@ -827,7 +849,7 @@
         "visible": 17,
         "missing": [],
         "extra_conservative": 9,
-        "mb": 4.403,
+        "mb": 4.682,
         "pass": true
       },
       {
@@ -836,7 +858,7 @@
         "visible": 22,
         "missing": [],
         "extra_conservative": 7,
-        "mb": 5.618,
+        "mb": 5.982,
         "pass": true
       },
       {
@@ -845,7 +867,7 @@
         "visible": 38,
         "missing": [],
         "extra_conservative": 8,
-        "mb": 5.16,
+        "mb": 5.532,
         "pass": true
       },
       {
@@ -854,7 +876,7 @@
         "visible": 12,
         "missing": [],
         "extra_conservative": 14,
-        "mb": 4.735,
+        "mb": 5.002,
         "pass": true
       },
       {
@@ -863,13 +885,13 @@
         "visible": 0,
         "missing": [],
         "extra_conservative": 0,
-        "mb": 2.891,
+        "mb": 3.085,
         "pass": true
       }
     ],
     "start_camera": "day_aerial",
-    "start_tiles_mb": 6.418,
-    "all_tiles_mb": 20.688,
+    "start_tiles_mb": 6.829,
+    "all_tiles_mb": 21.92,
     "tour": {
       "loads": 286,
       "unloads": 211,
@@ -1240,19 +1262,19 @@
         "h_7_12",
         "h_7_9"
       ],
-      "pop_pct": 0.43,
+      "pop_pct": 0.45,
       "vis_tile_frames": 267814,
       "thrash": 0,
       "pass": true
     },
     "stress": {
       "max_resident": 60,
-      "loads": 697,
-      "unloads": 692,
+      "loads": 748,
+      "unloads": 743,
       "max_evictable": 69,
       "cap_violations": 0,
       "thrash": 7,
-      "pop_pct": 2.03,
+      "pop_pct": 2.28,
       "deterministic": true,
       "pass": true
     },
@@ -1286,7 +1308,7 @@
     "tier": "phone",
     "ratio": 1.5,
     "errors": [],
-    "start_mb": 4.98,
+    "start_mb": 5.61,
     "calls": 105,
     "triangles": 569322,
     "budget": {
@@ -1321,6 +1343,11 @@
         "triangles": 379437
       },
       {
+        "camera": "shops_day",
+        "calls": 68,
+        "triangles": 454762
+      },
+      {
         "camera": "street_day",
         "calls": 105,
         "triangles": 569322
@@ -1352,7 +1379,7 @@
       }
     ],
     "pass": true,
-    "secs": 78.21
+    "secs": 85.19
   },
   "ui": {
     "pass": true,
@@ -1382,21 +1409,21 @@
       "phone_fits": true,
       "error_offers_retry": true
     },
-    "fly_samples": 87,
+    "fly_samples": 45,
     "jets_moved_m": 7.83,
     "lowest_camera_m": 17.9,
     "pano": {
-      "like_live": 0.954,
-      "like_mirrored": 0.798
+      "like_live": 0.952,
+      "like_mirrored": 0.796
     },
     "crossfade": {
-      "far_to_half": 4.21,
-      "half_to_tile": 4.19,
-      "far_to_tile": 7.35
+      "far_to_half": 4.37,
+      "half_to_tile": 4.36,
+      "far_to_tile": 7.59
     },
-    "cpu_ms_per_frame": 119.07,
+    "cpu_ms_per_frame": 13.97,
     "errors": [],
-    "secs": 326.42
+    "secs": 325.77
   },
   "functions_only": {
     "pass": true,
@@ -1458,9 +1485,9 @@
       }
     },
     "ground_rgb": [
-      188,
-      174,
-      157
+      193,
+      176,
+      161
     ],
     "unseen_landmarks": [],
     "ground_warm": true,
@@ -1481,11 +1508,11 @@
     },
     "haze": {
       "pass": true,
-      "toward_sky_frac": 0.65,
+      "toward_sky_frac": 0.642,
       "fg": [
-        143,
-        137,
-        132
+        144,
+        138,
+        133
       ],
       "ridge": [
         170,
@@ -1625,23 +1652,24 @@
   "match": {
     "pass": true,
     "mean_abs_srgb": {
-      "day_aerial": 3.62,
+      "day_aerial": 3.65,
       "night_street": 6.58,
-      "night_high_aerial": 5.89,
-      "west_skyline": 4.63,
-      "strip_south": 4.06,
-      "street_day": 9.25,
-      "strip_night": 5.04,
-      "golden_strip": 5.78,
+      "night_high_aerial": 5.93,
+      "west_skyline": 4.66,
+      "strip_south": 4.05,
+      "shops_day": 9.56,
+      "street_day": 9.27,
+      "strip_night": 5.19,
+      "golden_strip": 5.84,
       "lake_night": 7.21,
-      "canopy_night": 9.45,
-      "sign_night": 7.43
+      "canopy_night": 9.49,
+      "sign_night": 7.76
     }
   },
   "lod": {
     "tiles": 225,
     "far_tiles": 4,
-    "far_mb": 2.26,
+    "far_mb": 2.45,
     "cells": 464,
     "unique": true,
     "fade_in_s": 0.6,
@@ -1698,6 +1726,10 @@
     "not_ignored": [],
     "pass": true
   },
+  "films": {
+    "pass": null,
+    "note": "no films rendered here"
+  },
   "flat_facade_u": {
     "pass": true,
     "parts": [
@@ -1745,8 +1777,8 @@
       ],
       "radius_px": 20.3,
       "shell_lum": 0.613,
-      "ground_lum_median": 0.102,
-      "ratio": 6.03,
+      "ground_lum_median": 0.103,
+      "ratio": 5.97,
       "hue_spread_deg": 140.5,
       "pass": true
     },
@@ -1761,7 +1793,7 @@
     },
     "day_bloom_led_off": true,
     "pass": true,
-    "secs": 1.79
+    "secs": 1.59
   },
   "auto_subscores": {
     "geo_fidelity": 21.0,
@@ -1769,5 +1801,5 @@
   },
   "gates_automated_pass": true,
   "tiles": 230,
-  "eval_s": 1378.8
+  "eval_s": 1369.8
 }

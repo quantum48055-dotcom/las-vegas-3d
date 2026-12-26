@@ -75,6 +75,10 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 `lv_awning` (`web/facade.glsl`, `blender/facade_nodes.py`, `eval/facade_ref.py`; `data/facade.json awning`) hangs coloured cloth over most shopfronts. Props marked `LV_LIT` in `web/zones.js` catch the streetlights from above.
 
+## Films and stills (loops 45 and 46)
+
+`python3 blender/cinematic.py --clips all --stills all --quality previews` renders `data/cinematic.json`: a night flyover along the viewer's own tour, a pull-back to the whole valley, six stills. Frames are kept, so a stopped run carries on; `eval/film_check.py` checks them.
+
 ## Phones (loop 37)
 
 A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4.4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.

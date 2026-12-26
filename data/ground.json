@@ -28,7 +28,7 @@
  "glow_quality": 50,
  "lawn_min_m": 9,
  "lawn_trees": 0.05,
- "detail": 0.45,
+ "detail": 0.75,
  "detail_asphalt": 0.2,
  "roof": {
   "dark": 0.55,

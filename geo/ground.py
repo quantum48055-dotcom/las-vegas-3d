@@ -113,8 +113,10 @@ def road_wear(lin, code, g, e0, n0, res):
     im = Image.new("L", (n, n))
     d = ImageDraw.Draw(im)
     far = n * res + 60
-    for _, w, p in road_lines():
+    for cl, w, p in road_lines():
         q = p - (e0 - PAD, n0 - PAD)
+        if w > (45.1, 45.1, 30, 16, 16)[cl] or np.hypot(*np.diff(p, axis=0).T).sum() < 2 * w:  # the width of a yard, not of a street
+            continue
         if (q.max(0) > -60).all() and (q.min(0) < far).all():
             d.line([tuple(v) for v in q / res], fill=255, width=max(2, int(round((w - 1.0) / res))), joint="curve")
     c = ground_classes(code, g)

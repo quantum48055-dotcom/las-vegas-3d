@@ -18,7 +18,8 @@ vec3 lv_zones(vec3 p, vec3 n) {
     float d2 = dot(v, v), r2 = uZoneA[i].w * uZoneA[i].w;
     float near = min(1.0, r2 / max(d2, 1e-3));
     if (dot(ab, ab) > 16.0 * r2) near = sqrt(near);  // a long source fades with the distance, a compact one with its square
-    sum += uZoneC[i] * near * clamp(dot(n, v) / sqrt(max(d2, 1e-3)) * 0.8 + 0.2, 0.0, 1.0);
+    float wrap = 0.2 + 0.35 * min(1.0, sqrt(r2 / max(d2, 1e-3)));  // a big source close by reaches round the corners (loop 45)
+    sum += uZoneC[i] * near * clamp(dot(n, v) / sqrt(max(d2, 1e-3)) * (1.0 - wrap) + wrap, 0.0, 1.0);
   }
   return sum;
 }

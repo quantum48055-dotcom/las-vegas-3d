@@ -91,6 +91,24 @@
       "ui": true
     },
     {
+      "id": "shops_day",
+      "pos": [
+        1335,
+        3.36,
+        -2735
+      ],
+      "target": [
+        1298,
+        6.5,
+        -2806
+      ],
+      "fov_deg": 60,
+      "preset": "day",
+      "role": "check",
+      "radius_m": 900,
+      "label": "Shops by day"
+    },
+    {
       "id": "street_day",
       "pos": [-9, 24.6, 975],
       "target": [6, 27.5, 850],

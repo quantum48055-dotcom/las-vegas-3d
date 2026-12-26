@@ -1,0 +1,20 @@
+{
+  "_note": "Loops 42 to 44 (P6): clips and stills for blender/cinematic.py. tour clips follow the viewer's night flyover (manifest.tour) from lap share u0 to u1; move clips glide between two views on a smooth curve. seconds x fps frames; reach_m: detailed tiles around the path. previews: what a CPU renders here; finals: what colab/render_l4.ipynb asks for; tiny: its dry run.",
+  "previews": {"size": [640, 360], "samples": 12, "step": 2, "still_size": [1920, 1080], "still_samples": 32},
+  "finals": {"size": [1920, 1080], "samples": 128, "step": 1, "still_size": [3840, 2160], "still_samples": 512},
+  "tiny": {"size": [160, 90], "samples": 2, "step": 80, "still_size": [192, 108], "still_samples": 2},
+  "fps": 24,
+  "clips": [
+    {"id": "night_flyover", "kind": "tour", "u0": 0.232, "u1": 0.274, "seconds": 10, "preset": "night", "fov_deg": 50, "reach_m": 2400},
+    {"id": "valley_pullback", "kind": "move", "seconds": 8, "preset": "golden", "reach_m": 3000,
+     "from": {"pos": [820, 60, 1150], "target": [700, 70, 300], "fov_deg": 46}, "to": {"pos": [3900, 1750, 4300], "target": [300, 60, -700], "fov_deg": 50}}
+  ],
+  "stills": [
+    {"id": "01_strip_at_night", "pos": [1560, 190, -760], "target": [820, 45, 40], "fov_deg": 40, "preset": "night", "radius_m": 2600},
+    {"id": "02_lake_show", "pos": [16, 37.8, 714], "target": [-104, 41, 770], "fov_deg": 50, "preset": "night", "radius_m": 1600},
+    {"id": "03_tower_golden_hour", "pos": [1010, 95, -2640], "target": [1490.6, 170, -3102.4], "fov_deg": 46, "preset": "golden", "radius_m": 3000},
+    {"id": "04_canopy", "pos": [2388.43, -1.87, -5743.73], "target": [2467.5, 11.03, -5705.0], "fov_deg": 60, "preset": "night", "radius_m": 1000},
+    {"id": "05_boulevard_by_day", "pos": [-9, 24.6, 975], "target": [6, 27.5, 850], "fov_deg": 55, "preset": "day", "radius_m": 1600},
+    {"id": "06_valley_from_the_west", "pos": [-3400, 620, 2600], "target": [700, 60, -200], "fov_deg": 38, "preset": "golden", "radius_m": 4200}
+  ]
+}
