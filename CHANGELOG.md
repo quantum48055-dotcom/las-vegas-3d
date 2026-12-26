@@ -56,3 +56,7 @@ One line per loop of the 50-loop run: what it brought and the score out of 100. 
 | 48 | 96 | undone | Pavements round street corners, no gaps between ground tiles, towers checked against raw laser data |
 | 49 | 97 | kept | Coloured shop goods, canopy mirrored in glass, junctions with round kerbs and medians, no parked cars in driving lanes |
 | 50 | 97 | kept | Release: junction paint and lamps, glow as in Blender, films and stills of the final city, bundles |
+
+## WebGPU version (after loop 50, `webgpu/`)
+
+The viewer redrawn on WebGPU: wall, window, screen and neon patterns in WGSL, trees, people and cars picked and moved by compute shaders, own lake mirror, glow and colour chain. Blender bakes the light of streets and walls and the reflections of glass towers for midday, golden hour and night; the browser adds sun, windows and movement. Opens by double click on Windows. Mean colour difference to Blender over twelve cameras (`eval/webgpu_compare.py`): 6.4 of 255, loop 50 viewer 6.9; closer in nine of twelve views, slightly further off in shops_day, strip_south and west_skyline.

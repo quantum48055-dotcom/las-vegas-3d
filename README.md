@@ -17,6 +17,10 @@ python -m http.server -d web 8000     # in the unpacked folder or the repository
 - "Copy link" keeps the view, the time and the open place in the address. A phone gets a lighter city by itself (`?tier=phone` forces it).
 - The page loads three.js from a public CDN (`web/index.html` pins the version), so it needs the internet once.
 
+## The WebGPU version
+
+`webgpu/` draws the same city with WebGPU and light that Blender made beforehand; it opens on Windows by double click, without a server. See `webgpu/README.md`.
+
 ## Build it again (Windows, Linux, macOS)
 
 Python 3.11 or newer and Node 20 or newer. In the repository folder (on Linux `bash scripts/bootstrap.sh` does the first two lines):
@@ -57,6 +61,7 @@ Works with Blender 5.2 or newer. Build once first (the step above), then on **Wi
 | `data/` | every number and every input: places, landmarks, lighting, facades, neon, water show, cameras, films; heights and lidar features |
 | `geo/` | the build: buildings, ground, roads, props, landmarks, tiles |
 | `web/` | the viewer and the built city |
+| `webgpu/` | the WebGPU viewer and Blender's light for it |
 | `blender/` | the same city in Cycles: previews, panoramas, films |
 | `colab/`, `scripts/` | the L4 notebook, set-up and final renders |
 | `eval/` | the tests: `python eval/run_eval.py --loop N` (budgets, parity of both renderers, a real browser, phone, links, keys) |
