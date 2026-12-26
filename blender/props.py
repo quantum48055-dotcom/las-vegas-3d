@@ -128,6 +128,9 @@ def set_lamp_emission(preset):
         next(n for n in m.node_tree.nodes if n.label == "LV_lamp_emission").inputs[1].default_value = float(preset.get("lamp_emission", 0.0))
 
 
+FLAT = ("lane_dash", "lane_line", "lane_yellow", "zebra")
+
+
 def add_props(tiles, cam_pos):
     """cam_pos: one camera position or a path of them (the nearest counts)."""
     types = load_json("web/tiles/manifest.json").get("props", [])
@@ -140,5 +143,8 @@ def add_props(tiles, cam_pos):
         for key, sel in (("near", d < t["near_m"]), ("simple", (d >= t["near_m"]) & (d < t["max_m"]))):
             q = sel & (a[:, 3] == k)
             if q.any():
-                out.append(bake(f"props_{t['name']}_{key}", t[key], a[q], mat, t["max_m"], d[q], t.get("tints")).name)
+                ob = bake(f"props_{t['name']}_{key}", t[key], a[q], mat, t["max_m"], d[q], t.get("tints"))
+                if t["name"] in FLAT:  # paint lies a few centimetres above the road mesh: it must not shade it
+                    ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
+                out.append(ob.name)
     return out

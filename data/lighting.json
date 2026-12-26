@@ -230,6 +230,11 @@
     "blender_size": 0.6,
     "viewer_scale": 0.17
   },
+  "street_light": {
+    "_note": "Loop 43: the light the lit street throws up on walls, trees and cars in the viewer (web/zones.js lv_street); Cycles traces it. fade_m: height at which half of it is left.",
+    "color": [1.25, 0.85, 0.45],
+    "fade_m": 16
+  },
   "openness": {
     "_note": "Loop 40: the viewer's sky light on ground, roofs and props is scaled by mix(bounce, 1, share of the sky they see), geo/openness.py.",
     "bounce": 0.3

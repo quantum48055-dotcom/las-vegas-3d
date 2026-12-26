@@ -27,8 +27,11 @@
  "lamp_glint": 0.9,
  "glow_quality": 50,
  "lawn_min_m": 9,
+ "lawn_trees": 0.05,
+ "detail": 0.45,
+ "detail_asphalt": 0.2,
  "roof": {
-  "dark": 0.7,
+  "dark": 0.55,
   "bright": 1.15,
   "raised": 0.22,
   "foot": 0.55

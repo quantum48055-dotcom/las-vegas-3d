@@ -32,21 +32,21 @@ export function placeCars(lane, t, step, endsM, put) {
 function streakMaterial(cfg, uniforms) {
   const k = cfg.streak;
   return new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uSize: { value: new THREE.Vector2(k.half_len, k.half_wid) }, uWiden: { value: k.widen }, uTrail: { value: new THREE.Vector2(k.stretch, k.max_len) }, uFar: { value: cfg.far_m },
+    uniforms: { ...uniforms, uSize: { value: new THREE.Vector2(k.half_len, k.half_wid) }, uWiden: { value: k.widen }, uPixel: { value: 0 }, uTrail: { value: new THREE.Vector2(k.stretch, k.max_len) }, uFar: { value: cfg.far_m },
       uBeam: { value: new THREE.Vector3(...k.beam).multiplyScalar(k.beam_l) }, uTail: { value: new THREE.Vector3(...k.tail).multiplyScalar(k.tail_l) } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: `#include <common>
 #include <logdepthbuf_pars_vertex>
-attribute vec4 aCar; attribute float aSize; uniform vec2 uSize; uniform float uWiden; uniform vec2 uTrail; uniform float uFar; uniform float uHaze; varying vec2 vP; varying float vK;
+attribute vec4 aCar; attribute float aSize; uniform vec2 uSize; uniform float uWiden; uniform float uPixel; uniform vec2 uTrail; uniform float uFar; uniform float uHaze; varying vec2 vP; varying float vK;
 void main() {
-  float d = distance(aCar.xyz, cameraPosition), wide = max(uSize.y, d * uWiden);
+  float d = distance(aCar.xyz, cameraPosition), wide = max(uSize.y, d * uWiden), drawn = max(wide, 0.9 * d * uPixel);  // never thinner than the pixels can carry, with the light spread over it (loop 47)
   float len = clamp(d * uTrail.x, uSize.x, uTrail.y);  // far cars draw longer trails, dimmed so that the light stays the same (loop 33)
-  vec2 q = position.xy * vec2(len, wide) * aSize;
+  vec2 q = position.xy * vec2(len, drawn) * aSize;
   float c = cos(aCar.w), s = sin(aCar.w);
   vec4 mvPosition = viewMatrix * vec4(aCar.xyz + vec3(c * q.x + s * q.y, 0.22, -s * q.x + c * q.y), 1.0);
   mvPosition.xyz *= 1.0 - 0.006 * smoothstep(300.0, 1200.0, d);  // same pixel, a little nearer: the coarse far ground no longer covers the streaks (loop 39)
   vP = position.xy;
-  vK = uSize.y / wide * sqrt(uSize.x / len) * exp(-pow(uHaze * mvPosition.z, 2.0)) * (1.0 - smoothstep(0.85 * uFar, uFar, d));
+  vK = uSize.y / drawn * sqrt(uSize.x / len) * exp(-pow(uHaze * mvPosition.z, 2.0)) * (1.0 - smoothstep(0.85 * uFar, uFar, d));
   gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
 }`,
@@ -76,6 +76,8 @@ export function newTraffic(data, scene, uniforms, bodyMesh) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
   mesh.name = 'traffic_streaks';
+  const buffer = new THREE.Vector2();
+  mesh.onBeforeRender = (renderer, _, cam) => { mesh.material.uniforms.uPixel.value = 2 * Math.tan(cam.fov * Math.PI / 360) / renderer.getDrawingBufferSize(buffer).y; mesh.material.uniformsNeedUpdate = true; };
   scene.add(mesh, bodyMesh);
   return { data, lanes, mesh, body: bodyMesh, car, size, cars: 0 };
 }

@@ -15,14 +15,21 @@ def _m(nt, op, a, b=None, c=None):
     return n.outputs[0]
 
 
+def _clock(nt, x, label):
+    """x + a constant that set_neon_time moves."""
+    out = _m(nt, "ADD", x, 0.0)
+    out.node.label = label
+    return out
+
+
 def pattern_channels(nt, u, v, rgb, prog, p):
     """The three channels of lv_neon at t = 0."""
     dx = _m(nt, "MULTIPLY", _m(nt, "SUBTRACT", _m(nt, "FRACT", _m(nt, "DIVIDE", u, p["bulb_every_m"])), 0.5), p["bulb_every_m"])
     dy = _m(nt, "MULTIPLY", _m(nt, "SUBTRACT", v, 0.5), p["ribbon_m"])
     dist = _m(nt, "SQRT", _m(nt, "ADD", _m(nt, "MULTIPLY", dx, dx), _m(nt, "MULTIPLY", dy, dy)))
-    on = _m(nt, "MULTIPLY_ADD", _m(nt, "LESS_THAN", _m(nt, "FRACT", _m(nt, "DIVIDE", u, p["chase_m"])), 0.5), 1.0 - p["chase_low"], p["chase_low"])
+    on = _m(nt, "MULTIPLY_ADD", _m(nt, "LESS_THAN", _m(nt, "FRACT", _clock(nt, _m(nt, "DIVIDE", u, p["chase_m"]), "LV_chase")), 0.5), 1.0 - p["chase_low"], p["chase_low"])
     bulb = _m(nt, "MULTIPLY", _m(nt, "MULTIPLY", _m(nt, "LESS_THAN", dist, p["bulb_r_m"]), on), 1.8)
-    w = _m(nt, "MULTIPLY_ADD", _m(nt, "SINE", _m(nt, "MULTIPLY", u, 6.2831853 / p["wave_m"])), 0.5, 0.5)
+    w = _m(nt, "MULTIPLY_ADD", _m(nt, "SINE", _clock(nt, _m(nt, "MULTIPLY", u, 6.2831853 / p["wave_m"]), "LV_wave")), 0.5, 0.5)
     steady, waving = _m(nt, "LESS_THAN", prog, 0.25), _m(nt, "GREATER_THAN", prog, 0.75)
     bulbs = _m(nt, "SUBTRACT", _m(nt, "SUBTRACT", 1.0, steady), waving)
     base = _m(nt, "MULTIPLY_ADD", bulbs, bulb, steady)
@@ -32,6 +39,16 @@ def pattern_channels(nt, u, v, rgb, prog, p):
         wave = _m(nt, "ADD", c, _m(nt, "MULTIPLY", _m(nt, "SUBTRACT", nxt, c), w))
         out.append(_m(nt, "ADD", _m(nt, "MULTIPLY", c, base), _m(nt, "MULTIPLY", wave, waving)))
     return out
+
+
+def set_neon_time(t):
+    """Chase and colour waves at time t, in place (a film's frames); as in web/neon.glsl."""
+    p = load_json("data/neon.json")
+    shift = {"LV_chase": -t * p["chase_speed"], "LV_wave": -t * p["wave_speed"]}
+    for m in bpy.data.materials:
+        for n in m.node_tree.nodes if m.node_tree else ():
+            if n.label in shift:
+                n.inputs[1].default_value = shift[n.label]
 
 
 def apply_neon(preset):

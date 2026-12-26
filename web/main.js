@@ -8,13 +8,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { blendPresets, blendLight, todSegment, tourView, flightView, presetT } from './tod.js';
 import { newSkyDome, newEnvironment, refreshEnvironment, applySky, setupShadows, updateShadows } from './sky.js';
 import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js';
 import { FACADE_UNIFORMS, LED_UNIFORMS, neonUniforms, roomUniforms } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
 import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
-import { patchZones, setZones, loadOpenness } from './zones.js';
+import { patchZones, setZones, loadOpenness, setStreetLight } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
 import { newLake, updateLake } from './lake.js';
@@ -66,6 +67,12 @@ const gradePass = new ShaderPass({
 });
 composer.addPass(gradePass);
 composer.addPass(new OutputPass());
+// The 4x edges are averaged in linear light, so a lamp or lit window next to the night stays jagged after the tone curve; FXAA
+// smooths what is left on the finished picture (loop 43).
+const edges = new FXAAPass();
+edges.material.fragmentShader = edges.material.fragmentShader.replace('_SubpixelBlending = 1.0', '_SubpixelBlending = 0.0')
+  .replace('return l.contrast < threshold;', 'return l.contrast < threshold || (l.m > max(l.n, l.s) && l.m > max(l.e, l.w));  // a light of one pixel stays');
+composer.addPass(edges);
 function draw() {
   if (pano.id && pano.fade >= 1) { drawPano(pano, renderer, camera); return; }
   refreshEnvironment(environment, scene);
@@ -124,6 +131,7 @@ function applyFacade(o) {
     sh.uniforms.uRoom2 = { value: new THREE.Vector3(...roomUniforms(fp).uRoom2) };
     sh.uniforms.uShop = { value: new THREE.Vector4(...roomUniforms(fp).uShop) };
     sh.uniforms.uGoods = { value: new THREE.Vector3(...roomUniforms(fp).uGoods) };
+    sh.uniforms.uGoods2 = { value: new THREE.Vector4(...roomUniforms(fp).uGoods2) };
     sh.uniforms.uRelief = { value: new THREE.Vector4(...roomUniforms(fp).uRelief) };
     sh.uniforms.uStShop = { value: fp.styles.map((s) => s.shop) };
     sh.uniforms.uWashCol = { value: manifest.neon.washes.map((w) => new THREE.Vector3(...w)) };
@@ -308,6 +316,7 @@ function applyTime(t) {
   facadeUniforms.uWinEmission.value = p.window_emission || 0.0;
   ledUniforms.uLedEmission.value = p.led_emission || 0.0;
   groundGlow = p.ground_glow || 0.0;
+  setStreetLight(manifest.lighting.street_light, groundGlow);
   for (const m of groundMaterials) m.emissiveIntensity = groundGlow;
   propUniforms.uLampEmission.value = p.lamp_emission || 0.0;
   setZones(manifest.zones, p.led_emission || 0, p.landmark_glow || 0);

@@ -42,7 +42,7 @@ const N = 512;
       gl.uniform2f(u('uStep'), ...c.step);
       for (const [k, n] of Object.entries(P.FACADE_UNIFORMS)) gl.uniform1f(u(n), data.facade[k]);
       for (const [k, n] of Object.entries(P.LED_UNIFORMS)) gl.uniform1f(u(n), data.led[k]);
-      { const r = P.roomUniforms(data.facade); gl.uniform4f(u('uRoom'), ...r.uRoom); gl.uniform3f(u('uRoom2'), ...r.uRoom2); gl.uniform4f(u('uShop'), ...r.uShop); gl.uniform4f(u('uRelief'), ...r.uRelief); gl.uniform3f(u('uGoods'), ...r.uGoods); }
+      { const r = P.roomUniforms(data.facade); gl.uniform4f(u('uRoom'), ...r.uRoom); gl.uniform3f(u('uRoom2'), ...r.uRoom2); gl.uniform4f(u('uShop'), ...r.uShop); gl.uniform4f(u('uRelief'), ...r.uRelief); gl.uniform3f(u('uGoods'), ...r.uGoods); gl.uniform4f(u('uGoods2'), ...r.uGoods2); }
       for (const [n, v] of Object.entries(P.neonUniforms(data.neon))) gl.uniform4f(u(n), ...v);
       gl.uniform3f(u('uLedA'), ...data.led.color_a);
       gl.uniform3f(u('uLedB'), ...data.led.color_b);

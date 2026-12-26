@@ -20,25 +20,42 @@ CELL = 500
 PAD = 40
 
 
+@lru_cache(maxsize=1)
+def bare_soil():
+    """(mask, first i, first j) of the bright ground that is soil, not grass (geo/lawns.py), row 0 = south; None before its first run."""
+    from PIL import Image
+    p, cells = os.path.join(ROOT, "data", "lidar", "bare_soil.webp"), [f[:-5].split("_") for f in os.listdir(SURF_DIR) if f.endswith(".webp")]
+    if not os.path.exists(p):
+        return None
+    return np.asarray(Image.open(p).convert("L")) > 127, min(int(c[0]) for c in cells), min(int(c[1]) for c in cells)
+
+
 @lru_cache(maxsize=256)
-def surface_cell(i, j):
-    """500 x 500 surface codes, row 0 = south, or None. Context cells are stored at 2 m and repeated to 1 m."""
+def surface_cell(i, j, raw=False):
+    """500 x 500 surface codes, row 0 = south, or None. Context cells are stored at 2 m and repeated to 1 m. Soil as bright as grass is toned
+    down to soil (raw: as measured)."""
     from PIL import Image
     p = os.path.join(SURF_DIR, f"{i}_{j}.webp")
     if not os.path.exists(p):
         return None
     a = np.asarray(Image.open(p).convert("RGB"))[..., 0][::-1]
-    return a if a.shape[0] == CELL else np.repeat(np.repeat(a, 2, 0), 2, 1)
+    a = a if a.shape[0] == CELL else np.repeat(np.repeat(a, 2, 0), 2, 1)
+    if raw or bare_soil() is None:
+        return a
+    m, i0, j0 = bare_soil()
+    k = CELL // 4
+    m = np.repeat(np.repeat(m[(j - j0) * k:(j - j0 + 1) * k, (i - i0) * k:(i - i0 + 1) * k], 4, 0), 4, 1)
+    return np.where(m & (a < 32), np.minimum(a, 27), a).astype(np.uint8)
 
 
-def surface_window(e0, n0, size, pad=PAD):
+def surface_window(e0, n0, size, pad=PAD, raw=False):
     """Codes over [e0 - pad, e0 + size + pad) x [n0 - pad, ...) at 1 m; missing cells read as bare soil (tone 24)."""
     w = size + 2 * pad
     out = np.full((w, w), 24, np.uint8)
     x0, y0 = int(e0 - pad), int(n0 - pad)
     for j in range(y0 // CELL, (y0 + w - 1) // CELL + 1):
         for i in range(x0 // CELL, (x0 + w - 1) // CELL + 1):
-            c = surface_cell(i, j)
+            c = surface_cell(i, j, raw)
             if c is None:
                 continue
             ax, ay = i * CELL - x0, j * CELL - y0
@@ -78,6 +95,9 @@ def albedo_map(code, g, seed):
     out = np.where(c["lawn"][..., None], col("lawn") * (0.8 + 0.4 * t), out)
     out = np.where(c["tree"][..., None], out * 0.55 + col("planting") * 0.45, out)
     out = np.where(c["roof"][..., None], col("concrete") * 0.6, out)
+    # What the laser saw finer than the classes: tyre tracks, patches, bay lines, trodden soil (loop 44).
+    fine = np.clip((ndi.gaussian_filter(c["tone"], 1.0) - ndi.gaussian_filter(c["tone"], 14)) / 3, -1, 1) * np.where(c["roof"], 0, np.where(c["asphalt"], g["detail_asphalt"], g["detail"]))
+    out = out * (1.0 + fine[..., None])
     rng = np.random.default_rng(seed)
     out = out * (1.0 + g["grain"] * (ndi.gaussian_filter(rng.standard_normal(code.shape), 1.2)[..., None] * 2.0))
     return np.where(c["water"][..., None], col("water"), out)

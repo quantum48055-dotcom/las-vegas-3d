@@ -67,6 +67,10 @@ python3 -m geo.lidar_features --surface    # one-off, ~4 min: -> data/lidar/ (co
 
 `geo/roads.py crossings` paints zebra crossings and stop lines before the junctions, `geo/ground.py road_wear` greys bright concrete inside the measured roadway, `geo/buildings.py crown_of` lifts the top of each published tower to its real height.
 
+## Street light on walls, soil or grass, floors for the panoramas (loop 43)
+
+`geo/openness.py` also writes the light lying on the streets, and `web/zones.js lv_street` lets walls, trees and cars above it catch it. `python3 -m geo.lawns` (one-off) tells grass from pale soil by the trees around it; `geo/ground.py` keeps tyre tracks and bay lines from the laser. `blender/footing.py` paves the ground and rails the tower deck in the panoramas.
+
 ## Phones (loop 37)
 
 A touch screen up to 820 px wide gets the phone tier of `data/quality.json`: under 600 000 triangles and 150 draw calls at every camera, about 4.4 MB at the start. `?tier=phone` or `?tier=desktop` in the address overrides it.

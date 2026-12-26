@@ -38,14 +38,27 @@ vec3 lv_zone_mirror(vec3 p, vec3 dir) {
 
 // Sky openness (loop 40, geo/openness.py): the share of the sky that ground, roofs and props see between the buildings scales the sky light.
 // What the walls hide they give back in part: `bounce` of it, from data/lighting.json openness.
-export const openUniforms = { uOpenMap: { value: null }, uOpenRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uOpenBounce: { value: 1 } };
+export const openUniforms = { uOpenMap: { value: null }, uOpenRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uOpenBounce: { value: 1 },
+  uStreetMap: { value: new THREE.Vector4(1, 0, 0, 1) }, uStreetLight: { value: new THREE.Vector4(0, 0, 0, 10) } };
 const OPEN = `
 uniform sampler2D uOpenMap; uniform vec4 uOpenRect; uniform float uOpenBounce;
+uniform vec4 uStreetMap;    // share of the picture's width that is the sky map; peak of the street light; lowest ground; span of the ground heights
+uniform vec4 uStreetLight;  // colour x preset, height over which the light of the street fades on a wall
 float lv_open(vec3 vp, float weight) {
   vec3 w = cameraPosition + vp * mat3(viewMatrix);  // view space back to the world
   vec2 q = vec2(w.x - uOpenRect.x, uOpenRect.y + w.z) / uOpenRect.zw;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0;
+  q.x = min(q.x * uStreetMap.x, uStreetMap.x - 0.0004);
   return mix(1.0, mix(uOpenBounce, 1.0, texture2D(uOpenMap, q).r), weight);
+}
+// The lit street seen from a wall, a tree or a car above it (loop 43): what faces the ground gets half of the ground's light, fading with height.
+vec3 lv_street(vec3 vp, float up) {
+  vec3 w = cameraPosition + vp * mat3(viewMatrix);
+  vec2 q = vec2(w.x - uOpenRect.x, uOpenRect.y + w.z) / uOpenRect.zw;
+  if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998) return vec3(0.0);
+  q = vec2(mix(uStreetMap.x, 1.0, q.x), q.y * 0.5);
+  float g = texture2D(uOpenMap, q).r, h = w.y - (uStreetMap.z + uStreetMap.w * texture2D(uOpenMap, q + vec2(0.0, 0.5)).r);
+  return uStreetLight.rgb * (g * g * uStreetMap.y * (0.5 - 0.5 * up) / (1.0 + pow(max(h, 0.0) / uStreetLight.w, 2.0)));
 }
 `;
 export async function loadOpenness(info, bounce) {
@@ -56,13 +69,20 @@ export async function loadOpenness(info, bounce) {
   openUniforms.uOpenMap.value = t;
   openUniforms.uOpenRect.value.set(info.west, info.north, info.width_m, info.depth_m);
   openUniforms.uOpenBounce.value = bounce;
+  openUniforms.uStreetMap.value.set(info.sky_part, info.street.peak, info.street.low_m, info.street.span_m);
+}
+
+// cfg: data/lighting.json street_bounce_night; glow: the preset's ground_glow, the same scale as the pools on the ground.
+export function setStreetLight(cfg, glow) {
+  openUniforms.uStreetLight.value.set(cfg.color[0] * glow, cfg.color[1] * glow, cfg.color[2] * glow, cfg.fade_m);
 }
 
 export function patchZones(sh) {
   Object.assign(sh.uniforms, zoneUniforms, openUniforms);
   sh.fragmentShader = OPEN + sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
-  { float lvSky = lv_open(-vViewPosition, smoothstep(0.35, 0.8, abs((vec4(normal, 0.0) * viewMatrix).y)));
-    reflectedLight.indirectDiffuse *= lvSky; reflectedLight.indirectSpecular *= lvSky; }`);
+  { float lvUp = (vec4(normal, 0.0) * viewMatrix).y, lvSky = lv_open(-vViewPosition, smoothstep(0.35, 0.8, abs(lvUp)));
+    reflectedLight.indirectDiffuse *= lvSky; reflectedLight.indirectSpecular *= lvSky;
+    if (uStreetLight.r > 0.0) reflectedLight.indirectDiffuse += material.diffuseColor * lv_street(-vViewPosition, lvUp); }`);
   sh.fragmentShader = GLSL + sh.fragmentShader.replace('#include <lights_fragment_end>',
     '#include <lights_fragment_end>\nreflectedLight.directDiffuse += material.diffuseColor * lv_zones(-vViewPosition, normal);\n' +
     'reflectedLight.directSpecular += material.specularColor * (1.0 - material.roughness) * lv_zone_mirror(-vViewPosition, reflect(-normalize(vViewPosition), normal));');

@@ -93,8 +93,8 @@ def fronds(count, segs, c, droop):
         i = [q for s in range(segs) for q in (s, s + 1, segs + 1 + s, s + 1, segs + 2 + s, segs + 1 + s)]
         n = np.tile([out[0] * 0.35, 0.94, out[2] * 0.35], (len(p), 1))
         col = c["frond"] if ring < 2 else (np.asarray(c["frond"]) * 0.55 + np.asarray(c["frond_dry"]) * 0.45)
-        parts.append((p, n, col, 0.0, i))
-        parts.append((p, n * [1, 0.2, 1], np.asarray(col) * 0.6, 0.0, i[::-1]))
+        parts.append((p, n, col, -0.25, i))  # -0.25: the viewer shades it as part of a dense crown (web/props.js)
+        parts.append((p, n * [1, 0.2, 1], np.asarray(col) * 0.6, -0.25, i[::-1]))
     return parts
 
 

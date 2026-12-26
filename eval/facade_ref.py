@@ -51,7 +51,10 @@ def facade_ref(u, v, seed, occupancy, p, st=(0.0, 0.0, 0.0, 0.0)):
     x = (np.mod(u / p["bay_w_m"], 1.0) * p["bay_w_m"] - (p["bay_w_m"] - w) / 2) / w
     y = (np.mod(v / p["floor_h_m"], 1.0) * p["floor_h_m"] - sill) / hgt
     r = (a - np.floor(a)) * f(6.17) + (b - np.floor(b)) * f(4.43) + np.floor(x * p["goods_columns"]) * f(0.618) + np.floor(y * p["goods_rows"]) * f(0.377)
-    goods = np.where(y <= p["goods_top"], p["goods_low"] + (1 - p["goods_low"]) * (r - np.floor(r)), 1.0)  # rows of goods (loop 41)
+    r, low, (thick, half, h0, span) = r - np.floor(r), p["goods_low"], p["goods_item"]
+    fx, fy, tone = x * p["goods_columns"] % 1.0, y * p["goods_rows"] % 1.0, r * f(7.31)
+    item = np.where((np.abs(fx - 0.5) <= half) & (fy <= h0 + span * r), low + (1 - low) * (tone - np.floor(tone)), 1.0)
+    goods = np.where(y <= p["goods_top"], np.where(fy <= thick, low, item), 1.0)  # shelves with goods (loops 41, 43)
     front = (front[0], front[1] * p["shop_level"] * goods, front[2] * p["shop_level"] * goods)
     return tuple(np.where(shop, s, w) for s, w in zip(front, base))
 

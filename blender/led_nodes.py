@@ -23,9 +23,10 @@ def _math(nodes, links, op, a, b):
 
 
 def _wave(nodes, links, A, Z, k, q, w_t, phase):
-    """0.5 + 0.5 sin(TAU (k A + q Z) + w_t + phase); w_t = w * t is a constant here (t fixed per render)."""
+    """0.5 + 0.5 sin(TAU (k A + q Z) + w_t + phase); w_t = w * t is a constant here, set_led_time moves it."""
     arg = _math(nodes, links, "ADD", _math(nodes, links, "MULTIPLY", A, k), _math(nodes, links, "MULTIPLY", Z, q))
     arg = _math(nodes, links, "ADD", _math(nodes, links, "MULTIPLY", arg, 2.0 * math.pi), w_t + phase)
+    arg.node.label = "LV_phase"
     return _math(nodes, links, "ADD", _math(nodes, links, "MULTIPLY", _math(nodes, links, "SINE", arg, 0.0), 0.5), 0.5)
 
 
@@ -56,6 +57,15 @@ def build_led_group(params=None, t=0.0):
     links.new(lum, sc.inputs["Scale"])
     links.new(sc.outputs[0], go.inputs["Color"])
     return g
+
+
+def set_led_time(t):
+    """Moves the pattern to time t in place (a film's frames), the materials keep their group."""
+    p, g = load_json("data/led.json"), bpy.data.node_groups.get(GROUP)
+    if g:
+        waves = [n for n in g.nodes if n.label == "LV_phase"]
+        for n, phase in zip(waves, (p["w1"] * t, p["w2"] * t + p["p2"])):
+            n.inputs[1].default_value = phase
 
 
 def _led_materials():

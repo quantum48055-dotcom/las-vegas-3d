@@ -48,6 +48,7 @@ float lv_frame(vec2 p, vec3 w, float mull, vec2 f) {
 }
 
 uniform vec4 uShop;      // shop_occ, shop_level, shop_mull, goods_low
+uniform vec4 uGoods2;    // shelf thickness, half width of an item, its least height and the span above it, all in parts of a compartment
 uniform vec3 uGoods;     // goods_top (share of the pane's height), columns, rows per pane height
 
 // Shopfronts (loop 31): 1 where a street-level cell is a shop. st.w = share of the ground-floor cells that are shops.
@@ -56,11 +57,13 @@ float lv_shop(vec2 cell, float seed, float share) {
   return step(abs(cell.y), 0.5) * step(fract(q.x * 5.31 + q.y * 8.77) + 1e-4, share);
 }
 
-// What stands in a shop window (loop 41): rows of goods of different brightness up to goods_top, the lit back wall above. p in the pane 0..1.
+// What stands in a shop window (loops 41, 43): shelves with items of their own height and brightness up to goods_top, the lit back wall behind. p in the pane 0..1.
 float lv_goods(vec2 cell, float seed, vec2 p) {
-  vec2 q = fract((cell + seed * uHashSeed) * uHashKu), g = floor(p * uGoods.yz);
+  vec2 q = fract((cell + seed * uHashSeed) * uHashKu), g = floor(p * uGoods.yz), f = fract(p * uGoods.yz);
   float r = fract(fract(q.x * 6.17 + q.y * 4.43) + g.x * 0.618 + g.y * 0.377);
-  return mix(1.0, mix(uShop.w, 1.0, r), step(p.y, uGoods.x));
+  float item = step(abs(f.x - 0.5), uGoods2.y) * step(f.y, uGoods2.z + uGoods2.w * r), shelf = step(f.y, uGoods2.x);
+  float k = mix(mix(1.0, mix(uShop.w, 1.0, fract(r * 7.31)), item), uShop.w, shelf);
+  return mix(1.0, k, step(p.y, uGoods.x));
 }
 
 // uvm: facade UV in shader metres (TEXCOORD_0); seed: byte / 255; st = (open, blank, mull, shop share). Returns (window, lit level, cool level).
@@ -122,7 +125,7 @@ vec3 lv_facade_aa(vec2 uvm, float seed, float occupancy, vec4 st) {
   float win = lv_box(local.x, halfGap, uBayW - halfGap, fw.x) * lv_box(local.y, w.z, w.z + w.y, fw.y) * step(st.y, fract(h * 17.0));
   vec2 p = vec2((local.x - halfGap) / w.x, (local.y - w.z) / w.y);
   win *= lv_frame(p, w, st.z, fw);
-  float goodsMean = 1.0 - uGoods.x * 0.5 * (1.0 - uShop.w);
+  float goodsMean = 1.0 - uGoods.x * (1.0 - uShop.w) * (uGoods2.x + uGoods2.y * (uGoods2.z + 0.5 * uGoods2.w - uGoods2.x));  // shelf + half of 2 x half width x mean height
   shine *= mix(1.0, mix(lv_goods(floor(uvm / cellSize), seed, p), goodsMean, smoothstep(0.08, 0.3, max(fw.x, fw.y))), shop);
   vec3 near = win * vec3(1.0, vec2(step(h, occupancy), step(h, occupancy * uCoolShare)) * lv_level(floor(uvm / cellSize), seed, p.x) * shine);
   float bars = (1.0 - step(0.5, st.z) * 2.0 * uRoom2.y * st.z / w.x) * (1.0 - step(1.5, st.z) * 2.0 * uRoom2.y / w.y);
