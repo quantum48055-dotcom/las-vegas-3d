@@ -1,8 +1,8 @@
 {
-  "loop": 49,
-  "lock": "2026-12-26T09:16Z loop-49",
-  "last_kept": 96,
-  "best": 96,
+  "loop": 50,
+  "lock": null,
+  "last_kept": 97,
+  "best": 97,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -48,9 +48,10 @@
     "loop-44": "b624166",
     "loop-45": "f760983",
     "loop-46": "dcb27de",
-    "loop-47": "3eabd8c"
+    "loop-47": "3eabd8c",
+    "loop-49": "5965182"
   },
-  "next_hint": "Loop 49: repaired corners, coloured shop goods, canopy mirrored in glass, warmer evening",
-  "best_loop": 43,
+  "next_hint": "Loop 50: release: junction paint and lamps, kerb light at night, films with the new evening light, bundles, final notes",
+  "best_loop": 49,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
