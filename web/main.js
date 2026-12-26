@@ -14,7 +14,7 @@ import { projectPoint, toScreen, cardLines, nearestHotspot } from './hotspots.js
 import { FACADE_UNIFORMS, LED_UNIFORMS, neonUniforms, roomUniforms } from './shader_params.js';
 import { buildCellGrid, newFades, stepFades, writeFades, LOD_PARS } from './lod.js';
 import { newProps, parseProps, updateProps, propUniforms, bodyMesh } from './props.js';
-import { patchZones, setZones } from './zones.js';
+import { patchZones, setZones, loadOpenness } from './zones.js';
 import { newTraffic, updateTraffic } from './traffic.js';
 import { newFountain, updateFountain } from './fountain.js';
 import { newLake, updateLake } from './lake.js';
@@ -876,6 +876,7 @@ async function main() {
   facadeUniforms.uWinCool.value.setRGB(...manifest.facade.window_cool);
   shadows = setupShadows(renderer, sun, Math.min(tier.shadow_px, renderer.capabilities.maxTextureSize));
   initLod();
+  await loadOpenness(manifest.openness, manifest.lighting.openness.bounce);
   props = newProps(manifest.props, scene);
   fountain = newFountain(manifest.fountain, scene);
   lake = newLake(manifest.fountain, scene, mirrorHides, tier.mirror_px);

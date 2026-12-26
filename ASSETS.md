@@ -18,4 +18,4 @@ Only CC0 assets (Poly Haven, ambientCG, Quaternius) are allowed; each is listed 
   computed by `geo/lidar_fetch.py` + `geo/lidar_features.py` from the USGS 3DEP lidar project NV_ClarkCo_2_B22 (flown April 2023, public
   domain), read from the USGS 3DEP point-cloud bucket on AWS Open Data. No imagery is involved.
 - Ground textures inside the tiles (`lidar_albedo_*`, `lidar_glow_*`): baked at build time by `geo/ground.py` from those surface codes, and for the far terrain by `geo/valley.py` from `valley.webp` and the DEM.
-- `web/panos/strat_deck.webp`, `sphere_plaza.webp`, `canopy.webp`, `welcome_sign.webp`, `red_rock.webp`: Cycles renders of this scene (`blender/panos.py`).
+- `web/panos/strat_deck.webp`, `sphere_plaza.webp`, `canopy.webp`, `welcome_sign.webp`, `red_rock.webp`: Cycles renders of this scene (`blender/panos.py`); `web/tiles/openness.webp`: computed from the lidar buildings (`geo/openness.py`).

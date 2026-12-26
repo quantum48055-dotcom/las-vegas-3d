@@ -36,8 +36,33 @@ vec3 lv_zone_mirror(vec3 p, vec3 dir) {
 }
 `;
 
+// Sky openness (loop 40, geo/openness.py): the share of the sky that ground, roofs and props see between the buildings scales the sky light.
+// What the walls hide they give back in part: `bounce` of it, from data/lighting.json openness.
+export const openUniforms = { uOpenMap: { value: null }, uOpenRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uOpenBounce: { value: 1 } };
+const OPEN = `
+uniform sampler2D uOpenMap; uniform vec4 uOpenRect; uniform float uOpenBounce;
+float lv_open(vec3 vp, float weight) {
+  vec3 w = cameraPosition + vp * mat3(viewMatrix);  // view space back to the world
+  vec2 q = vec2(w.x - uOpenRect.x, uOpenRect.y + w.z) / uOpenRect.zw;
+  if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0;
+  return mix(1.0, mix(uOpenBounce, 1.0, texture2D(uOpenMap, q).r), weight);
+}
+`;
+export async function loadOpenness(info, bounce) {
+  const t = await new THREE.TextureLoader().loadAsync(info.url);
+  t.flipY = false;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  openUniforms.uOpenMap.value = t;
+  openUniforms.uOpenRect.value.set(info.west, info.north, info.width_m, info.depth_m);
+  openUniforms.uOpenBounce.value = bounce;
+}
+
 export function patchZones(sh) {
-  Object.assign(sh.uniforms, zoneUniforms);
+  Object.assign(sh.uniforms, zoneUniforms, openUniforms);
+  sh.fragmentShader = OPEN + sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  { float lvSky = lv_open(-vViewPosition, smoothstep(0.35, 0.8, abs((vec4(normal, 0.0) * viewMatrix).y)));
+    reflectedLight.indirectDiffuse *= lvSky; reflectedLight.indirectSpecular *= lvSky; }`);
   sh.fragmentShader = GLSL + sh.fragmentShader.replace('#include <lights_fragment_end>',
     '#include <lights_fragment_end>\nreflectedLight.directDiffuse += material.diffuseColor * lv_zones(-vViewPosition, normal);\n' +
     'reflectedLight.directSpecular += material.specularColor * (1.0 - material.roughness) * lv_zone_mirror(-vViewPosition, reflect(-normalize(vViewPosition), normal));');

@@ -301,6 +301,8 @@ def build_all(force=False):
     manifest["roads"] = json.load(gzip.open(os.path.join(ROOT, "data", "road_lines.json.gz"), "rt"))["stats"]
     from geo.traffic import write_traffic
     manifest["traffic"] = {"url": "tiles/traffic.json", **write_traffic(os.path.join(OUT_DIR, "traffic.json"))}
+    from geo.openness import write_openness
+    manifest["openness"] = write_openness(os.path.join(OUT_DIR, "openness.webp"), sorted({q for t in tiles for q in (cells_of(t) if t["kind"] in ("hero", "context") else [])}), 500)
     from geo.fountain import manifest_entry
     manifest["fountain"] = manifest_entry()
     manifest["zones"] = light_zones(manifest["landmarks"])

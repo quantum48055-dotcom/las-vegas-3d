@@ -1,5 +1,5 @@
 {
-  "_note": "morning (loop 39) lights only the overlook panorama, it is no stop of the time slider. Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon. Haze (loop 5): haze_density + haze_color (linear RGB) drive one shared distance fog, factor = 1 - exp(-(haze_density * view_z_depth)^2) (three.js FogExp2; blender/haze.py builds the same math on Camera Data View Z Depth). Below the horizon both renderers show haze_color. Sky (loop 21): sky_zenith to haze_color by (1 - up)^sky_falloff, plus sun_glow around the sun, the same function in web/sky.js and blender/sky.py; sun_strength is the irradiance in both renderers. ground_albedo / street_bounce: light the ground returns in the viewer's environment map (Cycles traces it). ground_glow (loop 16): emission scale of the baked streetlight pools on the lidar ground (geo/ground.py). landmark_glow (loop 19): scale of the glow_* landmark materials (floodlights, bulbs). lamp_emission (loop 20): radiance of the streetlight heads (props) in both renderers. contrast / saturation (loop 21): grade on scene-linear colour around 0.18 before the AgX view transform, same maths in web/main.js and blender/bloom.py. traffic_glow (loop 24): scale of the car light streaks and lamps. env_gain (loop 25, viewer only): environment light scale; at dusk the real mountains hide the brightest strip of the horizon, which the environment map does not know. neon_glow / wash_glow (loop 26): scale of the neon ribbons and of the coloured light washing tower walls (data/neon.json).",
+  "_note": "morning (loop 39) lights only the overlook panorama, it is no stop of the time slider. Shared lighting presets for three.js and Blender. Sun angles in degrees. sun_azimuth: compass degrees clockwise from north (blender/sun.py). Night: moon_elevation/moon_azimuth use the same compass convention as the sun (blender/sun.py); main.js lights the night from the moon. Haze (loop 5): haze_density + haze_color (linear RGB) drive one shared distance fog, factor = 1 - exp(-(haze_density * view_z_depth)^2) (three.js FogExp2; blender/haze.py builds the same math on Camera Data View Z Depth). Below the horizon both renderers show haze_color. Sky (loop 21): sky_zenith to haze_color by (1 - up)^sky_falloff, plus sun_glow around the sun, the same function in web/sky.js and blender/sky.py; sun_strength is the irradiance in both renderers. ground_albedo / street_bounce: light the ground returns in the viewer's environment map (Cycles traces it). ground_glow (loop 16): emission scale of the baked streetlight pools on the lidar ground (geo/ground.py). landmark_glow (loop 19): scale of the glow_* landmark materials (floodlights, bulbs). lamp_emission (loop 20): radiance of the streetlight heads (props) in both renderers. contrast / saturation (loop 21): grade on scene-linear colour around 0.18 before the AgX view transform, same maths in web/main.js and blender/bloom.py. traffic_glow (loop 24): scale of the car light streaks and lamps. env_gain (loop 25, viewer only): environment light scale, fitted against the Cycles previews (loop 40); at dusk the real mountains hide the brightest strip of the horizon, which the environment map does not know. neon_glow / wash_glow (loop 26): scale of the neon ribbons and of the coloured light washing tower walls (data/neon.json).",
   "presets": {
     "day": {
       "sun_elevation": 55,
@@ -45,7 +45,7 @@
       "contrast": 1.22,
       "saturation": 1.22,
       "traffic_glow": 0.0,
-      "env_gain": 1.0,
+      "env_gain": 0.7,
       "neon_glow": 0.0,
       "wash_glow": 0.0
     },
@@ -93,7 +93,7 @@
       "contrast": 1.15,
       "saturation": 1.15,
       "traffic_glow": 0.35,
-      "env_gain": 0.8,
+      "env_gain": 0.68,
       "neon_glow": 1.4,
       "wash_glow": 0.12
     },
@@ -229,6 +229,10 @@
     "radius": 0.0,
     "blender_size": 0.6,
     "viewer_scale": 0.17
+  },
+  "openness": {
+    "_note": "Loop 40: the viewer's sky light on ground, roofs and props is scaled by mix(bounce, 1, share of the sky they see), geo/openness.py.",
+    "bounce": 0.3
   },
   "shadows": {
     "_note": "Viewer sun shadows (loop 21, web/sky.js): one map over a square of half width clamp(camera height x height_factor, min_half_m, max_half_m) where the camera looks (map size per device tier: data/quality.json shadow_px); none when the key light is under min_light.",
