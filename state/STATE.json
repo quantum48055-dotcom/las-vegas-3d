@@ -1,8 +1,8 @@
 {
-  "loop": 43,
-  "lock": "2026-12-26T04:51Z loop-43",
+  "loop": 45,
+  "lock": null,
   "last_kept": 95,
-  "best": 95,
+  "best": 96,
   "kept_commits": {
     "loop-01": "2019255",
     "loop-02": "fabbd2f",
@@ -43,9 +43,11 @@
     "loop-39": "740f86d",
     "loop-40": "f23c0a9",
     "loop-41": "b9f6f0a",
-    "loop-42": "0c54617"
+    "loop-42": "0c54617",
+    "loop-43": "8dd1070",
+    "loop-44": "b624166"
   },
-  "next_hint": "Loop 43: street light on walls, shop shelves, grass or soil, panoramas with a floor",
-  "best_loop": 42,
+  "next_hint": "Loop 45: films and stills in Cycles, last three panoramas, light on side walls under the canopy",
+  "best_loop": 43,
   "notes": "Kept loops are recorded here as commit SHAs (tags may be refused by the git proxy). STATE.loop = next loop to run."
 }
